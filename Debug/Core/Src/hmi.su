@@ -1,6 +1,6 @@
-../Core/Src/hmi.c:43:13:draw_menu_icon	16	static
-../Core/Src/hmi.c:66:13:draw_memory_button	24	static
-../Core/Src/hmi.c:97:13:draw_lift_button	16	static
-../Core/Src/hmi.c:124:13:draw_lower_button	16	static
-../Core/Src/hmi.c:151:13:draw_screen	16	static
-../Core/Src/hmi.c:200:6:hmi_main	8	static
+../Core/Src/hmi.c:41:13:draw_memory_button	24	static
+../Core/Src/hmi.c:63:13:draw_menu_icon	24	static
+../Core/Src/hmi.c:123:13:draw_lift_button	16	static
+../Core/Src/hmi.c:150:13:draw_lower_button	16	static
+../Core/Src/hmi.c:177:13:draw_screen	16	static
+../Core/Src/hmi.c:226:6:hmi_main	8	static

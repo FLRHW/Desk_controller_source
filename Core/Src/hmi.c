@@ -36,32 +36,7 @@
 #define MENU_W      50
 #define MENU_H      50
 
-#define UI_GREY    0xBDF7
-
-
-
-static void draw_menu_icon(void)
-{
-    /*
-     * Settings/menu button outline.
-     */
-    ILI9341_DrawRect(
-        MENU_X,
-        MENU_Y,
-        MENU_W,
-        MENU_H,
-        3,
-		UI_GREY
-    );
-
-    /*
-     * Three horizontal menu bars.
-     */
-    ILI9341_FillRect(21, 23, 28, 4, UI_GREY);
-    ILI9341_FillRect(21, 33, 28, 4, UI_GREY);
-    ILI9341_FillRect(21, 43, 28, 4, UI_GREY);
-}
-
+#define UI_GREY    0xBDF7 //0x7BEF
 
 static void draw_memory_button(uint16_t x,
                                const char *text)
@@ -72,23 +47,74 @@ static void draw_memory_button(uint16_t x,
         MEM_W,
         MEM_H,
         3,
-		UI_GREY
+        UI_GREY
     );
 
-    /*
-     * 2 characters at scale 2:
-     *
-     * 2 * 11 * 2 = 44 pixels wide
-     * 23 * 2     = 46 pixels high
-     *
-     * Centre inside 66 x 74 button.
-     */
     ILI9341_DrawStringScale(
         x + 11,
         MEM_Y + 14,
         text,
         2,
-		UI_GREY,
+        UI_GREY,
+        BLACK
+    );
+}
+
+static void draw_menu_icon(void)
+{
+    uint16_t cx = MENU_X + (MENU_W / 2);
+    uint16_t cy = MENU_Y + (MENU_H / 2);
+
+    /*
+     * Outer button
+     */
+/*    ILI9341_DrawRect(
+        MENU_X,
+        MENU_Y,
+        MENU_W,
+        MENU_H,
+        3,
+        UI_GREY
+    );*/
+
+    /*
+     * Gear teeth
+     */
+    ILI9341_FillRect(cx - 3, cy - 16, 6, 7, UI_GREY);  // top
+    ILI9341_FillRect(cx - 3, cy + 9,  6, 7, UI_GREY);  // bottom
+
+    ILI9341_FillRect(cx - 16, cy - 3, 7, 6, UI_GREY);  // left
+    ILI9341_FillRect(cx + 9,  cy - 3, 7, 6, UI_GREY);  // right
+
+    /*
+     * Diagonal teeth
+     */
+    ILI9341_FillRect(cx - 12, cy - 12, 6, 6, UI_GREY);
+    ILI9341_FillRect(cx + 6,  cy - 12, 6, 6, UI_GREY);
+
+    ILI9341_FillRect(cx - 12, cy + 6, 6, 6, UI_GREY);
+    ILI9341_FillRect(cx + 6,  cy + 6, 6, 6, UI_GREY);
+
+    /*
+     * Gear body
+     */
+    ILI9341_DrawRect(
+        cx - 10,
+        cy - 10,
+        20,
+        20,
+        4,
+        UI_GREY
+    );
+
+    /*
+     * Centre hole
+     */
+    ILI9341_FillRect(
+        cx - 3,
+        cy - 3,
+        6,
+        6,
         BLACK
     );
 }
@@ -172,8 +198,8 @@ static void draw_screen(void)
      * height = 23 * 2      = 46 pixels
      */
     ILI9341_DrawStringScale(
-        63,
-        40,
+        53,
+        60,
         "90 cm",
         3,
         UI_GREY,

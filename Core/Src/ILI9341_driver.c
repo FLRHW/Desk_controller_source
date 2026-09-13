@@ -62,6 +62,9 @@ void ILI9341_SetAddress(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
     ILI9341_SPI_Send(y1 & 0xFF);
     DC_LOW();
     ILI9341_SPI_Send(ILI9341_RAMWR);
+
+    while (LL_SPI_IsActiveFlag_BSY(SPI1));
+
     CS_HIGH();
 }
 
