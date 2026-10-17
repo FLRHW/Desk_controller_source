@@ -36,13 +36,19 @@ static GPIO_TypeDef ga={0}, gb={1};
 #define GPIOA (&ga)
 #define GPIOB (&gb)
 #define LL_GPIO_PIN_0 1
+#define LL_GPIO_PIN_3 8
 #define LL_GPIO_PIN_4 16
+#define LL_GPIO_PIN_8 256
 #define LL_GPIO_PIN_10 1024
 #define LL_GPIO_PIN_15 32768
 #define DISP_CS_GPIO_Port GPIOA
-#define DISP_CS_Pin LL_GPIO_PIN_4
+#define DISP_CS_Pin LL_GPIO_PIN_8
+#define DISP_DC_GPIO_Port GPIOA
+#define DISP_DC_Pin LL_GPIO_PIN_4
+#define DISP_RST_GPIO_Port GPIOB
+#define DISP_RST_Pin LL_GPIO_PIN_0
 #define TCH_CS_GPIO_Port GPIOA
-#define TCH_CS_Pin LL_GPIO_PIN_15
+#define TCH_CS_Pin LL_GPIO_PIN_3
 #define LL_DMA_CHANNEL_2 2
 #define DMA_CCR_EN 1
 #define LL_SPI_TX_FIFO_EMPTY 0
@@ -56,10 +62,14 @@ static void nop(void) { ++clocks; }
 #define __NOP() nop()
 #define __DSB() ((void)0)
 static void gpio(GPIO_TypeDef *port, uint32_t pin, unsigned high) {
-    if ((port==GPIOA && pin==LL_GPIO_PIN_4) ||
-        (port==GPIOB && pin==LL_GPIO_PIN_0)) {
+    assert((port==DISP_CS_GPIO_Port && pin==DISP_CS_Pin) ||
+           (port==DISP_DC_GPIO_Port && pin==DISP_DC_Pin) ||
+           (port==DISP_RST_GPIO_Port && pin==DISP_RST_Pin) ||
+           (port==TCH_CS_GPIO_Port && pin==TCH_CS_Pin));
+    if ((port==DISP_CS_GPIO_Port && pin==DISP_CS_Pin) ||
+        (port==DISP_DC_GPIO_Port && pin==DISP_DC_Pin)) {
         assert(pending==0 && tail==0); /* No queued byte or final bit. */
-        if (port==GPIOA) { cs=high; last_cs=clocks; }
+        if (port==DISP_CS_GPIO_Port && pin==DISP_CS_Pin) { cs=high; last_cs=clocks; }
         else { dc=high; last_dc=clocks; }
     }
 }

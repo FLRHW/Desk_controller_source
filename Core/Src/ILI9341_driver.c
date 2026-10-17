@@ -6,13 +6,13 @@
  */
 
 
+#include "main.h"
 #include "ILI9341_driver.h"
 #include "fonts.h"
 #include "stm32g4xx_ll_gpio.h"
 #include "stm32g4xx_ll_spi.h"
 #include "stm32g4xx_ll_utils.h"
 #include "stm32g4xx_ll_dma.h"
-#include "shared.h"
 //#include <stdint.h>
 //#include "stm32g4xx_ll_adc.h"
 
@@ -24,11 +24,9 @@
 #define CS_HIGH()   ILI9341_SetControl(ILI9341_GPIO_PORT, ILI9341_CS_PIN, 1)
 #define DC_LOW()    ILI9341_SetControl(ILI9341_DC_PORT, ILI9341_DC_PIN, 0)
 #define DC_HIGH()   ILI9341_SetControl(ILI9341_DC_PORT, ILI9341_DC_PIN, 1)
-#define RST_LOW()   LL_GPIO_ResetOutputPin(ILI9341_GPIO_PORT, ILI9341_RST_PIN)
-#define RST_HIGH()  LL_GPIO_SetOutputPin(ILI9341_GPIO_PORT, ILI9341_RST_PIN)
+#define RST_LOW()   LL_GPIO_ResetOutputPin(ILI9341_RST_PORT, ILI9341_RST_PIN)
+#define RST_HIGH()  LL_GPIO_SetOutputPin(ILI9341_RST_PORT, ILI9341_RST_PIN)
 
-#define LEDON			LL_GPIO_ResetOutputPin(GPIOA, LL_GPIO_PIN_0)
-#define LEDOFF			LL_GPIO_SetOutputPin(GPIOA, LL_GPIO_PIN_0)
 
 
 uint8_t areabuff[CHARHEIGHT*DISPWIDTH*2];
@@ -364,9 +362,6 @@ void ILI9341_DrawStringD(uint16_t x, uint16_t y, const char* str, uint16_t colou
         	}
         }
     }
-if (loopcnt == 2){
-   	LL_GPIO_ResetOutputPin(GPIOA, LL_GPIO_PIN_0);	// LED ON
-}
     while ((DMA1_Channel2->CCR & DMA_CCR_EN));
     drawD(x, y, len * CHARWIDTH, CHARHEIGHT);
 }

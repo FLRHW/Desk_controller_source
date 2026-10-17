@@ -72,36 +72,45 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define ST_LED_Pin LL_GPIO_PIN_0
-#define ST_LED_GPIO_Port GPIOA
-#define ADC_PER_Pin LL_GPIO_PIN_1
-#define ADC_PER_GPIO_Port GPIOA
-#define ADC_FREQ_Pin LL_GPIO_PIN_2
-#define ADC_FREQ_GPIO_Port GPIOA
-#define ADC_SUP_Pin LL_GPIO_PIN_3
-#define ADC_SUP_GPIO_Port GPIOA
-#define DISP_CS_Pin LL_GPIO_PIN_4
-#define DISP_CS_GPIO_Port GPIOA
+/* Desk_controller rev 1.1.0: U2 pin assignments. */
+#define MOT_CS_Pin LL_GPIO_PIN_0
+#define MOT_CS_GPIO_Port GPIOA
+#define SEL0_Pin LL_GPIO_PIN_1
+#define SEL0_GPIO_Port GPIOA
+#define TCH_IRQ_Pin LL_GPIO_PIN_2
+#define TCH_IRQ_GPIO_Port GPIOA
+#define TCH_CS_Pin LL_GPIO_PIN_3
+#define TCH_CS_GPIO_Port GPIOA
+#define DISP_DC_Pin LL_GPIO_PIN_4
+#define DISP_DC_GPIO_Port GPIOA
 #define DISP_SCK_Pin LL_GPIO_PIN_5
 #define DISP_SCK_GPIO_Port GPIOA
 #define DISP_MISO_Pin LL_GPIO_PIN_6
 #define DISP_MISO_GPIO_Port GPIOA
 #define DISP_MOSI_Pin LL_GPIO_PIN_7
 #define DISP_MOSI_GPIO_Port GPIOA
-#define DISP_DC_Pin LL_GPIO_PIN_0
-#define DISP_DC_GPIO_Port GPIOB
-#define DISP_RST_Pin LL_GPIO_PIN_10
-#define DISP_RST_GPIO_Port GPIOA
+#define DISP_RST_Pin LL_GPIO_PIN_0
+#define DISP_RST_GPIO_Port GPIOB
+#define DISP_CS_Pin LL_GPIO_PIN_8
+#define DISP_CS_GPIO_Port GPIOA
+#define BOT_filt_Pin LL_GPIO_PIN_9
+#define BOT_filt_GPIO_Port GPIOA
+#define TOP_filt_Pin LL_GPIO_PIN_10
+#define TOP_filt_GPIO_Port GPIOA
 #define SWDIO_Pin LL_GPIO_PIN_13
 #define SWDIO_GPIO_Port GPIOA
 #define SWCLK_Pin LL_GPIO_PIN_14
 #define SWCLK_GPIO_Port GPIOA
-#define TCH_CS_Pin LL_GPIO_PIN_15
-#define TCH_CS_GPIO_Port GPIOA
-#define LV_TX_Pin LL_GPIO_PIN_6
-#define LV_TX_GPIO_Port GPIOB
-#define LV_RX_Pin LL_GPIO_PIN_7
-#define LV_RX_GPIO_Port GPIOB
+#define PWM_Pin LL_GPIO_PIN_15
+#define PWM_GPIO_Port GPIOA
+#define INb_Pin LL_GPIO_PIN_4
+#define INb_GPIO_Port GPIOB
+#define INa_Pin LL_GPIO_PIN_5
+#define INa_GPIO_Port GPIOB
+#define ENCa_filt_Pin LL_GPIO_PIN_6
+#define ENCa_filt_GPIO_Port GPIOB
+#define ENCb_filt_Pin LL_GPIO_PIN_7
+#define ENCb_filt_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

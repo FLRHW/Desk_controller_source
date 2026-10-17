@@ -20,11 +20,13 @@
 #define	DISPWIDTH			320
 #define	DISPHEIGHT			240
 
-#define ILI9341_CS_PIN    LL_GPIO_PIN_4
-#define ILI9341_RST_PIN   LL_GPIO_PIN_10
-#define ILI9341_DC_PIN    LL_GPIO_PIN_0
-#define ILI9341_GPIO_PORT GPIOA
-#define ILI9341_DC_PORT   GPIOB
+/* Board assignments are maintained in main.h. */
+#define ILI9341_CS_PIN    DISP_CS_Pin
+#define ILI9341_RST_PIN   DISP_RST_Pin
+#define ILI9341_DC_PIN    DISP_DC_Pin
+#define ILI9341_GPIO_PORT DISP_CS_GPIO_Port
+#define ILI9341_RST_PORT  DISP_RST_GPIO_Port
+#define ILI9341_DC_PORT   DISP_DC_GPIO_Port
 
 // ILI9341 Commands
 #define ILI9341_SWRESET   0x01
