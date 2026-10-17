@@ -54,6 +54,9 @@ NEXT cycles through the five pages and returns to the first. SAVE validates and 
 CANCEL discards numeric edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
+Menu order: M1 height, M2 height, M3 height, maximum current, minimum height,
+maximum height, lower speed, raise speed, then screen calibration.
+
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
 | Motor current limit | 0.1–5.0 A, steps of 0.1 A | 0.1 A |

@@ -37,6 +37,9 @@ static void type_value(const char *text){
     key(11); /* OK */
 }
 static void option(unsigned option){
+    /* Test actions use original logical IDs; expect the requested display order. */
+    static const unsigned display_index[9]={8,3,4,5,6,7,0,1,2};
+    option=display_index[option];
     unsigned page=option/2;
     while(script_page!=page){tap(150,217);script_page=(script_page+1)%5;}
     /* Exercise the enlarged lower portion of each row, not just its text. */

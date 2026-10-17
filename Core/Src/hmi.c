@@ -410,7 +410,7 @@ static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 }
 
 static const char *field_names[SET_COUNT] = {
-    "CURRENT LIMIT", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
+    "MAX CURRENT", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
     "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT"
 };
 
@@ -489,6 +489,12 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
 #define SETTINGS_HEIGHT 64U
 #define SETTINGS_FOOTER 194U
 
+/* Presentation order is independent of the persisted settings field IDs. */
+static const SettingField menu_order[] = {
+    SET_M1, SET_M2, SET_M3, SET_CURRENT, SET_MIN, SET_MAX,
+    SET_LOWER, SET_RAISE, SET_COUNT /* Screen calibration. */
+};
+
 static void draw_settings(unsigned page, const DeviceSettings *draft, const char *error)
 {
     ILI9341_FillScreen(BLACK);
@@ -501,10 +507,10 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
         unsigned option = first + row;
         uint16_t top = SETTINGS_TOP + row * SETTINGS_PITCH;
         ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, UI_GREY);
-        if (option == 0) {
+        SettingField field = menu_order[option];
+        if (field == SET_COUNT) {
             ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", WHITE, BLACK);
         } else {
-            SettingField field = (SettingField)(option - 1);
             char value[8];
             Settings_Format(field, Settings_Get(draft, field), value);
             ILI9341_DrawStringNoDMA(14, top + 20, field_names[field], WHITE, BLACK);
@@ -546,8 +552,8 @@ static void settings_menu(void)
         unsigned row = (y - SETTINGS_TOP) / SETTINGS_PITCH, option = page * SETTINGS_ROWS + row;
         if (row >= SETTINGS_ROWS || (y - SETTINGS_TOP) % SETTINGS_PITCH >= SETTINGS_HEIGHT ||
             option >= SET_COUNT + 1) continue;
-        if (option == 0) calibrate_touch();
-        else edit_setting(&draft, (SettingField)(option - 1));
+        if (menu_order[option] == SET_COUNT) calibrate_touch();
+        else edit_setting(&draft, menu_order[option]);
         error = NULL;
     }
 }
