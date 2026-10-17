@@ -65,7 +65,7 @@ void ILI9341_SetAddress(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
 
     while (LL_SPI_IsActiveFlag_BSY(SPI1));
 
-    CS_HIGH();
+//    CS_HIGH();
 }
 
 

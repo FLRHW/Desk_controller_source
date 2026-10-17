@@ -1,4 +1,4 @@
-#include "main.h"
+ #include "main.h"
 #include "hmi.h"
 #include "ILI9341_driver.h"
 
@@ -36,7 +36,7 @@
 #define MENU_W      50
 #define MENU_H      50
 
-#define UI_GREY    0xBDF7 //0x7BEF
+#define UI_GREY    0xBDF7 // light grey 0xBDF7  // mid grey 0x7BEF
 
 static void draw_memory_button(uint16_t x,
                                const char *text)
