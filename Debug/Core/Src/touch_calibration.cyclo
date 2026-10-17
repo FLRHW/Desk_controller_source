@@ -1,0 +1,11 @@
+../Core/Src/touch_calibration.c:26:16:magnitude	2
+../Core/Src/touch_calibration.c:28:13:valid_matrix	6
+../Core/Src/touch_calibration.c:39:6:TouchCal_Build	18
+../Core/Src/touch_calibration.c:71:6:TouchCal_Apply	16
+../Core/Src/touch_calibration.c:86:17:crc_bytes	3
+../Core/Src/touch_calibration.c:116:23:slot_address	1
+../Core/Src/touch_calibration.c:121:13:latest_config	11
+../Core/Src/touch_calibration.c:137:6:TouchCal_Load	11
+../Core/Src/touch_calibration.c:156:6:TouchCal_LoadSettings	3
+../Core/Src/touch_calibration.c:166:6:TouchCal_SaveSettings	17
+../Core/Src/touch_calibration.c:211:6:TouchCal_Save	1

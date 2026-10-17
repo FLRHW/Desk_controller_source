@@ -6,6 +6,7 @@
 # Add inputs and outputs from these tool invocations to the build variables 
 C_SRCS += \
 ../Core/Src/ILI9341_driver.c \
+../Core/Src/device_settings.c \
 ../Core/Src/fonts.c \
 ../Core/Src/hmi.c \
 ../Core/Src/main.c \
@@ -15,11 +16,11 @@ C_SRCS += \
 ../Core/Src/sysmem.c \
 ../Core/Src/system_stm32g4xx.c \
 ../Core/Src/touch.c \
-../Core/Src/touch_calibration.c \
-../Core/Src/device_settings.c
+../Core/Src/touch_calibration.c 
 
 OBJS += \
 ./Core/Src/ILI9341_driver.o \
+./Core/Src/device_settings.o \
 ./Core/Src/fonts.o \
 ./Core/Src/hmi.o \
 ./Core/Src/main.o \
@@ -29,11 +30,11 @@ OBJS += \
 ./Core/Src/sysmem.o \
 ./Core/Src/system_stm32g4xx.o \
 ./Core/Src/touch.o \
-./Core/Src/touch_calibration.o \
-./Core/Src/device_settings.o
+./Core/Src/touch_calibration.o 
 
 C_DEPS += \
 ./Core/Src/ILI9341_driver.d \
+./Core/Src/device_settings.d \
 ./Core/Src/fonts.d \
 ./Core/Src/hmi.d \
 ./Core/Src/main.d \
@@ -43,8 +44,7 @@ C_DEPS += \
 ./Core/Src/sysmem.d \
 ./Core/Src/system_stm32g4xx.d \
 ./Core/Src/touch.d \
-./Core/Src/touch_calibration.d \
-./Core/Src/device_settings.d
+./Core/Src/touch_calibration.d 
 
 
 # Each subdirectory must supply rules for building sources it contributes
@@ -54,8 +54,7 @@ Core/Src/%.o Core/Src/%.su Core/Src/%.cyclo: ../Core/Src/%.c Core/Src/subdir.mk
 clean: clean-Core-2f-Src
 
 clean-Core-2f-Src:
-	-$(RM) ./Core/Src/device_settings.o ./Core/Src/device_settings.d ./Core/Src/device_settings.su ./Core/Src/device_settings.cyclo
-	-$(RM) ./Core/Src/touch_calibration.o ./Core/Src/touch_calibration.d ./Core/Src/touch_calibration.su ./Core/Src/touch_calibration.cyclo
-	-$(RM) ./Core/Src/ILI9341_driver.cyclo ./Core/Src/ILI9341_driver.d ./Core/Src/ILI9341_driver.o ./Core/Src/ILI9341_driver.su ./Core/Src/fonts.cyclo ./Core/Src/fonts.d ./Core/Src/fonts.o ./Core/Src/fonts.su ./Core/Src/hmi.cyclo ./Core/Src/hmi.d ./Core/Src/hmi.o ./Core/Src/hmi.su ./Core/Src/main.cyclo ./Core/Src/main.d ./Core/Src/main.o ./Core/Src/main.su ./Core/Src/stm32g4xx_hal_msp.cyclo ./Core/Src/stm32g4xx_hal_msp.d ./Core/Src/stm32g4xx_hal_msp.o ./Core/Src/stm32g4xx_hal_msp.su ./Core/Src/stm32g4xx_it.cyclo ./Core/Src/stm32g4xx_it.d ./Core/Src/stm32g4xx_it.o ./Core/Src/stm32g4xx_it.su ./Core/Src/syscalls.cyclo ./Core/Src/syscalls.d ./Core/Src/syscalls.o ./Core/Src/syscalls.su ./Core/Src/sysmem.cyclo ./Core/Src/sysmem.d ./Core/Src/sysmem.o ./Core/Src/sysmem.su ./Core/Src/system_stm32g4xx.cyclo ./Core/Src/system_stm32g4xx.d ./Core/Src/system_stm32g4xx.o ./Core/Src/system_stm32g4xx.su ./Core/Src/touch.cyclo ./Core/Src/touch.d ./Core/Src/touch.o ./Core/Src/touch.su
+	-$(RM) ./Core/Src/ILI9341_driver.cyclo ./Core/Src/ILI9341_driver.d ./Core/Src/ILI9341_driver.o ./Core/Src/ILI9341_driver.su ./Core/Src/device_settings.cyclo ./Core/Src/device_settings.d ./Core/Src/device_settings.o ./Core/Src/device_settings.su ./Core/Src/fonts.cyclo ./Core/Src/fonts.d ./Core/Src/fonts.o ./Core/Src/fonts.su ./Core/Src/hmi.cyclo ./Core/Src/hmi.d ./Core/Src/hmi.o ./Core/Src/hmi.su ./Core/Src/main.cyclo ./Core/Src/main.d ./Core/Src/main.o ./Core/Src/main.su ./Core/Src/stm32g4xx_hal_msp.cyclo ./Core/Src/stm32g4xx_hal_msp.d ./Core/Src/stm32g4xx_hal_msp.o ./Core/Src/stm32g4xx_hal_msp.su ./Core/Src/stm32g4xx_it.cyclo ./Core/Src/stm32g4xx_it.d ./Core/Src/stm32g4xx_it.o ./Core/Src/stm32g4xx_it.su ./Core/Src/syscalls.cyclo ./Core/Src/syscalls.d ./Core/Src/syscalls.o ./Core/Src/syscalls.su ./Core/Src/sysmem.cyclo ./Core/Src/sysmem.d ./Core/Src/sysmem.o ./Core/Src/sysmem.su ./Core/Src/system_stm32g4xx.cyclo ./Core/Src/system_stm32g4xx.d ./Core/Src/system_stm32g4xx.o ./Core/Src/system_stm32g4xx.su ./Core/Src/touch.cyclo ./Core/Src/touch.d ./Core/Src/touch.o ./Core/Src/touch.su ./Core/Src/touch_calibration.cyclo ./Core/Src/touch_calibration.d ./Core/Src/touch_calibration.o ./Core/Src/touch_calibration.su
 
 .PHONY: clean-Core-2f-Src
+

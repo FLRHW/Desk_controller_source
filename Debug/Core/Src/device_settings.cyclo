@@ -1,0 +1,7 @@
+../Core/Src/device_settings.c:4:6:Settings_Default	1
+../Core/Src/device_settings.c:10:13:Settings_Error	12
+../Core/Src/device_settings.c:23:10:Settings_Get	7
+../Core/Src/device_settings.c:36:6:Settings_Set	13
+../Core/Src/device_settings.c:52:6:Settings_Parse	16
+../Core/Src/device_settings.c:79:6:Settings_InputAllowed	21
+../Core/Src/device_settings.c:103:6:Settings_Format	5
