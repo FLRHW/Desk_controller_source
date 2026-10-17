@@ -3,6 +3,8 @@
 #include "ILI9341_driver.h"
 #include "touch.h"
 #include "touch_calibration.h"
+#include "device_settings.h"
+#include <string.h>
 
 
 /*
@@ -287,6 +289,9 @@ static bool capture_target(unsigned step, uint16_t tx, uint16_t ty, uint16_t raw
     return false;
 }
 
+static TouchCalibration ui_calibration;
+static DeviceSettings ui_settings;
+
 static bool calibrate_touch(void)
 {
     static const uint16_t targets[5][2] = {
@@ -320,6 +325,7 @@ static bool calibrate_touch(void)
     message("CALIBRATION OK", "SAVING...");
     bool saved = TouchCal_Save(&cal);
     Touch_SetCalibration(&cal);
+    ui_calibration = cal;
     if (!saved) {
         message("FLASH SAVE FAILED", "WORKS UNTIL RESET");
         HAL_Delay(2500);
@@ -359,7 +365,169 @@ static void highlight_button(int index, uint16_t color)
 static void draw_ready_screen(void)
 {
     draw_screen();
-    ILI9341_DrawStringNoDMA(10, 130, "HOLD MENU TO CAL", UI_GREY, BLACK);
+}
+
+/* Each modal action consumes a complete, stable press/release. */
+static bool next_tap(uint16_t *x, uint16_t *y)
+{
+    if (!wait_release(10000)) return false;
+    unsigned stable = 0;
+    uint16_t first_x = 0, first_y = 0;
+    while (stable < 3) {
+        uint16_t sx, sy;
+        if (Touch_GetPoint(&sx, &sy)) {
+            int dx = (int)sx - first_x, dy = (int)sy - first_y;
+            if (stable == 0 || dx * dx + dy * dy > 10 * 10) {
+                first_x = sx; first_y = sy; stable = 1;
+            } else ++stable;
+        } else stable = 0;
+        HAL_Delay(10);
+    }
+    bool moved = false;
+    uint32_t start = HAL_GetTick();
+    unsigned released = 0;
+    while (released < 4) {
+        uint16_t sx, sy;
+        if (Touch_GetPoint(&sx, &sy)) {
+            int dx = (int)sx - first_x, dy = (int)sy - first_y;
+            if (dx * dx + dy * dy > 20 * 20) moved = true;
+        }
+        released = Touch_IsPressed() ? 0 : released + 1;
+        if ((uint32_t)(HAL_GetTick() - start) > 10000) return false;
+        HAL_Delay(10);
+    }
+    *x = first_x; *y = first_y;
+    return !moved;
+}
+
+static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
+                        const char *label, uint16_t color)
+{
+    ILI9341_DrawRect(x, y, w, h, 1, color);
+    unsigned width = (unsigned)strlen(label) * 11;
+    ILI9341_DrawStringNoDMA(x + (w - width) / 2, y + (h - 23) / 2,
+                           label, color, BLACK);
+}
+
+static const char *field_names[SET_COUNT] = {
+    "CURRENT LIMIT", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
+    "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT"
+};
+
+static void draw_editor(SettingField field, const char *value, bool selected, const char *error)
+{
+    static const char *keys[16] = {"1","2","3","DEL","4","5","6","CLR",
+                                    "7","8","9","OK","BACK","0",".",""};
+    ILI9341_FillScreen(BLACK);
+    ILI9341_DrawStringNoDMA(8, 2, field_names[field], WHITE, BLACK);
+    ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? GREEN : WHITE, BLACK);
+    const char *unit = field == SET_CURRENT ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
+    ILI9341_DrawStringNoDMA(110, 27, unit, UI_GREY, BLACK);
+    const char *hint = field == SET_CURRENT ? "0.1-5.0 A / STEP 0.1" :
+                       (field == SET_LOWER || field == SET_RAISE) ? "0-100 PERCENT" : "0-180 cm";
+    ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : UI_GREY, BLACK);
+    for (unsigned i = 0; i < 16; ++i) {
+        if (i == 15 || (i == 14 && field != SET_CURRENT)) continue;
+        text_button(8 + (i % 4) * 78, 78 + (i / 4) * 39, 70, 35, keys[i], UI_GREY);
+    }
+}
+
+static void edit_setting(DeviceSettings *draft, SettingField field)
+{
+    char value[8];
+    Settings_Format(field, Settings_Get(draft, field), value);
+    bool selected = true;
+    const char *error = NULL;
+    while (1) {
+        draw_editor(field, value, selected, error);
+        uint16_t x, y;
+        if (!next_tap(&x, &y)) continue;
+        if (x < 8 || y < 78) continue;
+        unsigned col = (x - 8) / 78, row = (y - 78) / 39;
+        if (col >= 4 || row >= 4 || (x - 8) % 78 >= 70 || (y - 78) % 39 >= 35) continue;
+        unsigned key = row * 4 + col;
+        if (key == 12) return; /* BACK cancels this field only. */
+        if (key == 11) {
+            uint16_t parsed;
+            if (Settings_Parse(field, value, &parsed) && Settings_Set(draft, field, parsed)) return;
+            error = "VALUE OUT OF RANGE";
+            continue;
+        }
+        if (key == 15 || (key == 14 && field != SET_CURRENT)) continue;
+        if (selected) value[0] = '\0';
+        selected = false; error = NULL;
+        unsigned length = (unsigned)strlen(value);
+        if (key == 3) { if (length) value[length - 1] = '\0'; }
+        else if (key == 7) value[0] = '\0';
+        else if (key == 14) {
+            if (strchr(value, '.') == NULL && length < sizeof(value) - 1) {
+                value[length] = '.'; value[length + 1] = '\0';
+            }
+        } else if (length < sizeof(value) - 1) {
+            static const char digits[16] = {'1','2','3',0,'4','5','6',0,'7','8','9',0,0,'0',0,0};
+            value[length] = digits[key]; value[length + 1] = '\0';
+        }
+    }
+}
+
+static void draw_settings(unsigned page, const DeviceSettings *draft, const char *error)
+{
+    ILI9341_FillScreen(BLACK);
+    ILI9341_DrawStringNoDMA(8, 5, error ? error : page == 0 ? "SETTINGS 1/2" : "SETTINGS 2/2",
+                           error ? RED : WHITE, BLACK);
+    unsigned first = page * 5;
+    for (unsigned row = 0; row < 5 && first + row < SET_COUNT + 1; ++row) {
+        unsigned option = first + row;
+        uint16_t top = 38 + row * 31;
+        ILI9341_DrawRect(8, top, 304, 29, 1, UI_GREY);
+        if (option == 0) {
+            ILI9341_DrawStringNoDMA(14, top + 3, "SCREEN CALIBRATION", WHITE, BLACK);
+        } else {
+            SettingField field = (SettingField)(option - 1);
+            char value[8];
+            Settings_Format(field, Settings_Get(draft, field), value);
+            ILI9341_DrawStringNoDMA(14, top + 3, field_names[field], WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(213, top + 3, value, GREEN, BLACK);
+            ILI9341_DrawStringNoDMA(279, top + 3, field == SET_CURRENT ? "A" :
+                (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", UI_GREY, BLACK);
+        }
+    }
+    text_button(8, 200, 96, 35, "CANCEL", UI_GREY);
+    text_button(112, 200, 96, 35, page == 0 ? "NEXT" : "PREV", UI_GREY);
+    text_button(216, 200, 96, 35, "SAVE", GREEN);
+}
+
+static void settings_menu(void)
+{
+    DeviceSettings draft = ui_settings;
+    unsigned page = 0;
+    const char *error = NULL;
+    while (1) {
+        draw_settings(page, &draft, error);
+        uint16_t x, y;
+        if (!next_tap(&x, &y)) continue;
+        if (y >= 200 && y < 235) {
+            if (x >= 8 && x < 104) return; /* Discard the draft. */
+            if (x >= 112 && x < 208) { page ^= 1; error = NULL; continue; }
+            if (x >= 216 && x < 312) {
+                error = Settings_Error(&draft);
+                if (error) continue;
+                if (memcmp(&draft, &ui_settings, sizeof(draft)) == 0) return;
+                if (!TouchCal_SaveSettings(&ui_calibration, &draft)) {
+                    error = "FLASH SAVE FAILED";
+                    continue;
+                }
+                ui_settings = draft;
+                return;
+            }
+        }
+        if (x < 8 || x >= 312 || y < 38 || y >= 193) continue;
+        unsigned row = (y - 38) / 31, option = page * 5 + row;
+        if ((y - 38) % 31 >= 29 || option >= SET_COUNT + 1) continue;
+        if (option == 0) calibrate_touch();
+        else edit_setting(&draft, (SettingField)(option - 1));
+        error = NULL;
+    }
 }
 
 void hmi_main(void)
@@ -368,7 +536,8 @@ void hmi_main(void)
     Touch_Init();
     TouchCalibration cal;
     bool ready = TouchCal_Load(&cal);
-    if (ready) Touch_SetCalibration(&cal);
+    if (ready) { Touch_SetCalibration(&cal); ui_calibration = cal; }
+    TouchCal_LoadSettings(&ui_settings);
 
     /* Raw contact at startup offers recovery even if an old mapping is wrong. */
     if (ready && Touch_IsPressed()) {
@@ -382,28 +551,29 @@ void hmi_main(void)
     draw_ready_screen();
 
     int highlighted = -1, candidate = -1;
-    unsigned stable = 0;
-    uint32_t menu_start = 0;
+    unsigned stable = 0, released = 0;
     while (1) {
         uint16_t x, y;
-        int hit = Touch_GetPoint(&x, &y) ? button_at(x, y) : -1;
-        stable = hit == candidate ? stable + (stable < 3) : 1;
-        candidate = hit;
-        if (stable >= 3 && hit != highlighted) {
-            highlight_button(highlighted, UI_GREY);
-            highlighted = hit;
-            highlight_button(highlighted, GREEN);
-            menu_start = HAL_GetTick();
+        bool touching = Touch_GetPoint(&x, &y);
+        int hit = touching ? button_at(x, y) : -1;
+        if (touching) {
+            released = 0;
+            stable = hit == candidate ? stable + (stable < 3) : 1;
+            candidate = hit;
+            if (stable >= 3 && hit != highlighted) {
+                highlight_button(highlighted, UI_GREY);
+                highlighted = hit;
+                highlight_button(highlighted, GREEN);
+            }
+        } else if (!Touch_IsPressed()) {
+            if (++released >= 4) {
+                int action = highlighted;
+                highlight_button(highlighted, UI_GREY);
+                highlighted = candidate = -1; stable = released = 0;
+                if (action == 0) { settings_menu(); draw_ready_screen(); }
+            }
         }
-        if (highlighted == 0 && hit == 0 &&
-            (uint32_t)(HAL_GetTick() - menu_start) >= 2000) {
-            /* A failed recalibration keeps the previously installed mapping. */
-            calibrate_touch();
-            wait_release(10000);
-            highlighted = candidate = -1; stable = 0;
-            draw_ready_screen();
-        }
-        /* UI feedback only; no motor movement or memory-position actions. */
+        /* Settings and feedback only; no motor movement is implemented. */
         HAL_Delay(10);
     }
 }

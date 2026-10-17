@@ -40,7 +40,7 @@ fixture = r'''
 static uint8_t *flash;
 static int locked=1,programs,fail_after=-1,erase_fail;
 static unsigned erases;
-HAL_StatusTypeDef HAL_FLASH_Unlock(void){locked=0;return HAL_OK;}
+HAL_StatusTypeDef HAL_FLASH_Unlock(void){locked=0;programs=0;return HAL_OK;}
 HAL_StatusTypeDef HAL_FLASH_Lock(void){locked=1;return HAL_OK;}
 HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *e,uint32_t *error){
     assert(!locked && e->Page==31 && e->NbPages==1 && e->Banks==FLASH_BANK_1);
@@ -58,6 +58,9 @@ static uint32_t tick,stage_start,ready_at;
 static int step=-1,targets,ready_count,goal,boot_hold,wrong_check,save_error,green;
 static int menu_test;
 static jmp_buf stop;
+static bool (*point_override)(uint16_t *,uint16_t *);
+static bool (*pressed_override)(void);
+static void (*label_override)(const char *);
 static TouchCalibration active;
 static const uint16_t target[5][2]={{24,24},{295,24},{24,215},{295,215},{159,119}};
 uint32_t HAL_GetTick(void){return tick;}
@@ -72,18 +75,21 @@ void ILI9341_FillRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t c){
     assert(x+w<=320 && y+h<=240);
     if(step<0 && ready_count && c==GREEN)++green;
 }
-void ILI9341_DrawRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t t,uint16_t c){}
-void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){}
+void ILI9341_DrawRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t t,uint16_t c){assert(x+w<=320 && y+h<=240);}
+void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(strcmp(s,"90 cm")==0){step=-1;ready_at=tick;++ready_count;}}
 void ILI9341_DrawUpArrow(uint16_t x,uint16_t y,uint16_t c){}
 void ILI9341_DrawDownArrow(uint16_t x,uint16_t y,uint16_t c){}
 void ILI9341_DrawStringNoDMA(uint16_t x,uint16_t y,const char *s,uint16_t c,uint16_t b){
+    assert(x+strlen(s)*11<=320 && y+23<=240);
     if(strncmp(s,"POINT ",6)==0){step=s[6]-'1';stage_start=tick;++targets;}
-    if(strcmp(s,"HOLD MENU TO CAL")==0){step=-1;ready_at=tick;++ready_count;}
+    assert(strcmp(s,"HOLD MENU TO CAL")!=0);
+    if(label_override)label_override(s);
     if(strcmp(s,"CHECK POINT MISSED")==0)wrong_check=0;
     if(strcmp(s,"FLASH SAVE FAILED")==0)save_error=1;
 }
 void Touch_Init(void){step=-1;}
 bool Touch_IsPressed(void){
+    if(pressed_override && step<0)return pressed_override();
     if(step<0)return boot_hold && tick<2500;
     return tick-stage_start>=60 && tick-stage_start<250;
 }
@@ -95,6 +101,7 @@ bool Touch_ReadRawPoint(uint16_t *x,uint16_t *y){
 }
 void Touch_SetCalibration(const TouchCalibration *c){active=*c;}
 bool Touch_GetPoint(uint16_t *x,uint16_t *y){
+    if(point_override)return point_override(x,y);
     if(menu_test && ready_count==1){*x=20;*y=20;return true;}
     unsigned t=tick-ready_at;
     if(t>=20 && t<160){*x=30;*y=180;return true;}
@@ -133,7 +140,7 @@ int main(void){
             assert(TouchCal_Apply(&cal,r[0],r[1],&sx,&sy));
             assert(abs((int)sx-(int)x)<=1 && abs((int)sy-(int)y)<=1);
         }
-        assert(TouchCal_Save(&cal) && locked && programs==8);
+        assert(TouchCal_Save(&cal) && locked && programs==16);
         assert(TouchCal_Load(&loaded) && memcmp(&cal,&loaded,sizeof cal)==0);
     }
     uint16_t same[3][2]={{1000,1000},{1000,1000},{1000,1000}};
@@ -141,53 +148,61 @@ int main(void){
     uint16_t line[3][2]={{100,100},{1000,1000},{2000,2000}};
     assert(!TouchCal_Build(&loaded,line,target));
     uint16_t sx,sy;assert(!TouchCal_Apply(&cal,65535,0,&sx,&sy));
-    for(int interrupted=0;interrupted<8;++interrupted){
-        fail_after=interrupted;
+    for(int interrupted=0;interrupted<16;++interrupted){
+        memset(flash,255,2048);fail_after=interrupted;
         assert(!TouchCal_Save(&cal) && locked && !TouchCal_Load(&loaded));
     }
     fail_after=-1;assert(TouchCal_Save(&cal));
-    flash[12]^=1;assert(!TouchCal_Load(&loaded));
+    memset(flash,255,2048);assert(TouchCal_Save(&cal));
+    flash[128+12]^=1;assert(!TouchCal_Load(&loaded));
     assert(TouchCal_Save(&cal));
+    memset(flash,255,2048);
+    for(unsigned i=0;i<15;++i)assert(TouchCal_Save(&cal));
     erase_fail=1;assert(!TouchCal_Save(&cal) && locked);
     assert(TouchCal_Load(&loaded));erase_fail=0;
     puts("PASS: rotated/swapped/skewed mappings, degenerate taps, CRC, interrupted writes, flash errors");
     memset(flash,255,2048);boot(5,0,0,0,0);assert(TouchCal_Load(&loaded));
     unsigned before=erases;boot(0,0,0,0,0);assert(erases==before);
     boot(5,1,0,0,0); /* Raw boot hold forces recalibration. */
-    boot(5,0,0,0,1); /* Holding menu forces recalibration. */
+
     memset(flash,255,2048);boot(9,0,1,0,0); /* Bad independent check is retried. */
     memset(flash,255,2048);boot(5,0,0,1,0);assert(!TouchCal_Load(&loaded));
-    puts("PASS: first boot, saved boot, boot/menu recovery, missed target retry, save failure and button feedback");
+    puts("PASS: first boot, saved boot, boot recovery, missed target retry, save failure and button feedback");
+    return 0;
 }
 '''
-with tempfile.TemporaryDirectory() as tmp:
-    path = Path(tmp)
-    (path / 'main.h').write_text(mock_header)
-    (path / 'fixture.c').write_text(fixture)
-    exe = path / 'calibration'
-    subprocess.run(['gcc', '-std=gnu11', '-O2', '-no-pie', '-Wall',
-                    '-Wno-pointer-to-int-cast', '-I'+tmp, '-I'+str(root/'Core/Inc'),
-                    str(path/'fixture.c'), str(root/'Core/Src/touch_calibration.c'),
-                    str(root/'Core/Src/hmi.c'),
-                    '-Wl,--defsym=_touch_calibration_start=0x0800f800',
-                    '-o', str(exe)], check=True)
-    subprocess.run([str(exe)], check=True, timeout=15)
+def run_test(source=fixture):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)
+        (path / 'main.h').write_text(mock_header)
+        (path / 'fixture.c').write_text(source)
+        exe = path / 'calibration'
+        subprocess.run(['gcc', '-std=gnu11', '-O2', '-no-pie', '-Wall',
+                        '-Wno-pointer-to-int-cast', '-I'+tmp, '-I'+str(root/'Core/Inc'),
+                        str(path/'fixture.c'), str(root/'Core/Src/touch_calibration.c'),
+                        str(root/'Core/Src/hmi.c'), str(root/'Core/Src/device_settings.c'),
+                        '-Wl,--defsym=_touch_calibration_start=0x0800f800',
+                        '-o', str(exe)], check=True)
+        subprocess.run([str(exe)], check=True, timeout=15)
 
-    # Exercise the real linker script: both code/constants and RAM initializers
-    # must fit in the 62 KB firmware region. Supply empty archives for the
-    # script's embedded-only /DISCARD entries; the stub has no library calls.
-    for library in ['libc.a', 'libm.a', 'libgcc.a']:
-        subprocess.run(['ar', 'rcs', str(path/library)], check=True)
-    for ro_kb, data_kb, fits in [(60, 1, True), (63, 0, False), (61, 2, False)]:
-        stub = 'void Reset_Handler(void){}\n'
-        stub += f'const char image[{ro_kb}*1024]={{1}};\n'
-        if data_kb:
-            stub += f'char initialized[{data_kb}*1024]={{1}};\n'
-        (path/'layout.c').write_text(stub)
-        subprocess.run(['gcc', '-c', '-ffreestanding', '-fno-asynchronous-unwind-tables',
-                        str(path/'layout.c'), '-o', str(path/'layout.o')], check=True)
-        result = subprocess.run(['ld', '-L'+tmp, '-T', str(root/'STM32G431K8TX_FLASH.ld'),
-                                 str(path/'layout.o'), '-o', str(path/'layout.elf')],
-                                capture_output=True, text=True)
-        assert (result.returncode == 0) == fits, result.stderr
-    print('PASS: linker protects calibration page against code and initialized-data overflow')
+        # Exercise the real linker script: both code/constants and RAM initializers
+        # must fit in the 62 KB firmware region. Supply empty archives for the
+        # script's embedded-only /DISCARD entries; the stub has no library calls.
+        for library in ['libc.a', 'libm.a', 'libgcc.a']:
+            subprocess.run(['ar', 'rcs', str(path/library)], check=True)
+        for ro_kb, data_kb, fits in [(60, 1, True), (63, 0, False), (61, 2, False)]:
+            stub = 'void Reset_Handler(void){}\n'
+            stub += f'const char image[{ro_kb}*1024]={{1}};\n'
+            if data_kb:
+                stub += f'char initialized[{data_kb}*1024]={{1}};\n'
+            (path/'layout.c').write_text(stub)
+            subprocess.run(['gcc', '-c', '-ffreestanding', '-fno-asynchronous-unwind-tables',
+                            str(path/'layout.c'), '-o', str(path/'layout.o')], check=True)
+            result = subprocess.run(['ld', '-L'+tmp, '-T', str(root/'STM32G431K8TX_FLASH.ld'),
+                                     str(path/'layout.o'), '-o', str(path/'layout.elf')],
+                                    capture_output=True, text=True)
+            assert (result.returncode == 0) == fits, result.stderr
+        print('PASS: linker protects calibration page against code and initialized-data overflow')
+
+if __name__ == "__main__":
+    run_test()

@@ -1,0 +1,146 @@
+"""Exercise settings validation, storage upgrade and real touch-menu navigation."""
+from test_touch_calibration import fixture, run_test
+
+extra = r'''
+typedef struct {uint32_t at;uint16_t x,y;} Event;
+static Event events[160];
+static unsigned event_count,next_at,errors,menus;
+static bool recover_save;
+static void tap(unsigned x,unsigned y){
+    assert(event_count<160);events[event_count++]=(Event){next_at,x,y};next_at+=300;
+}
+static void clear_events(void){event_count=0;next_at=100;errors=menus=0;}
+static bool scripted_point(uint16_t *x,uint16_t *y){
+    for(unsigned i=0;i<event_count;++i)if(tick>=events[i].at && tick<events[i].at+90){
+        *x=events[i].x;*y=events[i].y;return true;
+    }
+    return false;
+}
+static bool scripted_pressed(void){uint16_t x,y;return scripted_point(&x,&y);}
+static void labels(const char *s){
+    if(strncmp(s,"SETTINGS ",9)==0)++menus;
+    if(strcmp(s,"VALUE OUT OF RANGE")==0 || strcmp(s,"NEED MIN < MAX")==0 ||
+       strstr(s,"OUTSIDE LIMITS") || strcmp(s,"FLASH SAVE FAILED")==0)++errors;
+    if(recover_save && strcmp(s,"FLASH SAVE FAILED")==0)fail_after=-1;
+}
+static void key(unsigned index){tap(43+(index%4)*78,95+(index/4)*39);}
+static void type_value(const char *text){
+    key(7); /* CLR */
+    for(unsigned i=0;text[i];++i){
+        unsigned k=text[i]=='.'?14:text[i]=='0'?13:
+            (unsigned)(text[i]-'1')/3*4+(unsigned)(text[i]-'1')%3;
+        key(k);
+    }
+    key(11); /* OK */
+}
+static void option(unsigned row){tap(30,52+row*31);}
+static void run_ui(void){
+    tick=ready_at=0;step=-1;targets=ready_count=green=save_error=0;
+    boot_hold=wrong_check=menu_test=0;goal=2;
+    point_override=scripted_point;pressed_override=scripted_pressed;label_override=labels;
+    if(setjmp(stop)==0)hmi_main();
+    assert(ready_count==2 && menus>0);
+    point_override=NULL;pressed_override=NULL;label_override=NULL;
+}
+static uint32_t legacy_crc(const uint8_t *p){
+    uint32_t crc=~0U;
+    for(unsigned i=0;i<48;++i){crc^=p[i];for(unsigned b=0;b<8;++b)crc=(crc>>1)^(0xedb88320U&(0U-(crc&1)));}
+    return ~crc;
+}
+int main(void){
+    flash=mmap((void *)0x0800f000,4096,PROT_READ|PROT_WRITE,
+        MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
+    assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
+    DeviceSettings s,loaded;Settings_Default(&s);assert(Settings_Error(&s)==NULL);
+    uint16_t value;
+    assert(Settings_Parse(SET_CURRENT,"0.1",&value) && value==1);
+    assert(Settings_Parse(SET_CURRENT,"5.0",&value) && value==50);
+    assert(!Settings_Parse(SET_CURRENT,"0",&value));
+    assert(!Settings_Parse(SET_CURRENT,"5.1",&value));
+    assert(!Settings_Parse(SET_CURRENT,"0.09",&value));
+    assert(!Settings_Parse(SET_CURRENT,"5.00",&value));
+    assert(!Settings_Parse(SET_CURRENT,".",&value));
+    assert(Settings_Parse(SET_MIN,"180",&value) && value==180);
+    assert(!Settings_Parse(SET_MAX,"181",&value));
+    assert(!Settings_Parse(SET_MIN,"1.5",&value));
+    assert(!Settings_Parse(SET_MIN,"-1",&value));
+    assert(Settings_Parse(SET_RAISE,"100",&value) && value==100);
+    assert(!Settings_Parse(SET_LOWER,"101",&value));
+    s.min_cm=s.max_cm;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
+    s.max_cm=100;assert(strcmp(Settings_Error(&s),"M3 OUTSIDE LIMITS")==0);
+    s.max_cm=180;s.min_cm=71;assert(strcmp(Settings_Error(&s),"M1 OUTSIDE LIMITS")==0);
+    Settings_Default(&s);
+
+    uint16_t raw[3][2];TouchCalibration cal,check;
+    for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);
+    assert(TouchCal_Build(&cal,raw,target));
+    /* Construct a record from the previous firmware, without using its new writer. */
+    uint8_t legacy[64]={0};
+    uint32_t magic=0x5443414c,version=1,width=320,height=240,orientation=0x28;
+    uint64_t commit=0x43414c4942524154ULL;
+    memcpy(legacy,&magic,4);memcpy(legacy+4,&version,4);memcpy(legacy+8,&cal,24);
+    memcpy(legacy+32,&width,4);memcpy(legacy+36,&height,4);memcpy(legacy+40,&orientation,4);
+    uint32_t crc=legacy_crc(legacy);memcpy(legacy+48,&crc,4);memcpy(legacy+56,&commit,8);
+    memcpy(flash,legacy,64);assert(TouchCal_Load(&check));
+    assert(!TouchCal_LoadSettings(&loaded) && Settings_Error(&loaded)==NULL);
+    assert(TouchCal_SaveSettings(&cal,&s));assert(memcmp(flash,legacy,64)==0);
+    assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+
+    /* Tap gear, edit current to 5.0 A, Save, and reload from flash. */
+    clear_events();tap(20,20);option(1);type_value("5.0");tap(260,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.current_da==50);
+    assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+
+    /* Invalid current stays in the editor until corrected. */
+    clear_events();tap(20,20);option(1);type_value("5.1");
+    type_value("0");type_value("0.1");tap(260,217);run_ui();
+    assert(errors>=2 && TouchCal_LoadSettings(&loaded) && loaded.current_da==1);
+
+    /* Reject equal limits and discard the whole draft with Cancel. */
+    clear_events();tap(20,20);option(2);type_value("180");tap(260,217);tap(40,217);run_ui();
+    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.min_cm==0);
+    clear_events();tap(20,20);option(3);type_value("60");tap(260,217);tap(40,217);run_ui();
+    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.max_cm==180);
+
+    /* Edit lower speed, then page two: raise speed and all three memories. */
+    clear_events();tap(20,20);option(4);type_value("25");tap(150,217);
+    option(0);type_value("75");option(1);type_value("80");
+    option(2);type_value("110");option(3);type_value("140");tap(260,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded));
+    assert(loaded.lower_pct==25 && loaded.raise_pct==75 && loaded.memory_cm[0]==80 &&
+           loaded.memory_cm[1]==110 && loaded.memory_cm[2]==140);
+
+    clear_events();tap(20,20);option(2);type_value("50");option(3);type_value("150");
+    tap(260,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.min_cm==50 && loaded.max_cm==150);
+    clear_events();tap(20,20);tap(150,217);option(1);type_value("49");tap(260,217);tap(40,217);run_ui();
+    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.memory_cm[0]==80);
+
+    /* A failed Save keeps the editor draft so a second Save can succeed. */
+    clear_events();tap(20,20);option(1);type_value("4.2");tap(260,217);tap(260,217);
+    recover_save=true;fail_after=3;run_ui();recover_save=false;
+    assert(errors>0 && locked && TouchCal_LoadSettings(&loaded) && loaded.current_da==42);
+
+    /* Back cancels a field; Cancel does not write a configuration record. */
+    DeviceSettings before=loaded;unsigned old_erases=erases;
+    clear_events();tap(20,20);option(1);key(7);key(4);key(12);tap(40,217);run_ui();
+    assert(TouchCal_LoadSettings(&loaded) && memcmp(&before,&loaded,sizeof loaded)==0 && erases==old_erases);
+
+    /* Calibration is now a menu option; it preserves saved settings. */
+    clear_events();tap(20,20);option(0);next_at=4000;tap(40,217);run_ui();
+    assert(targets==5 && TouchCal_LoadSettings(&loaded) && memcmp(&before,&loaded,sizeof loaded)==0);
+
+    /* An interrupted append keeps the prior record/calibration, and can be retried. */
+    s=loaded;s.lower_pct=40;fail_after=3;
+    assert(!TouchCal_SaveSettings(&cal,&s) && locked);
+    assert(TouchCal_LoadSettings(&loaded) && loaded.lower_pct==25);
+    fail_after=-1;assert(TouchCal_SaveSettings(&cal,&s));
+    for(unsigned i=0;i<40;++i){s.raise_pct=(uint8_t)i;assert(TouchCal_SaveSettings(&cal,&s));}
+    assert(erases>old_erases && TouchCal_LoadSettings(&loaded) && loaded.raise_pct==39);
+    assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+    puts("PASS: settings ranges, legacy migration, menu/keypad navigation, save/cancel, calibration preservation and journal rollover");
+}
+'''
+
+if __name__ == '__main__':
+    run_test(fixture.replace('int main(void){', 'int calibration_suite_main(void){') + extra)

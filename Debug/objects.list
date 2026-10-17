@@ -43,3 +43,4 @@
 "./USB_Device/App/usbd_desc.o"
 "./USB_Device/Target/usbd_conf.o"
 "./Core/Src/touch_calibration.o"
+"./Core/Src/device_settings.o"

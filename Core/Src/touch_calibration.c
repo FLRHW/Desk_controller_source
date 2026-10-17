@@ -83,11 +83,11 @@ bool TouchCal_Apply(const TouchCalibration *cal, uint16_t raw_x, uint16_t raw_y,
     return true;
 }
 
-static uint32_t record_crc(const CalibrationRecord *record)
+static uint32_t crc_bytes(const void *record, unsigned length)
 {
     const uint8_t *p = (const uint8_t *)record;
     uint32_t crc = 0xffffffffU;
-    for (unsigned i = 0; i < offsetof(CalibrationRecord, crc); ++i) {
+    for (unsigned i = 0; i < length; ++i) {
         crc ^= p[i];
         for (unsigned bit = 0; bit < 8; ++bit)
             crc = (crc >> 1) ^ (0xedb88320U & (0U - (crc & 1U)));
@@ -95,49 +95,122 @@ static uint32_t record_crc(const CalibrationRecord *record)
     return ~crc;
 }
 
+/* Append-only configuration slots share the reserved page with the original
+   64-byte calibration record. Existing boards keep their calibration on upgrade. */
+#define CONFIG_MAGIC 0x4445534bU
+#define CONFIG_VERSION 1U
+#define CONFIG_START 128U
+#define CONFIG_SLOTS 15U
+typedef struct {
+    uint32_t magic, version, width, height, orientation, reserved;
+    TouchCalibration cal;
+    DeviceSettings settings;
+    uint8_t padding[50];
+    uint32_t crc, reserved2;
+    uint64_t commit;
+} ConfigRecord;
+_Static_assert(sizeof(DeviceSettings) == 14, "Settings storage layout changed");
+_Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
+_Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
+
+static const uint8_t *slot_address(unsigned slot)
+{
+    return _touch_calibration_start + CONFIG_START + slot * sizeof(ConfigRecord);
+}
+
+static bool latest_config(ConfigRecord *record)
+{
+    for (int slot = CONFIG_SLOTS - 1; slot >= 0; --slot) {
+        const volatile ConfigRecord *stored = (const volatile ConfigRecord *)slot_address((unsigned)slot);
+        if (stored->commit != CAL_COMMIT) continue;
+        memcpy(record, slot_address((unsigned)slot), sizeof(*record));
+        if (record->magic == CONFIG_MAGIC && record->version == CONFIG_VERSION &&
+            record->width == DISPWIDTH && record->height == DISPHEIGHT &&
+            record->orientation == CAL_ORIENTATION &&
+            record->crc == crc_bytes(record, offsetof(ConfigRecord, crc)) &&
+            valid_matrix(&record->cal) && Settings_Error(&record->settings) == NULL)
+            return true;
+    }
+    return false;
+}
+
 bool TouchCal_Load(TouchCalibration *cal)
 {
     if (cal == NULL) return false;
-    /* Skip untouched or incomplete records before reading their coefficient data. */
+    ConfigRecord config;
+    if (latest_config(&config)) { *cal = config.cal; return true; }
+    /* Read the previous firmware's record without forcing recalibration. */
     const volatile CalibrationRecord *stored = (const volatile CalibrationRecord *)_touch_calibration_start;
     if (stored->commit != CAL_COMMIT) return false;
     CalibrationRecord record;
     memcpy(&record, _touch_calibration_start, sizeof(record));
-    if (record.commit != CAL_COMMIT || record.magic != CAL_MAGIC ||
-        record.version != CAL_VERSION || record.width != DISPWIDTH ||
-        record.height != DISPHEIGHT || record.orientation != CAL_ORIENTATION ||
-        record.crc != record_crc(&record) || !valid_matrix(&record.cal)) return false;
+    if (record.magic != CAL_MAGIC || record.version != CAL_VERSION ||
+        record.width != DISPWIDTH || record.height != DISPHEIGHT ||
+        record.orientation != CAL_ORIENTATION ||
+        record.crc != crc_bytes(&record, offsetof(CalibrationRecord, crc)) ||
+        !valid_matrix(&record.cal)) return false;
     *cal = record.cal;
     return true;
 }
 
-bool TouchCal_Save(const TouchCalibration *cal)
+bool TouchCal_LoadSettings(DeviceSettings *settings)
 {
-    if (!valid_matrix(cal)) return false;
-    const uint32_t address = (uint32_t)(uintptr_t)_touch_calibration_start;
-    if (address != 0x0800f800U || FLASH_PAGE_SIZE != 2048U) return false;
-    CalibrationRecord record = {
-        .magic = CAL_MAGIC, .version = CAL_VERSION, .cal = *cal,
-        .width = DISPWIDTH, .height = DISPHEIGHT, .orientation = CAL_ORIENTATION,
-        .reserved = 0, .reserved2 = 0, .commit = CAL_COMMIT
+    if (settings == NULL) return false;
+    ConfigRecord record;
+    Settings_Default(settings);
+    if (!latest_config(&record)) return false;
+    *settings = record.settings;
+    return true;
+}
+
+bool TouchCal_SaveSettings(const TouchCalibration *cal, const DeviceSettings *settings)
+{
+    if (!valid_matrix(cal) || Settings_Error(settings) != NULL) return false;
+    const uint32_t page = (uint32_t)(uintptr_t)_touch_calibration_start;
+    if (page != 0x0800f800U || FLASH_PAGE_SIZE != 2048U) return false;
+    ConfigRecord record = {
+        .magic = CONFIG_MAGIC, .version = CONFIG_VERSION, .cal = *cal,
+        .settings = *settings, .width = DISPWIDTH, .height = DISPHEIGHT,
+        .orientation = CAL_ORIENTATION, .commit = CAL_COMMIT
     };
-    record.crc = record_crc(&record);
+    record.crc = crc_bytes(&record, offsetof(ConfigRecord, crc));
+    unsigned slot;
+    for (slot = 0; slot < CONFIG_SLOTS; ++slot) {
+        bool erased = true;
+        const volatile uint8_t *data = slot_address(slot);
+        for (unsigned i = 0; i < sizeof(record); ++i)
+            if (data[i] != 0xffU) { erased = false; break; }
+        if (erased) break;
+    }
     ILI9341_WaitForIdle();
     if (HAL_FLASH_Unlock() != HAL_OK) return false;
-    FLASH_EraseInitTypeDef erase = {
-        .TypeErase = FLASH_TYPEERASE_PAGES, .Banks = FLASH_BANK_1,
-        .Page = (address - FLASH_BASE) / FLASH_PAGE_SIZE, .NbPages = 1
-    };
-    uint32_t page_error;
-    bool ok = HAL_FLASHEx_Erase(&erase, &page_error) == HAL_OK;
-    /* Commit marker is programmed last. Interrupted saves are rejected on boot. */
+    bool ok = true;
+    if (slot == CONFIG_SLOTS) {
+        FLASH_EraseInitTypeDef erase = {
+            .TypeErase = FLASH_TYPEERASE_PAGES, .Banks = FLASH_BANK_1,
+            .Page = (page - FLASH_BASE) / FLASH_PAGE_SIZE, .NbPages = 1
+        };
+        uint32_t page_error;
+        ok = HAL_FLASHEx_Erase(&erase, &page_error) == HAL_OK;
+        slot = 0;
+    }
+    uint32_t address = page + CONFIG_START + slot * sizeof(record);
+    /* A partially written slot is skipped on the next save; commit is last. */
     for (unsigned offset = 0; ok && offset < sizeof(record); offset += 8) {
         uint64_t word;
         memcpy(&word, (const uint8_t *)&record + offset, sizeof(word));
         ok = HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, address + offset, word) == HAL_OK;
     }
     bool locked = HAL_FLASH_Lock() == HAL_OK;
-    /* HAL invalidates the flash caches after erase/program on this MCU. */
-    TouchCalibration check;
-    return locked && ok && TouchCal_Load(&check) && memcmp(&check, cal, sizeof(check)) == 0;
+    ConfigRecord check;
+    return locked && ok && latest_config(&check) &&
+           memcmp(&check.cal, cal, sizeof(*cal)) == 0 &&
+           memcmp(&check.settings, settings, sizeof(*settings)) == 0;
+}
+
+bool TouchCal_Save(const TouchCalibration *cal)
+{
+    DeviceSettings settings;
+    TouchCal_LoadSettings(&settings);
+    return TouchCal_SaveSettings(cal, &settings);
 }

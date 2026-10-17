@@ -44,22 +44,45 @@ targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
 After calibration, the normal UI appears and button borders turn green while
-touched. These are visual responses only: memory buttons do not store desk
-positions and lift/lower do not move the motor. No PWM peripheral is started;
+touched. Tapping and releasing the gear opens a two-page settings menu. There
+is no permanent calibration hint on the main screen. Each numeric setting opens
+a touch keypad: the first key replaces the selected value, DEL removes a digit,
+CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
+NEXT/PREV switch menu pages. SAVE validates and persists the complete draft;
+CANCEL discards numeric edits. Calibration is a separate action that takes
+effect immediately and preserves saved numeric settings.
+
+| Setting | Allowed values | Initial value |
+| --- | --- | --- |
+| Motor current limit | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
+| Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
+| Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
+| M1 / M2 / M3 height | Whole centimetres within the configured height limits | 70 / 100 / 120 cm |
+
+When changing limits, adjust any presets that would fall outside them before
+pressing SAVE. Invalid combinations are reported without changing saved data.
+Save errors keep the draft open for retry or cancellation.
+
+Settings are configuration values for future motor-control logic. Main-screen
+memory buttons do not move to positions and lift/lower do not move the motor.
+The displayed 90 cm remains a preview value. No PWM peripheral is started;
 PWM, INa, INb and SEL0 stay low. The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
 different functions on this board.
 
-Calibration is stored in bank 1, page 31 (`0x0800F800`–`0x0800FFFF`), the last
+Calibration and settings share bank 1, page 31 (`0x0800F800`–`0x0800FFFF`), the last
 2 KB page of the STM32G431K8's flash. The linker limits firmware to the preceding
 62 KB, including load images for initialized RAM data. Do not replace this
-linker reservation when regenerating project files. The record includes a
-version, dimensions, orientation, CRC and a final commit marker. Invalid or
-incomplete records trigger calibration again. A normal boot only reads flash;
-it does not erase or rewrite the record. Flash save errors are shown on screen;
-that calibration remains usable in RAM until reset.
+linker reservation when regenerating project files. Versioned records include
+dimensions, orientation, CRC and a final commit marker. Saves append a combined
+record to one of 15 slots and erase the page only when it fills. Incomplete
+appends are ignored in favor of the previous valid record; when none exists,
+startup enters calibration. The previous firmware's 64-byte calibration record
+is still read, so this upgrade does not require recalibration. A normal boot
+only reads flash. Settings changes and recalibration preserve each other.
+If a calibration save fails, its mapping remains usable in RAM until reset.
 
-To recalibrate, hold the menu/gear button for two seconds. For recovery from an
+To recalibrate, tap the gear and select SCREEN CALIBRATION. For recovery from an
 incorrect mapping, hold any part of the screen during startup for two seconds,
 then release and follow the targets. A full-chip erase also removes calibration;
 selective firmware programming can preserve it. The record is tied to the
@@ -80,12 +103,15 @@ Run the host checks with Python 3 and GCC:
 python3 tests/test_board_port.py
 python3 tests/test_display_timing.py
 python3 tests/test_touch_calibration.py
+python3 tests/test_settings.py
 ```
 
 The host tests cover GPIO startup, SPI ordering/decoding, affine mappings,
 calibration screen flow, persistence, interrupted record writes, flash errors,
-button feedback and linker overflow protection. Syntax checks use the
-repository's STM32 headers. A full ARM build and physical calibration tests
-have not been run here. On the board, complete calibration, test the button
-borders, then power-cycle and check that calibration is skipped. Check that
+button feedback, menu/keypad navigation, numeric constraints, Save/Cancel,
+legacy-record migration, journal rollover and linker overflow protection.
+Syntax checks use the repository's STM32 headers. A full ARM build and physical
+settings-menu tests have not been run here. On the board, test editing and
+cancelling settings, then save values and power-cycle to check persistence.
+Existing calibration should be retained. Check that
 PWM and both direction outputs remain low throughout.
