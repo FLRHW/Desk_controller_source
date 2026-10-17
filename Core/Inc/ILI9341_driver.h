@@ -38,6 +38,7 @@
 #define ILI9341_RAMWR     0x2C
 #define ILI9341_MADCTL    0x36
 #define ILI9341_COLMOD    0x3A
+#define ILI9341_ORIENTATION 0x28U
 #define ILI9341_DINVCTRL  0xB4
 
 // Definition of basic colours

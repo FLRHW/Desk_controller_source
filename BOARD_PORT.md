@@ -1,6 +1,6 @@
 # Desk_controller hardware port
 
-This branch ports the existing static 320 x 240 ILI9341 UI to
+This branch ports the 320 x 240 ILI9341 UI to
 [FLRHW/Desk_controller](https://github.com/FLRHW/Desk_controller), revision 1.1.0,
 hardware commit `70f861a12ad334034ca384e208dea1e6696210c9`.
 Assignments were checked against `Microcontroller.kicad_sch` and the U2 pads in
@@ -37,12 +37,36 @@ The display driver's pin aliases use `main.h` to avoid a second wiring table.
 
 ## Behavior and testing
 
-The screen remains a static UI preview. It does not poll touch, respond to
-buttons, or control the motor. The touch driver is remapped, but its old
-calibration/orientation has not been validated on the board. No PWM peripheral
-is started; PWM, INa, INb and SEL0 stay low. The former ADC setup on PA1–PA3,
+On first boot, the UI presents five crosses in sequence. Hold each cross
+steadily until prompted to release. The first three touches determine an affine
+mapping; the final corner and center touches must be within 12 pixels of their
+targets. Unstable readings, repeated points and failed checks prompt a retry.
+The mapping handles swapped/reversed axes and the display's mounting rotation.
+
+After calibration, the normal UI appears and button borders turn green while
+touched. These are visual responses only: memory buttons do not store desk
+positions and lift/lower do not move the motor. No PWM peripheral is started;
+PWM, INa, INb and SEL0 stay low. The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
 different functions on this board.
+
+Calibration is stored in bank 1, page 31 (`0x0800F800`–`0x0800FFFF`), the last
+2 KB page of the STM32G431K8's flash. The linker limits firmware to the preceding
+62 KB, including load images for initialized RAM data. Do not replace this
+linker reservation when regenerating project files. The record includes a
+version, dimensions, orientation, CRC and a final commit marker. Invalid or
+incomplete records trigger calibration again. A normal boot only reads flash;
+it does not erase or rewrite the record. Flash save errors are shown on screen;
+that calibration remains usable in RAM until reset.
+
+To recalibrate, hold the menu/gear button for two seconds. For recovery from an
+incorrect mapping, hold any part of the screen during startup for two seconds,
+then release and follow the targets. A full-chip erase also removes calibration;
+selective firmware programming can preserve it. The record is tied to the
+current display orientation, so changing that orientation triggers calibration.
+
+The XPT2046 uses 1.172 MHz SPI (DIV128), with explicit CS guard time and correct
+12-bit sample alignment. Display writes restore DIV16 (9.375 MHz).
 
 Switch to this branch in your local Touch checkout, refresh the project in
 CubeIDE, clean and rebuild, then flash the newly built ELF using the existing
@@ -55,10 +79,13 @@ Run the host checks with Python 3 and GCC:
 ```sh
 python3 tests/test_board_port.py
 python3 tests/test_display_timing.py
+python3 tests/test_touch_calibration.py
 ```
 
-The port passes these host tests and syntax checks using the repository's
-STM32 headers. A full ARM build, CubeMX regeneration, and physical board tests
-have not been run here. At the board, verify the 3.3 V supply, display control
-pins and 9.375 MHz SPI clock. Check that PWM and both direction outputs remain
-low while the UI is displayed.
+The host tests cover GPIO startup, SPI ordering/decoding, affine mappings,
+calibration screen flow, persistence, interrupted record writes, flash errors,
+button feedback and linker overflow protection. Syntax checks use the
+repository's STM32 headers. A full ARM build and physical calibration tests
+have not been run here. On the board, complete calibration, test the button
+borders, then power-cycle and check that calibration is skipped. Check that
+PWM and both direction outputs remain low throughout.

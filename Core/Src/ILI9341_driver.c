@@ -235,7 +235,7 @@ void ILI9341_Init(void) {
     DC_LOW();
     ILI9341_SPI_Send(ILI9341_MADCTL);
     DC_HIGH();
-    ILI9341_SPI_Send(0x28); // Landscape, rotated 180 degrees for Desk_controller
+    ILI9341_SPI_Send(ILI9341_ORIENTATION); // Landscape for Desk_controller mounting
     //ILI9341_SPI_Send(0x88); // RGB, portrait
     DC_LOW();
     ILI9341_SPI_Send(ILI9341_DISPON);

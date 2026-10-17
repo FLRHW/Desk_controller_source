@@ -49,15 +49,21 @@ static GPIO_TypeDef ga={0}, gb={1};
 #define DISP_RST_Pin LL_GPIO_PIN_0
 #define TCH_CS_GPIO_Port GPIOA
 #define TCH_CS_Pin LL_GPIO_PIN_3
+#define TCH_IRQ_GPIO_Port GPIOA
+#define TCH_IRQ_Pin 4
 #define LL_DMA_CHANNEL_2 2
 #define DMA_CCR_EN 1
 #define LL_SPI_TX_FIFO_EMPTY 0
 #define LL_SPI_RX_FIFO_EMPTY 0
 #define LL_SPI_BAUDRATEPRESCALER_DIV16 16
-#define LL_SPI_BAUDRATEPRESCALER_DIV64 64
+#define LL_SPI_BAUDRATEPRESCALER_DIV128 128
 static unsigned pending, tail, received, tc, rate=16, clocks;
 static unsigned cs=1, dc=1, last_cs, last_dc, sent;
 static uint8_t bytes[200000], modes[200000];
+static uint8_t reply[32];
+static unsigned reply_pos, reply_size;
+bool TouchCal_Apply(const TouchCalibration *c,uint16_t rx,uint16_t ry,uint16_t *x,uint16_t *y){return false;}
+static unsigned LL_GPIO_IsInputPinSet(GPIO_TypeDef *p,uint32_t pin){return 1;}
 static void nop(void) { ++clocks; }
 #define __NOP() nop()
 #define __DSB() ((void)0)
@@ -85,13 +91,13 @@ static unsigned LL_SPI_IsActiveFlag_BSY(SPI_TypeDef *s) {
     return 0;
 }
 static unsigned LL_SPI_GetRxFIFOLevel(SPI_TypeDef *s){return received;}
-static uint8_t LL_SPI_ReceiveData8(SPI_TypeDef *s){if(received)--received;return 0;}
+static uint8_t LL_SPI_ReceiveData8(SPI_TypeDef *s){if(received)--received;return reply_pos<reply_size?reply[reply_pos++]:0;}
 static void LL_SPI_ClearFlag_OVR(SPI_TypeDef *s){}
 static unsigned LL_SPI_IsActiveFlag_TXE(SPI_TypeDef *s){return 1;}
-static unsigned LL_SPI_IsActiveFlag_RXNE(SPI_TypeDef *s){return received;}
+static unsigned LL_SPI_IsActiveFlag_RXNE(SPI_TypeDef *s){if(pending){--pending;++received;tail=3;}return received;}
 static void LL_SPI_TransmitData8(SPI_TypeDef *s,uint8_t b) {
-    assert(!cs);
-    assert(clocks-last_cs>=6 && clocks-last_dc>=2);
+    assert(!cs || rate==128);
+    if(rate==16)assert(clocks-last_cs>=6 && clocks-last_dc>=2);
     assert(sent<sizeof(bytes)); bytes[sent]=b; modes[sent++]=dc; ++pending;
 }
 static void LL_SPI_Enable(SPI_TypeDef *s){}
@@ -142,7 +148,14 @@ int main(void) {
     assert(cs && !pending && !tail && !dma.CCR);
     reset_log(); ILI9341_DrawStringD(0,0,"A",0,0);
     pending=3; tail=3; tc=1;
-    Touch_SPI_Begin(); assert(cs && rate==64 && !dma.CCR);
+    Touch_SPI_Begin(); assert(cs && rate==128 && !dma.CCR);
+    /* A 12-bit conversion is shifted by 3, not 4; verify full-scale and midscale. */
+    uint16_t value;
+    reply[0]=0; reply[1]=0x7f; reply[2]=0xf8; reply_pos=0; reply_size=3;
+    assert(Touch_Read12(0xd0,&value) && value==4095);
+    reply[0]=0; reply[1]=0x40; reply[2]=0x00; reply_pos=0;
+    assert(Touch_Read12(0xd0,&value) && value==2048);
+    reply_size=reply_pos=0;
     /* Simulate the touch receive flag arriving before the final clock ends. */
     pending=1; tail=3; Touch_SPI_End(); assert(rate==16 && !pending && !tail);
     reset_log(); ILI9341_DrawStringD(0,0,"A",0,0);

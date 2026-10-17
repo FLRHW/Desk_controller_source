@@ -45,8 +45,13 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
   RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 32K
-  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 64K
+  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 62K
+  TOUCH_CAL (r)    : ORIGIN = 0x800F800,   LENGTH = 2K
 }
+
+/* The final erase page holds calibration, never application code/data. */
+_touch_calibration_start = ORIGIN(TOUCH_CAL);
+ASSERT(ORIGIN(FLASH) + LENGTH(FLASH) == ORIGIN(TOUCH_CAL), "Calibration overlaps firmware")
 
 /* Sections */
 SECTIONS

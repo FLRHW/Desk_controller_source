@@ -9,6 +9,15 @@
 #define XPT2046_CMD_Z1  0xB0
 #define XPT2046_CMD_Z2  0xC0
 
+static TouchCalibration active_calibration;
+static bool calibrated;
+
+/* At least 1 us at 150 MHz, covering CS setup and DOUT disable time. */
+static void Touch_CS_Delay(void)
+{
+    for (unsigned i = 0; i < 160; ++i) __NOP();
+}
+
 /* --------------------------------------------------------------------------
  * SPI transfer with timeout
  * -------------------------------------------------------------------------- */
@@ -51,7 +60,7 @@ static bool Touch_SPI_Transfer(uint8_t tx, uint8_t *rx)
  * Prepare SPI1 for touch controller
  *
  * LCD uses DIV16 (9.375 MHz from 150 MHz APB2).
- * XPT2046 is slower, so use DIV64.
+ * XPT2046 uses DIV128: 1.172 MHz, allowing >1.5 us acquisition in 3 clocks.
  * -------------------------------------------------------------------------- */
 static void Touch_SPI_Begin(void)
 {
@@ -66,7 +75,7 @@ static void Touch_SPI_Begin(void)
     /* Touch SPI speed */
     LL_SPI_SetBaudRatePrescaler(
         SPI1,
-        LL_SPI_BAUDRATEPRESCALER_DIV64
+        LL_SPI_BAUDRATEPRESCALER_DIV128
     );
 
     /*
@@ -86,6 +95,8 @@ static void Touch_SPI_Begin(void)
      * Select XPT2046.
      */
     LL_GPIO_ResetOutputPin(TCH_CS_GPIO_Port, TCH_CS_Pin);
+    __DSB();
+    Touch_CS_Delay();
 }
 
 
@@ -98,6 +109,8 @@ static void Touch_SPI_End(void)
     ILI9341_WaitForIdle();
     /* Deselect touch */
     LL_GPIO_SetOutputPin(TCH_CS_GPIO_Port, TCH_CS_Pin);
+    __DSB();
+    Touch_CS_Delay();
 
     /*
      * Return SPI1 to the LCD speed.
@@ -148,9 +161,9 @@ static bool Touch_Read12(uint8_t command, uint16_t *value)
 
     /*
      * XPT2046 returns a 12-bit ADC value packed
-     * into the upper 12 bits of the 16-bit transfer.
+     * after one null bit, followed by three trailing bits (datasheet fig. 12).
      */
-    *value = ((uint16_t)high << 8 | low) >> 4;
+    *value = (((uint16_t)high << 8 | low) >> 3) & 0x0fffU;
 
     return true;
 }
@@ -166,6 +179,9 @@ static bool Touch_ReadAverage(uint8_t command, uint16_t *value)
 
     if (value == NULL)
         return false;
+
+    /* Discard the first conversion after changing the driven panel axis. */
+    if (!Touch_Read12(command, &sample)) return false;
 
     for (uint8_t i = 0; i < 5; i++)
     {
@@ -259,59 +275,42 @@ void Touch_GetRaw(uint16_t *x,
 }
 
 
-/* --------------------------------------------------------------------------
- * Get calibrated touch point
- * -------------------------------------------------------------------------- */
+void Touch_Init(void)
+{
+    uint16_t x, y, z1, z2;
+    calibrated = false;
+    /* Issue PD0=0 commands once so PENIRQ is enabled after controller power-up. */
+    Touch_GetRaw(&x, &y, &z1, &z2);
+}
+
+bool Touch_IsPressed(void)
+{
+    return !LL_GPIO_IsInputPinSet(TCH_IRQ_GPIO_Port, TCH_IRQ_Pin);
+}
+
+void Touch_SetCalibration(const TouchCalibration *cal)
+{
+    if (cal != NULL) {
+        active_calibration = *cal;
+        calibrated = true;
+    }
+}
+
+bool Touch_ReadRawPoint(uint16_t *x, uint16_t *y)
+{
+    uint16_t rx, ry, z1, z2;
+    if (x == NULL || y == NULL || !Touch_IsPressed()) return false;
+    Touch_GetRaw(&rx, &ry, &z1, &z2);
+    if (!Touch_IsPressed() || z1 < 80 || z2 < z1 || rx == 0 || ry == 0 ||
+        rx >= 4095 || ry >= 4095) return false;
+    *x = rx;
+    *y = ry;
+    return true;
+}
+
 bool Touch_GetPoint(uint16_t *x, uint16_t *y)
 {
-    uint16_t raw_x;
-    uint16_t raw_y;
-    uint16_t z1;
-    uint16_t z2;
-
-    if ((x == NULL) || (y == NULL))
-        return false;
-
-    Touch_GetRaw(&raw_x, &raw_y, &z1, &z2);
-
-    /*
-     * No touch / invalid reading.
-     */
-    if (z1 < 50)
-        return false;
-
-    /*
-     * Make sure the raw values are inside our
-     * calibrated touchscreen area.
-     */
-    if ((raw_x < TOUCH_X_MIN) ||
-        (raw_x > TOUCH_X_MAX) ||
-        (raw_y < TOUCH_Y_MIN) ||
-        (raw_y > TOUCH_Y_MAX))
-    {
-        return false;
-    }
-
-    /*
-     * X:
-     * raw 460  -> screen 0
-     * raw 1730 -> screen 239
-     */
-    *x = (uint16_t)(
-        ((uint32_t)(raw_x - TOUCH_X_MIN) * 239) /
-        (TOUCH_X_MAX - TOUCH_X_MIN)
-    );
-
-    /*
-     * Y is inverted:
-     *
-     * raw 1680 -> screen 0
-     * raw 265  -> screen 319
-     */
-    *y = (uint16_t)(
-        ((uint32_t)(TOUCH_Y_MAX - raw_y) * 319) /
-        (TOUCH_Y_MAX - TOUCH_Y_MIN)
-    );
-
-    return true;
+    uint16_t rx, ry;
+    return calibrated && Touch_ReadRawPoint(&rx, &ry) &&
+           TouchCal_Apply(&active_calibration, rx, ry, x, y);
 }

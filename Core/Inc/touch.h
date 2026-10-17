@@ -3,15 +3,12 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "touch_calibration.h"
 
-#define TOUCH_X_MIN    460
-#define TOUCH_X_MAX    1730
-
-#define TOUCH_Y_MIN    265
-#define TOUCH_Y_MAX    1680
-
-#define TOUCH_WIDTH    240
-#define TOUCH_HEIGHT   320
+void Touch_Init(void);
+bool Touch_IsPressed(void);
+bool Touch_ReadRawPoint(uint16_t *x, uint16_t *y);
+void Touch_SetCalibration(const TouchCalibration *cal);
 
 bool Touch_GetPoint(uint16_t *x, uint16_t *y);
 
