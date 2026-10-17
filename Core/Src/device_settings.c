@@ -76,6 +76,30 @@ bool Settings_Parse(SettingField f, const char *text, uint16_t *value)
     return true;
 }
 
+bool Settings_InputAllowed(SettingField f, const char *text)
+{
+    if (text == NULL || f < 0 || f >= SET_COUNT) return false;
+    if (text[0] == '\0') return true;
+    if (text[0] == '0' && text[1] && text[1] != '.') return false;
+    unsigned whole = 0, fractional = 0;
+    bool dot = false;
+    for (unsigned i = 0; text[i]; ++i) {
+        char c = text[i];
+        if (c == '.' && f == SET_CURRENT && !dot) { dot = true; continue; }
+        if (c < '0' || c > '9') return false;
+        if (dot) {
+            if (++fractional > 1) return false;
+            unsigned tenths = whole * 10 + (unsigned)(c - '0');
+            if (tenths < 1 || tenths > 50) return false;
+        } else {
+            whole = whole * 10 + (unsigned)(c - '0');
+            unsigned max = f == SET_CURRENT ? 5 : (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
+            if (whole > max) return false;
+        }
+    }
+    return true;
+}
+
 void Settings_Format(SettingField f, uint16_t v, char text[8])
 {
     unsigned pos = 0;

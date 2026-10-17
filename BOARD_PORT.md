@@ -44,11 +44,13 @@ targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
 After calibration, the normal UI appears and button borders turn green while
-touched. Tapping and releasing the gear opens a two-page settings menu. There
+touched. Tapping and releasing the gear opens a five-page settings menu with
+two options per page. Each option is 312 x 64 pixels, with a 12-pixel gap between
+rows; the footer buttons are 100 x 46 pixels along the bottom edge. There
 is no permanent calibration hint on the main screen. Each numeric setting opens
 a touch keypad: the first key replaces the selected value, DEL removes a digit,
 CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
-NEXT/PREV switch menu pages. SAVE validates and persists the complete draft;
+NEXT cycles through the five pages and returns to the first. SAVE validates and persists the complete draft;
 CANCEL discards numeric edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
@@ -58,6 +60,12 @@ effect immediately and preserves saved numeric settings.
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
 | M1 / M2 / M3 height | Whole centimetres within the configured height limits | 70 / 100 / 120 cm |
+
+Keystrokes that would exceed a field's numeric limit or add a second decimal
+place are rejected immediately, leaving the displayed value unchanged. For
+example, typing `9000` into a height field stops at `90`. Partial decimals such
+as `0.` remain editable so `0.1` can be entered. Cross-field checks still run
+when saving the complete settings draft.
 
 When changing limits, adjust any presets that would fall outside them before
 pressing SAVE. Invalid combinations are reported without changing saved data.

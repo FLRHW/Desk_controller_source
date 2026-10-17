@@ -454,47 +454,68 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
             continue;
         }
         if (key == 15 || (key == 14 && field != SET_CURRENT)) continue;
-        if (selected) value[0] = '\0';
-        selected = false; error = NULL;
-        unsigned length = (unsigned)strlen(value);
-        if (key == 3) { if (length) value[length - 1] = '\0'; }
-        else if (key == 7) value[0] = '\0';
-        else if (key == 14) {
-            if (strchr(value, '.') == NULL && length < sizeof(value) - 1) {
-                value[length] = '.'; value[length + 1] = '\0';
-            }
-        } else if (length < sizeof(value) - 1) {
-            static const char digits[16] = {'1','2','3',0,'4','5','6',0,'7','8','9',0,0,'0',0,0};
-            value[length] = digits[key]; value[length + 1] = '\0';
+        if (key == 3 || key == 7) {
+            unsigned length = (unsigned)strlen(value);
+            if (selected || key == 7) value[0] = '\0';
+            else if (length) value[length - 1] = '\0';
+            selected = false; error = NULL;
+            continue;
         }
+        char next[8];
+        strcpy(next, selected ? "" : value);
+        unsigned length = (unsigned)strlen(next);
+        if (key == 14) {
+            if (strchr(next, '.') != NULL) continue;
+            if (length >= sizeof(next) - 1) continue;
+            next[length] = '.'; next[length + 1] = '\0';
+        } else {
+            static const char digits[16] = {'1','2','3',0,'4','5','6',0,'7','8','9',0,0,'0',0,0};
+            /* Replace an integer zero instead of accumulating leading zeros. */
+            unsigned at = length == 1 && next[0] == '0' ? 0 : length;
+            if (at >= sizeof(next) - 1) continue;
+            next[at] = digits[key]; next[at + 1] = '\0';
+        }
+        if (Settings_InputAllowed(field, next)) {
+            strcpy(value, next); selected = false; error = NULL;
+        } else error = "VALUE LIMIT REACHED";
     }
 }
+
+/* Two 64-pixel rows per page: more than twice the previous touch height. */
+#define SETTINGS_ROWS 2U
+#define SETTINGS_PAGES ((SET_COUNT + 1U + SETTINGS_ROWS - 1U) / SETTINGS_ROWS)
+#define SETTINGS_TOP 34U
+#define SETTINGS_PITCH 76U
+#define SETTINGS_HEIGHT 64U
+#define SETTINGS_FOOTER 194U
 
 static void draw_settings(unsigned page, const DeviceSettings *draft, const char *error)
 {
     ILI9341_FillScreen(BLACK);
-    ILI9341_DrawStringNoDMA(8, 5, error ? error : page == 0 ? "SETTINGS 1/2" : "SETTINGS 2/2",
+    char title[] = "SETTINGS 1/5";
+    title[9] = (char)('1' + page);
+    ILI9341_DrawStringNoDMA(8, 5, error ? error : title,
                            error ? RED : WHITE, BLACK);
-    unsigned first = page * 5;
-    for (unsigned row = 0; row < 5 && first + row < SET_COUNT + 1; ++row) {
+    unsigned first = page * SETTINGS_ROWS;
+    for (unsigned row = 0; row < SETTINGS_ROWS && first + row < SET_COUNT + 1; ++row) {
         unsigned option = first + row;
-        uint16_t top = 38 + row * 31;
-        ILI9341_DrawRect(8, top, 304, 29, 1, UI_GREY);
+        uint16_t top = SETTINGS_TOP + row * SETTINGS_PITCH;
+        ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, UI_GREY);
         if (option == 0) {
-            ILI9341_DrawStringNoDMA(14, top + 3, "SCREEN CALIBRATION", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", WHITE, BLACK);
         } else {
             SettingField field = (SettingField)(option - 1);
             char value[8];
             Settings_Format(field, Settings_Get(draft, field), value);
-            ILI9341_DrawStringNoDMA(14, top + 3, field_names[field], WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(213, top + 3, value, GREEN, BLACK);
-            ILI9341_DrawStringNoDMA(279, top + 3, field == SET_CURRENT ? "A" :
+            ILI9341_DrawStringNoDMA(14, top + 20, field_names[field], WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(213, top + 20, value, GREEN, BLACK);
+            ILI9341_DrawStringNoDMA(279, top + 20, field == SET_CURRENT ? "A" :
                 (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", UI_GREY, BLACK);
         }
     }
-    text_button(8, 200, 96, 35, "CANCEL", UI_GREY);
-    text_button(112, 200, 96, 35, page == 0 ? "NEXT" : "PREV", UI_GREY);
-    text_button(216, 200, 96, 35, "SAVE", GREEN);
+    text_button(4, SETTINGS_FOOTER, 100, 46, "CANCEL", UI_GREY);
+    text_button(110, SETTINGS_FOOTER, 100, 46, "NEXT", UI_GREY);
+    text_button(216, SETTINGS_FOOTER, 100, 46, "SAVE", GREEN);
 }
 
 static void settings_menu(void)
@@ -506,10 +527,10 @@ static void settings_menu(void)
         draw_settings(page, &draft, error);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
-        if (y >= 200 && y < 235) {
-            if (x >= 8 && x < 104) return; /* Discard the draft. */
-            if (x >= 112 && x < 208) { page ^= 1; error = NULL; continue; }
-            if (x >= 216 && x < 312) {
+        if (y >= SETTINGS_FOOTER && y < 240) {
+            if (x >= 4 && x < 104) return; /* Discard the draft. */
+            if (x >= 110 && x < 210) { page = (page + 1) % SETTINGS_PAGES; error = NULL; continue; }
+            if (x >= 216 && x < 316) {
                 error = Settings_Error(&draft);
                 if (error) continue;
                 if (memcmp(&draft, &ui_settings, sizeof(draft)) == 0) return;
@@ -521,9 +542,10 @@ static void settings_menu(void)
                 return;
             }
         }
-        if (x < 8 || x >= 312 || y < 38 || y >= 193) continue;
-        unsigned row = (y - 38) / 31, option = page * 5 + row;
-        if ((y - 38) % 31 >= 29 || option >= SET_COUNT + 1) continue;
+        if (x < 4 || x >= 316 || y < SETTINGS_TOP || y >= SETTINGS_FOOTER) continue;
+        unsigned row = (y - SETTINGS_TOP) / SETTINGS_PITCH, option = page * SETTINGS_ROWS + row;
+        if (row >= SETTINGS_ROWS || (y - SETTINGS_TOP) % SETTINGS_PITCH >= SETTINGS_HEIGHT ||
+            option >= SET_COUNT + 1) continue;
         if (option == 0) calibrate_touch();
         else edit_setting(&draft, (SettingField)(option - 1));
         error = NULL;

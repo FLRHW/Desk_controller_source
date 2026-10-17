@@ -19,5 +19,7 @@ const char *Settings_Error(const DeviceSettings *s);
 uint16_t Settings_Get(const DeviceSettings *s, SettingField field);
 bool Settings_Set(DeviceSettings *s, SettingField field, uint16_t value);
 bool Settings_Parse(SettingField field, const char *text, uint16_t *value);
+/* Accept only a valid value or a partial decimal that can become one. */
+bool Settings_InputAllowed(SettingField field, const char *text);
 void Settings_Format(SettingField field, uint16_t value, char text[8]);
 #endif
