@@ -20,10 +20,10 @@
 // ------------------------- 		MACROS			-------------------------
 
 // Helper macros for control lines
-#define CS_LOW()    LL_GPIO_ResetOutputPin(ILI9341_GPIO_PORT, ILI9341_CS_PIN)
-#define CS_HIGH()   LL_GPIO_SetOutputPin(ILI9341_GPIO_PORT, ILI9341_CS_PIN)
-#define DC_LOW()    LL_GPIO_ResetOutputPin(ILI9341_DC_PORT, ILI9341_DC_PIN)
-#define DC_HIGH()   LL_GPIO_SetOutputPin(ILI9341_DC_PORT, ILI9341_DC_PIN)
+#define CS_LOW()    ILI9341_SetControl(ILI9341_GPIO_PORT, ILI9341_CS_PIN, 0)
+#define CS_HIGH()   ILI9341_SetControl(ILI9341_GPIO_PORT, ILI9341_CS_PIN, 1)
+#define DC_LOW()    ILI9341_SetControl(ILI9341_DC_PORT, ILI9341_DC_PIN, 0)
+#define DC_HIGH()   ILI9341_SetControl(ILI9341_DC_PORT, ILI9341_DC_PIN, 1)
 #define RST_LOW()   LL_GPIO_ResetOutputPin(ILI9341_GPIO_PORT, ILI9341_RST_PIN)
 #define RST_HIGH()  LL_GPIO_SetOutputPin(ILI9341_GPIO_PORT, ILI9341_RST_PIN)
 
@@ -36,11 +36,48 @@ uint8_t DMA_rdy = 0;
 uint32_t tmp = 0;
 extern uint32_t shared;
 
+/* At 150 MHz these 16 cycles provide at least 106 ns of guard time.
+   ILI9341 section 18.3.4 requires 40 ns for CS and 10 ns for D/C. */
+static void ILI9341_ControlDelay(void)
+{
+    for (uint32_t i = 0; i < 16; ++i) {
+        __NOP();
+    }
+}
+
+void ILI9341_WaitForIdle(void)
+{
+    /* The DMA IRQ disables channel 2 before finishing the SPI transaction. */
+    while (LL_DMA_IsEnabledChannel(DMA1, LL_DMA_CHANNEL_2));
+    /* TXE alone does not mean the FIFO or the shift register is empty. */
+    while (LL_SPI_GetTxFIFOLevel(SPI1) != LL_SPI_TX_FIFO_EMPTY);
+    while (LL_SPI_IsActiveFlag_BSY(SPI1));
+
+    /* LCD writes use full duplex SPI; discard the unused received bytes. */
+    while (LL_SPI_GetRxFIFOLevel(SPI1) != LL_SPI_RX_FIFO_EMPTY) {
+        (void)LL_SPI_ReceiveData8(SPI1);
+    }
+    LL_SPI_ClearFlag_OVR(SPI1);
+    ILI9341_ControlDelay();
+}
+
+static void ILI9341_SetControl(GPIO_TypeDef *port, uint32_t pin, uint8_t high)
+{
+    ILI9341_WaitForIdle();
+    if (high) {
+        LL_GPIO_SetOutputPin(port, pin);
+    } else {
+        LL_GPIO_ResetOutputPin(port, pin);
+    }
+    __DSB();
+    ILI9341_ControlDelay();
+}
+
 // SPI transmit helper
 void ILI9341_SPI_Send(uint8_t data) {
     while(!LL_SPI_IsActiveFlag_TXE(SPI1));
     LL_SPI_TransmitData8(SPI1, data);
-//    while(LL_SPI_IsActiveFlag_BSY(SPI1));
+    /* Control-line helpers flush queued bytes before changing D/C or CS. */
 }
 
 // Set address window
@@ -213,15 +250,20 @@ void uDMA1_Channel2_IRQHandler(void) {
 		LL_DMA_ClearFlag_TC2(DMA1);        // Clear the TC flag
 	    LL_DMA_DisableChannel(DMA1, LL_DMA_CHANNEL_2); // (Optional) Disable Channel
 		LL_SPI_DisableDMAReq_TX(SPI1);
+		/* CS_HIGH drains the FIFO and shift register, then applies hold time.
+		   DMA TC only means the last byte was written to SPI, not sent. */
 		CS_HIGH();
 	}
 }
 
 void spi1_dma_transmit(uint8_t *data, uint16_t size)
 {
-//    LL_DMA_DisableChannel(DMA1, LL_DMA_CHANNEL_2);
-//    LL_DMA_ClearFlag_TC2(DMA1);
-//    LL_DMA_SetPeriphRequest(DMA1, LL_DMA_CHANNEL_2, LL_DMAMUX_REQ_SPI1_TX);
+    ILI9341_WaitForIdle();
+    if (size == 0) {
+        CS_HIGH();
+        return;
+    }
+    LL_DMA_ClearFlag_TC2(DMA1);
     LL_DMA_SetPeriphAddress(DMA1, LL_DMA_CHANNEL_2, (uint32_t)&(SPI1->DR));
 
     // Set memory address and data length
@@ -290,6 +332,8 @@ void ILI9341_DrawStringDot(uint16_t x, uint16_t y, const char* str, uint8_t dec_
 
 // Creates line buffer, x and y only used to pass to the drawing function
 void ILI9341_DrawStringD(uint16_t x, uint16_t y, const char* str, uint16_t colour, uint16_t bg) {
+    /* Do not overwrite the buffer while a previous DMA transfer reads it. */
+    ILI9341_WaitForIdle();
 	uint8_t len = 0, ccol = 0, cntchar;
 	const uint16_t* bitmap;
 	uint16_t bits, totcols;
@@ -330,6 +374,7 @@ if (loopcnt == 2){
 
 // Creates line buffer, x and y only used to pass to the drawing function
 void ILI9341_DrawStringNoDMA(uint16_t x, uint16_t y, const char* str, uint16_t color, uint16_t bg) {
+    ILI9341_WaitForIdle();
 	uint8_t len = 0, ccol = 0, cntchar;
 	const uint16_t* bitmap;
 	uint16_t bits, totcols, i;
@@ -516,7 +561,3 @@ void ILI9341_DrawDownArrow(uint16_t cx,
         );
     }
 }
-
-
-
-

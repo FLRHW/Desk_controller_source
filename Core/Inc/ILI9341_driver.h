@@ -78,6 +78,8 @@ void ILI9341_DrawDownArrow(uint16_t cx,
 
 void ILI9341_FillScreen(uint16_t color);
 void ILI9341_Init(void);
+/* Wait for display DMA and the SPI shift register before sharing the bus. */
+void ILI9341_WaitForIdle(void);
 void drawTrace(uint16_t x, uint16_t y, uint16_t colour);
 void eraseTrace (uint16_t x, uint16_t y, uint16_t xf, uint16_t colour);
 void ILI9341_DrawStringDot(uint16_t x, uint16_t y, const char* str, uint8_t dec_sep, uint16_t color, uint16_t bg);

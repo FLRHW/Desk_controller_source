@@ -1,5 +1,6 @@
 #include "touch.h"
 #include "main.h"
+#include "ILI9341_driver.h"
 #include "stm32g4xx_ll_gpio.h"
 #include "stm32g4xx_ll_spi.h"
 
@@ -49,11 +50,13 @@ static bool Touch_SPI_Transfer(uint8_t tx, uint8_t *rx)
 /* --------------------------------------------------------------------------
  * Prepare SPI1 for touch controller
  *
- * LCD uses DIV4.
+ * LCD uses DIV16 (9.375 MHz from 150 MHz APB2).
  * XPT2046 is slower, so use DIV64.
  * -------------------------------------------------------------------------- */
 static void Touch_SPI_Begin(void)
 {
+    /* Complete LCD DMA and all queued SPI bits before releasing its CS. */
+    ILI9341_WaitForIdle();
     /* Make sure LCD is deselected */
     LL_GPIO_SetOutputPin(DISP_CS_GPIO_Port, DISP_CS_Pin);
 
@@ -91,6 +94,8 @@ static void Touch_SPI_Begin(void)
  * -------------------------------------------------------------------------- */
 static void Touch_SPI_End(void)
 {
+    /* RXNE can precede the end of the last SPI clock pulse. */
+    ILI9341_WaitForIdle();
     /* Deselect touch */
     LL_GPIO_SetOutputPin(TCH_CS_GPIO_Port, TCH_CS_Pin);
 
@@ -98,13 +103,13 @@ static void Touch_SPI_End(void)
      * Return SPI1 to the LCD speed.
      *
      * IMPORTANT:
-     * Your MX_SPI1_Init() currently uses DIV4.
+     * Keep this equal to MX_SPI1_Init() and Touch.ioc: 9.375 MHz.
      */
     LL_SPI_Disable(SPI1);
 
     LL_SPI_SetBaudRatePrescaler(
         SPI1,
-        LL_SPI_BAUDRATEPRESCALER_DIV4
+        LL_SPI_BAUDRATEPRESCALER_DIV16
     );
 
     LL_SPI_Enable(SPI1);

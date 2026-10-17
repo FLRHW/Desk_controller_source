@@ -1,0 +1,162 @@
+"""Run with python3 tests/test_display_timing.py (requires host GCC).
+
+Exercise the actual driver with a simulated SPI FIFO and shift-register tail.
+This checks software ordering; it does not replace measurements at the LCD pins.
+"""
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+driver = (root / 'Core/Src/ILI9341_driver.c').read_text()
+touch = (root / 'Core/Src/touch.c').read_text()
+strip_includes = lambda source: re.sub(r'^\s*#include[^\n]*', '', source, flags=re.M)
+mock = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include "ILI9341_driver.h"
+#include "touch.h"
+#define CHARHEIGHT 23
+#define CHARWIDTH 11
+const uint16_t font11x23[256][23] = {{0}};
+uint8_t loopcnt;
+typedef struct { uint32_t DR; } SPI_TypeDef;
+typedef struct { uint32_t CCR; } DMA_TypeDef;
+typedef struct { int id; } GPIO_TypeDef;
+static SPI_TypeDef spi;
+static DMA_TypeDef dma;
+static GPIO_TypeDef ga={0}, gb={1};
+#define SPI1 (&spi)
+#define DMA1 (&dma)
+#define DMA1_Channel2 (&dma)
+#define GPIOA (&ga)
+#define GPIOB (&gb)
+#define LL_GPIO_PIN_0 1
+#define LL_GPIO_PIN_4 16
+#define LL_GPIO_PIN_10 1024
+#define LL_GPIO_PIN_15 32768
+#define DISP_CS_GPIO_Port GPIOA
+#define DISP_CS_Pin LL_GPIO_PIN_4
+#define TCH_CS_GPIO_Port GPIOA
+#define TCH_CS_Pin LL_GPIO_PIN_15
+#define LL_DMA_CHANNEL_2 2
+#define DMA_CCR_EN 1
+#define LL_SPI_TX_FIFO_EMPTY 0
+#define LL_SPI_RX_FIFO_EMPTY 0
+#define LL_SPI_BAUDRATEPRESCALER_DIV16 16
+#define LL_SPI_BAUDRATEPRESCALER_DIV64 64
+static unsigned pending, tail, received, tc, rate=16, clocks;
+static unsigned cs=1, dc=1, last_cs, last_dc, sent;
+static uint8_t bytes[200000], modes[200000];
+static void nop(void) { ++clocks; }
+#define __NOP() nop()
+#define __DSB() ((void)0)
+static void gpio(GPIO_TypeDef *port, uint32_t pin, unsigned high) {
+    if ((port==GPIOA && pin==LL_GPIO_PIN_4) ||
+        (port==GPIOB && pin==LL_GPIO_PIN_0)) {
+        assert(pending==0 && tail==0); /* No queued byte or final bit. */
+        if (port==GPIOA) { cs=high; last_cs=clocks; }
+        else { dc=high; last_dc=clocks; }
+    }
+}
+static void LL_GPIO_SetOutputPin(GPIO_TypeDef *p,uint32_t n){gpio(p,n,1);}
+static void LL_GPIO_ResetOutputPin(GPIO_TypeDef *p,uint32_t n){gpio(p,n,0);}
+static unsigned LL_SPI_GetTxFIFOLevel(SPI_TypeDef *s) {
+    if (pending) { --pending; ++received; tail=3; return 1; }
+    return 0;
+}
+static unsigned LL_SPI_IsActiveFlag_BSY(SPI_TypeDef *s) {
+    if (pending) { --pending; ++received; tail=3; return 1; }
+    if (tail) { --tail; return 1; }
+    return 0;
+}
+static unsigned LL_SPI_GetRxFIFOLevel(SPI_TypeDef *s){return received;}
+static uint8_t LL_SPI_ReceiveData8(SPI_TypeDef *s){if(received)--received;return 0;}
+static void LL_SPI_ClearFlag_OVR(SPI_TypeDef *s){}
+static unsigned LL_SPI_IsActiveFlag_TXE(SPI_TypeDef *s){return 1;}
+static unsigned LL_SPI_IsActiveFlag_RXNE(SPI_TypeDef *s){return received;}
+static void LL_SPI_TransmitData8(SPI_TypeDef *s,uint8_t b) {
+    assert(!cs);
+    assert(clocks-last_cs>=6 && clocks-last_dc>=2);
+    assert(sent<sizeof(bytes)); bytes[sent]=b; modes[sent++]=dc; ++pending;
+}
+static void LL_SPI_Enable(SPI_TypeDef *s){}
+static void LL_SPI_Disable(SPI_TypeDef *s){assert(!pending && !tail && !dma.CCR);}
+static void LL_SPI_SetBaudRatePrescaler(SPI_TypeDef *s,unsigned r){rate=r;}
+static void LL_SPI_DisableDMAReq_TX(SPI_TypeDef *s){}
+static void LL_SPI_EnableDMAReq_TX(SPI_TypeDef *s){}
+static void LL_mDelay(unsigned ms){while(LL_SPI_IsActiveFlag_BSY(SPI1));}
+void uDMA1_Channel2_IRQHandler(void);
+static unsigned LL_DMA_IsEnabledChannel(DMA_TypeDef *d,unsigned ch) {
+    /* Deliver completion while foreground code waits for a previous DMA. */
+    if(d->CCR && tc) uDMA1_Channel2_IRQHandler();
+    return d->CCR;
+}
+static unsigned LL_DMA_IsActiveFlag_TC2(DMA_TypeDef *d){return tc;}
+static void LL_DMA_ClearFlag_TC2(DMA_TypeDef *d){tc=0;}
+static void LL_DMA_DisableChannel(DMA_TypeDef *d,unsigned ch){d->CCR=0;}
+static void LL_DMA_EnableChannel(DMA_TypeDef *d,unsigned ch){d->CCR=1;}
+static void LL_DMA_SetPeriphAddress(DMA_TypeDef *d,unsigned ch,uint32_t a){}
+static void LL_DMA_SetMemoryAddress(DMA_TypeDef *d,unsigned ch,uint32_t a){}
+static void LL_DMA_SetDataLength(DMA_TypeDef *d,unsigned ch,uint16_t n){}
+static void LL_DMA_EnableIT_TC(DMA_TypeDef *d,unsigned ch){}
+'''
+tests = r'''
+static void reset_log(void){ assert(!pending && !tail); sent=0; }
+int main(void) {
+    ILI9341_Init();
+    assert(cs && sent==7);
+    assert(bytes[0]==0x01 && bytes[1]==0x11 && bytes[2]==0x3a);
+    assert(modes[2]==0 && modes[3]==1 && modes[4]==0 && modes[5]==1);
+    reset_log();
+    ILI9341_SetAddress(0x12,0x34,0x56,0x78);
+    const uint8_t expected[]={0x2a,0,0x12,0,0x56,0x2b,0,0x34,0,0x78,0x2c};
+    for(unsigned i=0;i<sizeof(expected);++i) {
+        assert(bytes[i]==expected[i]);
+        assert(modes[i]==(i!=0 && i!=5 && i!=10));
+    }
+    CS_HIGH();
+    reset_log(); ILI9341_FillScreen(0xabcd); assert(cs && sent==11+320*240*2);
+    reset_log(); ILI9341_FillRect(0,0,2,2,0x1234); assert(cs && sent==19);
+    reset_log(); ILI9341_DrawRect(0,0,2,2,1,0); assert(cs);
+    reset_log(); ILI9341_DrawStringNoDMA(0,0,"A",0,0); assert(cs);
+    reset_log(); ILI9341_DrawStringScale(0,0,"A",1,0,0); assert(cs);
+    reset_log(); ILI9341_DrawUpArrow(20,0,0); assert(cs);
+    reset_log(); ILI9341_DrawStringD(0,0,"A",0,0); assert(dma.CCR && !cs);
+    /* DMA TC arrives with bytes still queued and the shift register busy. */
+    pending=3; tail=3; tc=1; uDMA1_Channel2_IRQHandler();
+    assert(cs && !pending && !tail && !dma.CCR);
+    reset_log(); ILI9341_DrawStringD(0,0,"A",0,0);
+    pending=3; tail=3; tc=1;
+    Touch_SPI_Begin(); assert(cs && rate==64 && !dma.CCR);
+    /* Simulate the touch receive flag arriving before the final clock ends. */
+    pending=1; tail=3; Touch_SPI_End(); assert(rate==16 && !pending && !tail);
+    reset_log(); ILI9341_DrawStringD(0,0,"A",0,0);
+    pending=3; tail=3; tc=1;
+    ILI9341_FillRect(0,0,1,1,0); assert(cs && !dma.CCR);
+    puts("PASS: init, command/data boundaries, polling draws, DMA tail, bus handoff");
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    src = Path(tmp) / 'timing.c'
+    src.write_text(mock + strip_includes(driver) + strip_includes(touch) + tests)
+    exe = Path(tmp) / 'timing'
+    subprocess.run(['gcc', '-std=gnu11', '-O2', '-Wno-pointer-to-int-cast',
+                    '-I'+str(root/'Core/Inc'), str(src), '-o', str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, timeout=10)
+assert 'SPI_BAUDRATEPRESCALER_16' in (root/'Touch.ioc').read_text()
+assert 'SPI1.CalculateBaudRate=9.375 MBits/s' in (root/'Touch.ioc').read_text()
+ioc=(root/'Touch.ioc').read_text()
+pclk=int(re.search(r'^RCC.APB2Freq_Value=(\d+)', ioc, re.M)[1])
+divider=int(re.search(r'^SPI1.BaudRatePrescaler=SPI_BAUDRATEPRESCALER_(\d+)', ioc, re.M)[1])
+period_ns=1e9*divider/pclk
+assert period_ns>=100 and period_ns/2>=40
+for p in ['main.c','touch.c']:
+    text=(root/'Core/Src'/p).read_text()
+    assert 'LL_SPI_BAUDRATEPRESCALER_DIV16' in text
+    assert not re.search(r'LL_SPI_BAUDRATEPRESCALER_DIV[24]\b', text)
+print('PASS: source and CubeMX prescalers agree at 9.375 MHz')
