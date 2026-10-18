@@ -4,6 +4,7 @@
 #include "touch.h"
 #include "touch_calibration.h"
 #include "device_settings.h"
+#include "fonts.h"
 #include <string.h>
 
 
@@ -488,6 +489,10 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
 #define SETTINGS_PITCH 76U
 #define SETTINGS_HEIGHT 64U
 #define SETTINGS_FOOTER 194U
+/* Longest unit (rev/cm) ends at x=308, six pixels before the x=315 border.
+   Every value ends one full font cell before the shared unit column. */
+#define SETTINGS_UNIT_LEFT 243U
+#define SETTINGS_VALUE_RIGHT (SETTINGS_UNIT_LEFT - CHARWIDTH)
 
 /* Presentation order is independent of the persisted settings field IDs. */
 static const SettingField menu_order[] = {
@@ -515,13 +520,12 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
         } else {
             char value[8];
             Settings_Format(field, Settings_Get(draft, field), value);
-            /* Keep the longest ratio (1000.00 rev/cm) on the same baseline.
-               Shorten its menu label and right-align the ratio value at x=246. */
+            /* Use the same right edge and unit spacing on every menu page. */
             bool ratio = field == SET_RATIO;
             ILI9341_DrawStringNoDMA(14, top + 20, ratio ? "ROT RATIO" : field_names[field], WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(ratio ? 246 - 11 * strlen(value) : 213,
+            ILI9341_DrawStringNoDMA(SETTINGS_VALUE_RIGHT - CHARWIDTH * strlen(value),
                                       top + 20, value, GREEN, BLACK);
-            ILI9341_DrawStringNoDMA(ratio ? 249 : 279, top + 20, ratio ? "rev/cm" :
+            ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, ratio ? "rev/cm" :
                 Settings_Decimals(field) == 1 ? "A" :
                 (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", UI_GREY, BLACK);
         }

@@ -226,7 +226,9 @@ if __name__ == '__main__':
     source = source.replace(
         '    assert(x+strlen(s)*11<=320 && y+23<=240);',
         '    assert(x+strlen(s)*11<=320 && y+23<=240);'
-        'if(strcmp(s,"rev/cm")==0 && y!=27)assert(x==249 && y==54);'
-        'if(strcmp(s,"1000.00")==0 && y!=27)assert(x==169 && y==54 && c==GREEN);'
+        'if(c==GREEN && (y==54 || y==130))assert(x+strlen(s)*11==232);'
+        'if((strcmp(s,"rev/cm")==0 || strcmp(s,"cm")==0 || strcmp(s,"A")==0 || strcmp(s,"%")==0) && (y==54 || y==130))'
+        'assert(x==243 && x-232==11 && x+strlen(s)*11<=309);'
+        'if(strcmp(s,"1000.00")==0 && y!=27)assert(x==155 && y==54 && c==GREEN);'
         'if(strcmp(s,"ROT RATIO")==0)assert(x==14 && y==54);')
     run_test(source + extra)
