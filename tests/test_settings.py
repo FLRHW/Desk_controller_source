@@ -38,7 +38,7 @@ static void type_value(const char *text){
 }
 static void option(unsigned option){
     /* Test actions use original logical IDs; expect the requested display order. */
-    static const unsigned display_index[11]={3,7,4,5,8,9,0,1,2,6,10};
+    static const unsigned display_index[12]={3,7,4,5,8,9,0,1,2,6,10,11};
     option=display_index[option];
     unsigned page=option/2;
     while(script_page!=page){tap(150,217);script_page=(script_page+1)%6;}
@@ -63,6 +63,8 @@ int main(void){
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
     assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
     DeviceSettings s,loaded;Settings_Default(&s);assert(Settings_Error(&s)==NULL);
+    assert(s.colour_index==0 && Settings_Colour(0)==0xbdf7);
+    s.colour_index=SETTINGS_COLOUR_COUNT;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
     uint32_t value;
     assert(Settings_Parse(SET_RAISE_CURRENT,"0.1",&value) && value==1);
     assert(Settings_Parse(SET_RAISE_CURRENT,"5.0",&value) && value==50);
@@ -140,12 +142,40 @@ int main(void){
     assert(loaded.min_cm==10 && loaded.max_cm==170 && loaded.memory_cm[2]==125 &&
            loaded.lower_pct==31 && loaded.raise_pct==62);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
-    /* Interrupted v2 save continues to read the migrated v1 slot. */
+    /* Interrupted v3 save continues to read the migrated v1 slot. */
     fail_after=3;assert(!TouchCal_SaveSettings(&cal,&s));fail_after=-1;
     assert(TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==23);
     assert(TouchCal_SaveSettings(&cal,&loaded));
     assert(TouchCal_LoadSettings(&loaded) && loaded.lower_current_da==23);
     assert(TouchCal_SaveSettings(&cal,&s));
+
+    /* Version 2 keeps directional currents and ratio, defaulting only colour.
+       Non-zero old padding must not be mistaken for the new field. */
+    uint8_t v2[128];memcpy(v2,v1,128);version=2;memcpy(v2+4,&version,4);
+    DeviceSettings previous=s;previous.raise_current_da=19;previous.lower_current_da=28;
+    previous.ratio_centi=12345;memcpy(v2+48,&previous,20);memset(v2+68,0xa5,44);
+    crc=record_crc(v2,112);memcpy(v2+112,&crc,4);
+    memset(flash+128,255,1920);memcpy(flash+128,v2,128);
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==0 &&
+           loaded.raise_current_da==19 && loaded.lower_current_da==28 && loaded.ratio_centi==12345);
+    assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+    assert(TouchCal_SaveSettings(&cal,&s));
+
+    /* Select a palette colour, confirm into the draft, save, and reboot. */
+    clear_events();tap(20,20);option(11);tap(121,71);tap(260,217);tap(260,217);run_ui();
+    assert(errors==0 && palette_colour==Settings_Colour(1) && ready_colour==Settings_Colour(1));
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==1);
+    /* BACK discards a palette preview; menu CANCEL discards a confirmed draft. */
+    unsigned writes_before=programs;
+    clear_events();tap(20,20);option(11);tap(199,71);tap(40,217);tap(40,217);run_ui();
+    assert(palette_colour==Settings_Colour(2) && ready_colour==Settings_Colour(1));
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==1 && programs==writes_before);
+    clear_events();tap(20,20);option(11);tap(199,71);tap(260,217);tap(40,217);run_ui();
+    assert(ready_colour==Settings_Colour(1) && TouchCal_LoadSettings(&loaded) && loaded.colour_index==1);
+    /* The last tile is selectable; gaps between palette tiles do not select. */
+    clear_events();tap(20,20);option(11);tap(277,141);tap(82,71);tap(260,217);tap(260,217);run_ui();
+    assert(errors==0 && ready_colour==Settings_Colour(7) &&
+           TouchCal_LoadSettings(&loaded) && loaded.colour_index==7);
 
     /* Tap gear, edit current to 5.0 A, Save, and reload from flash. */
     clear_events();tap(20,20);tap(30,103);option(1);type_value("5.0");tap(107,217);tap(260,239);run_ui();
@@ -220,12 +250,14 @@ int main(void){
 
 if __name__ == '__main__':
     source = fixture.replace('int main(void){', 'int calibration_suite_main(void){')
+    source = source.replace('void ILI9341_DrawRect(', 'static uint16_t ready_colour, palette_colour;\nvoid ILI9341_DrawRect(')
     source = source.replace(
         '{assert(x+w<=320 && y+h<=240);}',
-        '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);}')
+        '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);if(w==66 && h==74)ready_colour=c;}')
     source = source.replace(
         '    assert(x+strlen(s)*11<=320 && y+23<=240);',
         '    assert(x+strlen(s)*11<=320 && y+23<=240);'
+        'if(strcmp(s,"GREY")==0)palette_colour=c;'
         'if(c==GREEN && (y==54 || y==130))assert(x+strlen(s)*11==232);'
         'if((strcmp(s,"rev/cm")==0 || strcmp(s,"cm")==0 || strcmp(s,"A")==0 || strcmp(s,"%")==0) && (y==54 || y==130))'
         'assert(x==243 && x-232==11 && x+strlen(s)*11<=309);'

@@ -51,16 +51,17 @@ is no permanent calibration hint on the main screen. Each numeric setting opens
 a touch keypad: the first key replaces the selected value, DEL removes a digit,
 CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
 NEXT cycles through the six pages and returns to the first. SAVE validates and persists the complete draft;
-CANCEL discards numeric edits. Calibration is a separate action that takes
+CANCEL discards numeric and colour edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, then rotation ratio.
+raise speed, rotation ratio, then UI colour.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
+| UI colour | Grey, white, yellow, cyan, orange, pink, mint or blue | Grey |
 | Rotation-to-height ratio | 0.10–1000.00 rev/cm, steps of 0.01 rev/cm | 1.00 rev/cm |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
@@ -77,6 +78,13 @@ a full character space before the shared unit column. The longest unit, rev/cm,
 has six pixels of clearance before the button border. The ratio label is ROT RATIO.
 The ratio uses revolutions per centimetre: one revolution per 4 cm is `0.25`
 rev/cm. It is stored as an exact integer number of hundredths.
+
+UI COLOUR opens eight large colour swatches. Tap a swatch to preview the accent
+on palette labels and outlines; the selected swatch has a green border. OK keeps
+the selection in the menu draft; BACK restores the previous draft colour. Menu
+SAVE persists it; CANCEL restores the saved colour. The accent replaces the
+former UI_GREY on main-screen controls, outlines, units and hints. Green numeric
+values/pressed feedback, white headings and red errors keep their existing roles.
 
 When changing limits, adjust any presets that would fall outside them before
 pressing SAVE. Invalid combinations are reported without changing saved data.
@@ -100,7 +108,8 @@ startup enters calibration. The previous firmware's 64-byte calibration record
 is still read, so this upgrade does not require recalibration. Version-1 settings
 records are also read: the old shared current limit initializes both direction
 limits and the new ratio defaults to 1.00 rev/cm; all other settings are retained.
-New saves use version 2 in the same 128-byte slots. A normal boot
+Version-2 records retain both direction limits and the ratio, with grey as the
+initial colour. New saves use version 3 in the same 128-byte slots. A normal boot
 only reads flash. Settings changes and recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
 

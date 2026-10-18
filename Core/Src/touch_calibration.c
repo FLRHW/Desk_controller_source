@@ -98,18 +98,18 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 2U
+#define CONFIG_VERSION 3U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
     uint32_t magic, version, width, height, orientation, reserved;
     TouchCalibration cal;
     DeviceSettings settings;
-    uint8_t padding[44];
+    uint8_t padding[40];
     uint32_t crc, reserved2;
     uint64_t commit;
 } ConfigRecord;
-_Static_assert(sizeof(DeviceSettings) == 20, "Settings storage layout changed");
+_Static_assert(sizeof(DeviceSettings) == 24, "Settings storage layout changed");
 _Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
 _Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
 
@@ -142,11 +142,13 @@ static bool latest_config(ConfigRecord *record)
         if (stored->commit != CAL_COMMIT) continue;
         memcpy(record, slot_address((unsigned)slot), sizeof(*record));
         if (record->magic != CONFIG_MAGIC ||
-            (record->version != CONFIG_VERSION && record->version != 1U) ||
+            (record->version != CONFIG_VERSION && record->version != 2U && record->version != 1U) ||
             record->width != DISPWIDTH || record->height != DISPHEIGHT ||
             record->orientation != CAL_ORIENTATION ||
             record->crc != crc_bytes(record, offsetof(ConfigRecord, crc)) ||
             !valid_matrix(&record->cal)) continue;
+        /* Version 2 has the same first 20 settings bytes, but no colour. */
+        if (record->version == 2U) record->settings.colour_index = 0;
         if (record->version == 1U) {
             ConfigRecordV1 old;
             memcpy(&old, record, sizeof(old));

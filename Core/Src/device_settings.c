@@ -1,6 +1,14 @@
 #include "device_settings.h"
 #include <stddef.h>
 
+uint16_t Settings_Colour(unsigned index)
+{
+    static const uint16_t colours[SETTINGS_COLOUR_COUNT] = {
+        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFD20, 0xFC9F, 0x87F0, 0x7DFF
+    };
+    return colours[index < SETTINGS_COLOUR_COUNT ? index : 0];
+}
+
 void Settings_Default(DeviceSettings *s)
 {
     *s = (DeviceSettings){.ratio_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
@@ -10,6 +18,7 @@ void Settings_Default(DeviceSettings *s)
 const char *Settings_Error(const DeviceSettings *s)
 {
     if (s == NULL) return "INVALID SETTINGS";
+    if (s->colour_index >= SETTINGS_COLOUR_COUNT) return "INVALID UI COLOUR";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
         s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
     if (s->ratio_centi < 10 || s->ratio_centi > 100000) return "RATIO: 0.10-1000.00";
