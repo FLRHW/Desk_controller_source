@@ -346,7 +346,7 @@ void ILI9341_DrawStringD(uint16_t x, uint16_t y, const char* str, uint16_t colou
 	totcols = CHARWIDTH * len;
     for(uint8_t row = 0; row < CHARHEIGHT; row++) {
         cntchar = 0;
-    	for(uint8_t col = 0; col < totcols; col++) {
+        for(uint16_t col = 0; col < totcols; col++) {
     		bitmap = font11x23[*(str + cntchar)];
             bits = bitmap[row];
             if(bits & (1<<(15-ccol))) {
@@ -381,7 +381,7 @@ void ILI9341_DrawStringNoDMA(uint16_t x, uint16_t y, const char* str, uint16_t c
 	totcols = CHARWIDTH * len;
     for(uint8_t row = 0; row < CHARHEIGHT; row++) {
         cntchar = 0;
-    	for(uint8_t col = 0; col < totcols; col++) {
+        for(uint16_t col = 0; col < totcols; col++) {
     		bitmap = font11x23[*(str + cntchar)];
             bits = bitmap[row];
             if(bits & (1<<(15-ccol))) {

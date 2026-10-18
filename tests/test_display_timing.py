@@ -140,6 +140,14 @@ int main(void) {
     reset_log(); ILI9341_FillRect(0,0,2,2,0x1234); assert(cs && sent==19);
     reset_log(); ILI9341_DrawRect(0,0,2,2,1,0); assert(cs);
     reset_log(); ILI9341_DrawStringNoDMA(0,0,"A",0,0); assert(cs);
+    /* The 24-character ratio hint spans 264 columns: counters must not wrap
+       at 255 and freeze before the editor draws its keypad. */
+    reset_log(); ILI9341_DrawStringNoDMA(8,51,"0.10-1000.00 / STEP 0.01",0,0);
+    assert(cs && sent==11+24*11*23*2);
+    /* Also cover the DMA renderer at the widest complete font-cell row. */
+    reset_log(); ILI9341_DrawStringD(0,0,"12345678901234567890123456789",0,0);
+    assert(dma.CCR && !cs);
+    tc=1; uDMA1_Channel2_IRQHandler(); assert(cs && !dma.CCR);
     reset_log(); ILI9341_DrawStringScale(0,0,"A",1,0,0); assert(cs);
     reset_log(); ILI9341_DrawUpArrow(20,0,0); assert(cs);
     reset_log(); ILI9341_DrawStringD(0,0,"A",0,0); assert(dma.CCR && !cs);
@@ -161,7 +169,7 @@ int main(void) {
     reset_log(); ILI9341_DrawStringD(0,0,"A",0,0);
     pending=3; tail=3; tc=1;
     ILI9341_FillRect(0,0,1,1,0); assert(cs && !dma.CCR);
-    puts("PASS: init, command/data boundaries, polling draws, DMA tail, bus handoff");
+    puts("PASS: init, command/data boundaries, polling draws, long text, DMA tail, bus handoff");
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:

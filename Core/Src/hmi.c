@@ -492,7 +492,7 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
 /* Presentation order is independent of the persisted settings field IDs. */
 static const SettingField menu_order[] = {
     SET_M1, SET_M2, SET_M3, SET_COUNT, /* Screen calibration. */
-    SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_MIN, SET_MAX,
+    SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
     SET_LOWER, SET_RAISE, SET_RATIO
 };
 
