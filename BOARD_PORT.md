@@ -54,9 +54,9 @@ NEXT cycles through the six pages and returns to the first. SAVE validates and p
 CANCEL discards numeric edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
-Menu order: M1 height, M2 height, M3 height, raise current limit, lower current
-limit, minimum height, maximum height, lower speed, raise speed, rotation ratio,
-then screen calibration.
+Menu order: M1 height, M2 height, M3 height, screen calibration, raise current
+limit, lower current limit, minimum height, maximum height, lower speed,
+raise speed, then rotation ratio.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |

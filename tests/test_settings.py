@@ -38,7 +38,7 @@ static void type_value(const char *text){
 }
 static void option(unsigned option){
     /* Test actions use original logical IDs; expect the requested display order. */
-    static const unsigned display_index[11]={10,3,5,6,7,8,0,1,2,4,9};
+    static const unsigned display_index[11]={3,4,6,7,8,9,0,1,2,5,10};
     option=display_index[option];
     unsigned page=option/2;
     while(script_page!=page){tap(150,217);script_page=(script_page+1)%6;}
