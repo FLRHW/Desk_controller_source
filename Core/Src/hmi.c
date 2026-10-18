@@ -410,7 +410,7 @@ static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 }
 
 static const char *field_names[SET_COUNT] = {
-    "MAX CURRENT", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
+    "RAISE CURRENT", "LOWER CURRENT", "ROTATION RATIO", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
     "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT"
 };
 
@@ -421,13 +421,13 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
     ILI9341_FillScreen(BLACK);
     ILI9341_DrawStringNoDMA(8, 2, field_names[field], WHITE, BLACK);
     ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? GREEN : WHITE, BLACK);
-    const char *unit = field == SET_CURRENT ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
+    const char *unit = field == SET_RATIO ? "rev/cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
     ILI9341_DrawStringNoDMA(110, 27, unit, UI_GREY, BLACK);
-    const char *hint = field == SET_CURRENT ? "0.1-5.0 A / STEP 0.1" :
+    const char *hint = field == SET_RATIO ? "0.10-1000.00 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE) ? "0-100 PERCENT" : "0-180 cm";
     ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : UI_GREY, BLACK);
     for (unsigned i = 0; i < 16; ++i) {
-        if (i == 15 || (i == 14 && field != SET_CURRENT)) continue;
+        if (i == 15 || (i == 14 && Settings_Decimals(field) == 0)) continue;
         text_button(8 + (i % 4) * 78, 78 + (i / 4) * 39, 70, 35, keys[i], UI_GREY);
     }
 }
@@ -448,12 +448,12 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
         unsigned key = row * 4 + col;
         if (key == 12) return; /* BACK cancels this field only. */
         if (key == 11) {
-            uint16_t parsed;
+            uint32_t parsed;
             if (Settings_Parse(field, value, &parsed) && Settings_Set(draft, field, parsed)) return;
             error = "VALUE OUT OF RANGE";
             continue;
         }
-        if (key == 15 || (key == 14 && field != SET_CURRENT)) continue;
+        if (key == 15 || (key == 14 && Settings_Decimals(field) == 0)) continue;
         if (key == 3 || key == 7) {
             unsigned length = (unsigned)strlen(value);
             if (selected || key == 7) value[0] = '\0';
@@ -491,15 +491,16 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
 
 /* Presentation order is independent of the persisted settings field IDs. */
 static const SettingField menu_order[] = {
-    SET_M1, SET_M2, SET_M3, SET_CURRENT, SET_MIN, SET_MAX,
-    SET_LOWER, SET_RAISE, SET_COUNT /* Screen calibration. */
+    SET_M1, SET_M2, SET_M3, SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_MIN, SET_MAX,
+    SET_LOWER, SET_RAISE, SET_RATIO, SET_COUNT /* Screen calibration. */
 };
 
 static void draw_settings(unsigned page, const DeviceSettings *draft, const char *error)
 {
     ILI9341_FillScreen(BLACK);
-    char title[] = "SETTINGS 1/5";
+    char title[] = "SETTINGS 1/1";
     title[9] = (char)('1' + page);
+    title[11] = (char)('0' + SETTINGS_PAGES);
     ILI9341_DrawStringNoDMA(8, 5, error ? error : title,
                            error ? RED : WHITE, BLACK);
     unsigned first = page * SETTINGS_ROWS;
@@ -513,9 +514,15 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
         } else {
             char value[8];
             Settings_Format(field, Settings_Get(draft, field), value);
+            if (field == SET_RATIO) {
+                ILI9341_DrawStringNoDMA(14, top + 6, field_names[field], WHITE, BLACK);
+                ILI9341_DrawStringNoDMA(14, top + 34, value, GREEN, BLACK);
+                ILI9341_DrawStringNoDMA(110, top + 34, "rev/cm", UI_GREY, BLACK);
+                continue;
+            }
             ILI9341_DrawStringNoDMA(14, top + 20, field_names[field], WHITE, BLACK);
             ILI9341_DrawStringNoDMA(213, top + 20, value, GREEN, BLACK);
-            ILI9341_DrawStringNoDMA(279, top + 20, field == SET_CURRENT ? "A" :
+            ILI9341_DrawStringNoDMA(279, top + 20, Settings_Decimals(field) == 1 ? "A" :
                 (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", UI_GREY, BLACK);
         }
     }

@@ -98,20 +98,37 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 1U
+#define CONFIG_VERSION 2U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
     uint32_t magic, version, width, height, orientation, reserved;
     TouchCalibration cal;
     DeviceSettings settings;
-    uint8_t padding[50];
+    uint8_t padding[44];
     uint32_t crc, reserved2;
     uint64_t commit;
 } ConfigRecord;
-_Static_assert(sizeof(DeviceSettings) == 14, "Settings storage layout changed");
+_Static_assert(sizeof(DeviceSettings) == 20, "Settings storage layout changed");
 _Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
 _Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
+
+/* Version 1 stored one shared current limit and no rotation ratio. */
+typedef struct {
+    uint16_t current_da, min_cm, max_cm, memory_cm[3];
+    uint8_t lower_pct, raise_pct;
+} SettingsV1;
+typedef struct {
+    uint32_t magic, version, width, height, orientation, reserved;
+    TouchCalibration cal;
+    SettingsV1 settings;
+    uint8_t padding[50];
+    uint32_t crc, reserved2;
+    uint64_t commit;
+} ConfigRecordV1;
+_Static_assert(sizeof(SettingsV1) == 14, "Legacy settings layout changed");
+_Static_assert(sizeof(ConfigRecordV1) == 128 && offsetof(ConfigRecordV1, crc) == 112,
+               "Legacy record layout changed");
 
 static const uint8_t *slot_address(unsigned slot)
 {
@@ -124,12 +141,25 @@ static bool latest_config(ConfigRecord *record)
         const volatile ConfigRecord *stored = (const volatile ConfigRecord *)slot_address((unsigned)slot);
         if (stored->commit != CAL_COMMIT) continue;
         memcpy(record, slot_address((unsigned)slot), sizeof(*record));
-        if (record->magic == CONFIG_MAGIC && record->version == CONFIG_VERSION &&
-            record->width == DISPWIDTH && record->height == DISPHEIGHT &&
-            record->orientation == CAL_ORIENTATION &&
-            record->crc == crc_bytes(record, offsetof(ConfigRecord, crc)) &&
-            valid_matrix(&record->cal) && Settings_Error(&record->settings) == NULL)
-            return true;
+        if (record->magic != CONFIG_MAGIC ||
+            (record->version != CONFIG_VERSION && record->version != 1U) ||
+            record->width != DISPWIDTH || record->height != DISPHEIGHT ||
+            record->orientation != CAL_ORIENTATION ||
+            record->crc != crc_bytes(record, offsetof(ConfigRecord, crc)) ||
+            !valid_matrix(&record->cal)) continue;
+        if (record->version == 1U) {
+            ConfigRecordV1 old;
+            memcpy(&old, record, sizeof(old));
+            Settings_Default(&record->settings);
+            record->settings.raise_current_da = old.settings.current_da;
+            record->settings.lower_current_da = old.settings.current_da;
+            record->settings.min_cm = old.settings.min_cm;
+            record->settings.max_cm = old.settings.max_cm;
+            memcpy(record->settings.memory_cm, old.settings.memory_cm, sizeof(old.settings.memory_cm));
+            record->settings.lower_pct = old.settings.lower_pct;
+            record->settings.raise_pct = old.settings.raise_pct;
+        }
+        if (Settings_Error(&record->settings) == NULL) return true;
     }
     return false;
 }

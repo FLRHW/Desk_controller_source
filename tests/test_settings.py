@@ -38,10 +38,10 @@ static void type_value(const char *text){
 }
 static void option(unsigned option){
     /* Test actions use original logical IDs; expect the requested display order. */
-    static const unsigned display_index[9]={8,3,4,5,6,7,0,1,2};
+    static const unsigned display_index[11]={10,3,5,6,7,8,0,1,2,4,9};
     option=display_index[option];
     unsigned page=option/2;
-    while(script_page!=page){tap(150,217);script_page=(script_page+1)%5;}
+    while(script_page!=page){tap(150,217);script_page=(script_page+1)%6;}
     /* Exercise the enlarged lower portion of each row, not just its text. */
     tap(30,34+(option%2)*76+60);
 }
@@ -53,9 +53,9 @@ static void run_ui(void){
     assert(ready_count==2 && menus>0);
     point_override=NULL;pressed_override=NULL;label_override=NULL;
 }
-static uint32_t legacy_crc(const uint8_t *p){
+static uint32_t record_crc(const uint8_t *p,unsigned length){
     uint32_t crc=~0U;
-    for(unsigned i=0;i<48;++i){crc^=p[i];for(unsigned b=0;b<8;++b)crc=(crc>>1)^(0xedb88320U&(0U-(crc&1)));}
+    for(unsigned i=0;i<length;++i){crc^=p[i];for(unsigned b=0;b<8;++b)crc=(crc>>1)^(0xedb88320U&(0U-(crc&1)));}
     return ~crc;
 }
 int main(void){
@@ -63,14 +63,14 @@ int main(void){
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
     assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
     DeviceSettings s,loaded;Settings_Default(&s);assert(Settings_Error(&s)==NULL);
-    uint16_t value;
-    assert(Settings_Parse(SET_CURRENT,"0.1",&value) && value==1);
-    assert(Settings_Parse(SET_CURRENT,"5.0",&value) && value==50);
-    assert(!Settings_Parse(SET_CURRENT,"0",&value));
-    assert(!Settings_Parse(SET_CURRENT,"5.1",&value));
-    assert(!Settings_Parse(SET_CURRENT,"0.09",&value));
-    assert(!Settings_Parse(SET_CURRENT,"5.00",&value));
-    assert(!Settings_Parse(SET_CURRENT,".",&value));
+    uint32_t value;
+    assert(Settings_Parse(SET_RAISE_CURRENT,"0.1",&value) && value==1);
+    assert(Settings_Parse(SET_RAISE_CURRENT,"5.0",&value) && value==50);
+    assert(!Settings_Parse(SET_RAISE_CURRENT,"0",&value));
+    assert(!Settings_Parse(SET_RAISE_CURRENT,"5.1",&value));
+    assert(!Settings_Parse(SET_RAISE_CURRENT,"0.09",&value));
+    assert(!Settings_Parse(SET_RAISE_CURRENT,"5.00",&value));
+    assert(!Settings_Parse(SET_RAISE_CURRENT,".",&value));
     assert(Settings_Parse(SET_MIN,"180",&value) && value==180);
     assert(!Settings_Parse(SET_MAX,"181",&value));
     assert(!Settings_Parse(SET_MIN,"1.5",&value));
@@ -82,15 +82,35 @@ int main(void){
     assert(!Settings_InputAllowed(SET_MIN,"1800"));
     assert(Settings_InputAllowed(SET_RAISE,"100"));
     assert(!Settings_InputAllowed(SET_RAISE,"1000"));
-    assert(Settings_InputAllowed(SET_CURRENT,"0."));
-    assert(Settings_InputAllowed(SET_CURRENT,"5."));
-    assert(!Settings_InputAllowed(SET_CURRENT,"5.1"));
-    assert(!Settings_InputAllowed(SET_CURRENT,"0.0"));
-    assert(!Settings_InputAllowed(SET_CURRENT,"0.11"));
+    assert(Settings_InputAllowed(SET_RAISE_CURRENT,"0."));
+    assert(Settings_InputAllowed(SET_RAISE_CURRENT,"5."));
+    assert(!Settings_InputAllowed(SET_RAISE_CURRENT,"5.1"));
+    assert(!Settings_InputAllowed(SET_RAISE_CURRENT,"0.0"));
+    assert(!Settings_InputAllowed(SET_RAISE_CURRENT,"0.11"));
     s.min_cm=s.max_cm;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
     s.max_cm=100;assert(strcmp(Settings_Error(&s),"M3 OUTSIDE LIMITS")==0);
     s.max_cm=180;s.min_cm=71;assert(strcmp(Settings_Error(&s),"M1 OUTSIDE LIMITS")==0);
     Settings_Default(&s);
+
+    assert(Settings_Parse(SET_LOWER_CURRENT,"3.7",&value) && value==37);
+    assert(Settings_Parse(SET_RATIO,"40",&value) && value==4000);
+    assert(Settings_Parse(SET_RATIO,"20.00",&value) && value==2000);
+    assert(Settings_Parse(SET_RATIO,"0.25",&value) && value==25);
+    assert(Settings_Parse(SET_RATIO,"0.10",&value) && value==10);
+    assert(Settings_Parse(SET_RATIO,"1000.00",&value) && value==100000);
+    assert(!Settings_Parse(SET_RATIO,"1000.01",&value));
+    assert(!Settings_Parse(SET_RATIO,"0.09",&value));
+    assert(!Settings_Parse(SET_RATIO,"1.001",&value));
+    assert(!Settings_Parse(SET_RATIO,"999999999999999999999",&value));
+    assert(Settings_InputAllowed(SET_RATIO,"0.0"));
+    assert(Settings_InputAllowed(SET_RATIO,"0.1"));
+    assert(Settings_InputAllowed(SET_RATIO,"1000.0"));
+    assert(!Settings_InputAllowed(SET_RATIO,"0.09"));
+    assert(!Settings_InputAllowed(SET_RATIO,"1000.01"));
+    assert(!Settings_InputAllowed(SET_RATIO,"1001"));
+    char formatted[8];Settings_Format(SET_RATIO,100000,formatted);
+    assert(strcmp(formatted,"1000.00")==0);
+    Settings_Format(SET_RATIO,25,formatted);assert(strcmp(formatted,"0.25")==0);
 
     uint16_t raw[3][2];TouchCalibration cal,check;
     for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);
@@ -101,22 +121,52 @@ int main(void){
     uint64_t commit=0x43414c4942524154ULL;
     memcpy(legacy,&magic,4);memcpy(legacy+4,&version,4);memcpy(legacy+8,&cal,24);
     memcpy(legacy+32,&width,4);memcpy(legacy+36,&height,4);memcpy(legacy+40,&orientation,4);
-    uint32_t crc=legacy_crc(legacy);memcpy(legacy+48,&crc,4);memcpy(legacy+56,&commit,8);
+    uint32_t crc=record_crc(legacy,48);memcpy(legacy+48,&crc,4);memcpy(legacy+56,&commit,8);
     memcpy(flash,legacy,64);assert(TouchCal_Load(&check));
     assert(!TouchCal_LoadSettings(&loaded) && Settings_Error(&loaded)==NULL);
     assert(TouchCal_SaveSettings(&cal,&s));assert(memcmp(flash,legacy,64)==0);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
 
+    /* Independent version-1 journal record: retain every old field on upgrade. */
+    uint8_t v1[128]={0};magic=0x4445534b;
+    memcpy(v1,&magic,4);memcpy(v1+4,&version,4);memcpy(v1+8,&width,4);
+    memcpy(v1+12,&height,4);memcpy(v1+16,&orientation,4);memcpy(v1+24,&cal,24);
+    uint16_t old_values[6]={23,10,170,75,105,125};
+    memcpy(v1+48,old_values,sizeof old_values);v1[60]=31;v1[61]=62;
+    crc=record_crc(v1,112);memcpy(v1+112,&crc,4);memcpy(v1+120,&commit,8);
+    memcpy(flash+256,v1,128);
+    assert(TouchCal_LoadSettings(&loaded));
+    assert(loaded.raise_current_da==23 && loaded.lower_current_da==23 && loaded.ratio_centi==100);
+    assert(loaded.min_cm==10 && loaded.max_cm==170 && loaded.memory_cm[2]==125 &&
+           loaded.lower_pct==31 && loaded.raise_pct==62);
+    assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+    /* Interrupted v2 save continues to read the migrated v1 slot. */
+    fail_after=3;assert(!TouchCal_SaveSettings(&cal,&s));fail_after=-1;
+    assert(TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==23);
+    assert(TouchCal_SaveSettings(&cal,&loaded));
+    assert(TouchCal_LoadSettings(&loaded) && loaded.lower_current_da==23);
+    assert(TouchCal_SaveSettings(&cal,&s));
+
     /* Tap gear, edit current to 5.0 A, Save, and reload from flash. */
     clear_events();tap(20,20);tap(30,103);option(1);type_value("5.0");tap(107,217);tap(260,239);run_ui();
-    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.current_da==50);
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==50);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
 
     /* Impossible fractional digits are ignored before OK can be pressed. */
     clear_events();tap(20,20);option(1);type_value("5.1");tap(260,217);run_ui();
-    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.current_da==50);
+    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==50);
     clear_events();tap(20,20);option(1);type_value("0.01");tap(260,217);run_ui();
-    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.current_da==1);
+    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==1);
+
+    /* Both directions and the full-width fixed-point ratio edit independently. */
+    clear_events();tap(20,20);option(9);type_value("3.7");option(10);type_value("1000.00");
+    tap(260,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.lower_current_da==37 &&
+           loaded.raise_current_da==1 && loaded.ratio_centi==100000);
+    clear_events();tap(20,20);option(10);type_value("0.25");tap(260,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.ratio_centi==25);
+    clear_events();tap(20,20);option(10);type_value("0.10");tap(40,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.ratio_centi==25);
 
     /* Reject equal limits and discard the whole draft with Cancel. */
     clear_events();tap(20,20);option(2);type_value("180");tap(260,217);tap(40,217);run_ui();
@@ -145,7 +195,7 @@ int main(void){
     /* A failed Save keeps the editor draft so a second Save can succeed. */
     clear_events();tap(20,20);option(1);type_value("4.2");tap(260,217);tap(260,217);
     recover_save=true;fail_after=3;run_ui();recover_save=false;
-    assert(errors>0 && locked && TouchCal_LoadSettings(&loaded) && loaded.current_da==42);
+    assert(errors>0 && locked && TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==42);
 
     /* Back cancels a field; Cancel does not write a configuration record. */
     DeviceSettings before=loaded;unsigned old_erases=erases;

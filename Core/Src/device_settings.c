@@ -3,14 +3,16 @@
 
 void Settings_Default(DeviceSettings *s)
 {
-    *s = (DeviceSettings){.current_da = 1, .min_cm = 0, .max_cm = 180,
+    *s = (DeviceSettings){.ratio_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
                          .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50};
 }
 
 const char *Settings_Error(const DeviceSettings *s)
 {
     if (s == NULL) return "INVALID SETTINGS";
-    if (s->current_da < 1 || s->current_da > 50) return "CURRENT: 0.1-5 A";
+    if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
+        s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
+    if (s->ratio_centi < 10 || s->ratio_centi > 100000) return "RATIO: 0.10-1000.00";
     if (s->min_cm > 180 || s->max_cm > 180 || s->max_cm <= s->min_cm)
         return "NEED MIN < MAX";
     if (s->lower_pct > 100 || s->raise_pct > 100) return "SPEED: 0-100%";
@@ -20,10 +22,12 @@ const char *Settings_Error(const DeviceSettings *s)
     return NULL;
 }
 
-uint16_t Settings_Get(const DeviceSettings *s, SettingField f)
+uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
 {
     switch (f) {
-    case SET_CURRENT: return s->current_da;
+    case SET_RAISE_CURRENT: return s->raise_current_da;
+    case SET_LOWER_CURRENT: return s->lower_current_da;
+    case SET_RATIO: return s->ratio_centi;
     case SET_MIN: return s->min_cm;
     case SET_MAX: return s->max_cm;
     case SET_LOWER: return s->lower_pct;
@@ -33,13 +37,17 @@ uint16_t Settings_Get(const DeviceSettings *s, SettingField f)
     }
 }
 
-bool Settings_Set(DeviceSettings *s, SettingField f, uint16_t v)
+bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 {
     if (f >= SET_COUNT || f < 0) return false;
-    uint16_t max = f == SET_CURRENT ? 50 : (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
-    if (v > max || (f == SET_CURRENT && v < 1)) return false;
+    bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
+    uint32_t max = f == SET_RATIO ? 100000 : current ? 50 :
+                   (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
+    if (v > max || (current && v < 1) || (f == SET_RATIO && v < 10)) return false;
     switch (f) {
-    case SET_CURRENT: s->current_da = v; break;
+    case SET_RAISE_CURRENT: s->raise_current_da = (uint16_t)v; break;
+    case SET_LOWER_CURRENT: s->lower_current_da = (uint16_t)v; break;
+    case SET_RATIO: s->ratio_centi = v; break;
     case SET_MIN: s->min_cm = v; break;
     case SET_MAX: s->max_cm = v; break;
     case SET_LOWER: s->lower_pct = (uint8_t)v; break;
@@ -49,66 +57,80 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint16_t v)
     return true;
 }
 
-bool Settings_Parse(SettingField f, const char *text, uint16_t *value)
+unsigned Settings_Decimals(SettingField f)
 {
-    if (text == NULL || value == NULL || f < 0 || f >= SET_COUNT) return false;
-    uint32_t whole = 0, tenth = 0;
-    bool dot = false, digit = false, fractional = false;
+    return f == SET_RATIO ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
+}
+
+/* Parse partial decimals without floating point. Bound each digit before the
+   next multiplication, including strings supplied outside the touch keypad. */
+static bool read_number(SettingField f, const char *text, uint32_t *value,
+                        unsigned *fractional, bool *digit)
+{
+    if (text == NULL || f < 0 || f >= SET_COUNT) return false;
+    unsigned precision = Settings_Decimals(f), count = 0;
+    uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
+    uint32_t max = f == SET_RATIO ? 100000 : precision ? 50 :
+                   (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
+    uint32_t whole = 0, fraction = 0;
+    bool dot = false;
+    *digit = false;
     for (unsigned i = 0; text[i]; ++i) {
         char c = text[i];
-        if (c == '.' && f == SET_CURRENT && !dot) { dot = true; continue; }
+        if (c == '.' && precision && !dot) { dot = true; continue; }
         if (c < '0' || c > '9') return false;
-        digit = true;
+        *digit = true;
         if (dot) {
-            if (fractional) return false;
-            tenth = (unsigned)(c - '0'); fractional = true;
+            if (++count > precision) return false;
+            fraction = fraction * 10 + (unsigned)(c - '0');
         } else {
             whole = whole * 10 + (unsigned)(c - '0');
-            if (whole > 180) return false;
+            if (whole > max / scale) return false;
         }
     }
-    if (!digit) return false;
-    uint32_t v = f == SET_CURRENT ? whole * 10 + tenth : whole;
+    *fractional = count;
+    for (; count < precision; ++count) fraction *= 10;
+    *value = whole * scale + fraction;
+    return *value <= max;
+}
+
+bool Settings_Parse(SettingField f, const char *text, uint32_t *value)
+{
+    uint32_t v;
+    unsigned fractional;
+    bool digit;
+    if (value == NULL || !read_number(f, text, &v, &fractional, &digit) || !digit) return false;
     DeviceSettings test;
     Settings_Default(&test);
-    if (!Settings_Set(&test, f, (uint16_t)v)) return false;
-    *value = (uint16_t)v;
+    if (!Settings_Set(&test, f, v)) return false;
+    *value = v;
     return true;
 }
 
 bool Settings_InputAllowed(SettingField f, const char *text)
 {
-    if (text == NULL || f < 0 || f >= SET_COUNT) return false;
-    if (text[0] == '\0') return true;
+    uint32_t v;
+    unsigned fractional;
+    bool digit;
+    if (!read_number(f, text, &v, &fractional, &digit)) return false;
     if (text[0] == '0' && text[1] && text[1] != '.') return false;
-    unsigned whole = 0, fractional = 0;
-    bool dot = false;
-    for (unsigned i = 0; text[i]; ++i) {
-        char c = text[i];
-        if (c == '.' && f == SET_CURRENT && !dot) { dot = true; continue; }
-        if (c < '0' || c > '9') return false;
-        if (dot) {
-            if (++fractional > 1) return false;
-            unsigned tenths = whole * 10 + (unsigned)(c - '0');
-            if (tenths < 1 || tenths > 50) return false;
-        } else {
-            whole = whole * 10 + (unsigned)(c - '0');
-            unsigned max = f == SET_CURRENT ? 5 : (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
-            if (whole > max) return false;
-        }
-    }
-    return true;
+    unsigned precision = Settings_Decimals(f);
+    uint32_t min = f == SET_RATIO ? 10 : precision ? 1 : 0;
+    /* Incomplete fractions (e.g. 0.0) may still become 0.10. */
+    return fractional < precision || v >= min;
 }
 
-void Settings_Format(SettingField f, uint16_t v, char text[8])
+void Settings_Format(SettingField f, uint32_t v, char text[8])
 {
-    unsigned pos = 0;
-    uint16_t whole = f == SET_CURRENT ? v / 10 : v;
-    if (whole >= 100) text[pos++] = (char)('0' + whole / 100);
-    if (whole >= 10) text[pos++] = (char)('0' + (whole / 10) % 10);
-    text[pos++] = (char)('0' + whole % 10);
-    if (f == SET_CURRENT) {
-        text[pos++] = '.'; text[pos++] = (char)('0' + v % 10);
+    unsigned precision = Settings_Decimals(f), pos = 0;
+    uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
+    uint32_t whole = v / scale;
+    for (uint32_t divisor = 1000; divisor; divisor /= 10)
+        if (whole >= divisor || divisor == 1) text[pos++] = (char)('0' + (whole / divisor) % 10);
+    if (precision) {
+        text[pos++] = '.';
+        for (uint32_t divisor = scale / 10; divisor; divisor /= 10)
+            text[pos++] = (char)('0' + (v / divisor) % 10);
     }
     text[pos] = '\0';
 }

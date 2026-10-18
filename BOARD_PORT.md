@@ -44,31 +44,36 @@ targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
 After calibration, the normal UI appears and button borders turn green while
-touched. Tapping and releasing the gear opens a five-page settings menu with
+touched. Tapping and releasing the gear opens a six-page settings menu with
 two options per page. Each option is 312 x 64 pixels, with a 12-pixel gap between
 rows; the footer buttons are 100 x 46 pixels along the bottom edge. There
 is no permanent calibration hint on the main screen. Each numeric setting opens
 a touch keypad: the first key replaces the selected value, DEL removes a digit,
 CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
-NEXT cycles through the five pages and returns to the first. SAVE validates and persists the complete draft;
+NEXT cycles through the six pages and returns to the first. SAVE validates and persists the complete draft;
 CANCEL discards numeric edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
-Menu order: M1 height, M2 height, M3 height, maximum current, minimum height,
-maximum height, lower speed, raise speed, then screen calibration.
+Menu order: M1 height, M2 height, M3 height, raise current limit, lower current
+limit, minimum height, maximum height, lower speed, raise speed, rotation ratio,
+then screen calibration.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
-| Motor current limit | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
+| Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
+| Rotation-to-height ratio | 0.10–1000.00 rev/cm, steps of 0.01 rev/cm | 1.00 rev/cm |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
 | M1 / M2 / M3 height | Whole centimetres within the configured height limits | 70 / 100 / 120 cm |
 
-Keystrokes that would exceed a field's numeric limit or add a second decimal
-place are rejected immediately, leaving the displayed value unchanged. For
+Keystrokes that would exceed a field's numeric limit or exceed its decimal
+precision are rejected immediately, leaving the displayed value unchanged. For
 example, typing `9000` into a height field stops at `90`. Partial decimals such
 as `0.` remain editable so `0.1` can be entered. Cross-field checks still run
 when saving the complete settings draft.
+
+The ratio uses revolutions per centimetre: one revolution per 4 cm is `0.25`
+rev/cm. It is stored as an exact integer number of hundredths.
 
 When changing limits, adjust any presets that would fall outside them before
 pressing SAVE. Invalid combinations are reported without changing saved data.
@@ -89,7 +94,10 @@ dimensions, orientation, CRC and a final commit marker. Saves append a combined
 record to one of 15 slots and erase the page only when it fills. Incomplete
 appends are ignored in favor of the previous valid record; when none exists,
 startup enters calibration. The previous firmware's 64-byte calibration record
-is still read, so this upgrade does not require recalibration. A normal boot
+is still read, so this upgrade does not require recalibration. Version-1 settings
+records are also read: the old shared current limit initializes both direction
+limits and the new ratio defaults to 1.00 rev/cm; all other settings are retained.
+New saves use version 2 in the same 128-byte slots. A normal boot
 only reads flash. Settings changes and recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
 
