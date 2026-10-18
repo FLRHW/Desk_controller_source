@@ -372,7 +372,7 @@ static void draw_ready_screen(void)
     draw_screen();
 }
 
-static const char *saver_names[SETTINGS_SAVER_TYPES] = {"BLANK", "BOUNCE", "SWEEP", "STARS"};
+static const char *saver_names[SETTINGS_SAVER_TYPES] = {"BLANK", "BOUNCE", "RAIN", "STARS"};
 
 /* Draw only small moving regions after the initial clear. No framebuffer,
    floating point, flash writes or motor activity is needed while idle. */
@@ -394,10 +394,19 @@ static void run_screensaver(void)
                 ILI9341_DrawRect(a <= 284 ? a : 568 - a, b <= 216 ? b : 432 - b,
                                  36, 24, 2, ui_colour);
             } else if (ui_settings.saver_type == 2) {
-                unsigned a = (old * 4) % 440;
-                ILI9341_FillRect(a <= 220 ? a : 440 - a, 116, 100, 8, BLACK);
-                a = (frame * 4) % 440;
-                ILI9341_FillRect(a <= 220 ? a : 440 - a, 116, 100, 8, ui_colour);
+                /* Falling drops drift horizontally across the whole panel.
+                   Erase all old trails before drawing any new ones, so nearby
+                   drops cannot erase one another's current frame. */
+                for (unsigned i = 0; i < 16; ++i)
+                    ILI9341_FillRect((i * 79 + old) % 318,
+                        (i * 47 + old * (2 + i % 4)) % 225, 3, 16, BLACK);
+                uint16_t tail_colour = (ui_colour & 0xf7deU) >> 1;
+                for (unsigned i = 0; i < 16; ++i) {
+                    unsigned x = (i * 79 + frame) % 318;
+                    unsigned y = (i * 47 + frame * (2 + i % 4)) % 225;
+                    ILI9341_FillRect(x, y, 3, 16, tail_colour);
+                    ILI9341_FillRect(x, y + 12, 3, 4, ui_colour);
+                }
             } else if (ui_settings.saver_type == 3) {
                 for (unsigned i = 0; i < 12; ++i) {
                     unsigned y = 5 + (i * 37) % 228, speed = 1 + i % 3;

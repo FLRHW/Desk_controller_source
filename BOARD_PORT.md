@@ -61,7 +61,7 @@ raise speed, rotation ratio, UI colour, then screensaver.
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
-| Screensaver | Idle time 10–300 s; blank, bouncing box, sweeping bar or stars | 60 s / blank |
+| Screensaver | Idle time 10–300 s; blank, bouncing box, drifting rain or stars | 60 s / blank |
 | UI colour | Grey, white, yellow, cyan, orange, pink, mint or blue | Grey |
 | Rotation-to-height ratio | 0.10–1000.00 rev/cm, steps of 0.01 rev/cm | 1.00 rev/cm |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
@@ -88,13 +88,15 @@ former UI_GREY on main-screen controls, outlines, units and hints. Green numeric
 values/pressed feedback, white headings and red errors keep their existing roles.
 
 SCREENSAVER opens timeout and type settings. Time uses the normal keypad (whole
-seconds, 10–300); type offers BLANK, BOUNCE, SWEEP and STARS. Each picker uses
+seconds, 10–300); type offers BLANK, BOUNCE, RAIN and STARS. Each picker uses
 BACK/OK for its local draft; menu SAVE persists the changes and CANCEL discards
 them. The saved timeout applies on the main screen and in menus, colour/type
 pickers and numeric editors. Any raw touch resets inactivity, even if a stable
 screen coordinate cannot be read. Calibration is exempt while its targets run.
 On timeout, blank clears the LCD to black (the backlight remains on); animations
-move small shapes in the selected accent colour. Touch anywhere to wake. The
+move small shapes in the selected accent colour. RAIN spreads falling drops
+with dim trails across the full screen, drifting horizontally to vary the columns
+used over time. Existing saved SWEEP selections automatically use RAIN. Touch anywhere to wake. The
 whole wake contact is consumed, including a long hold, before restoring the
 previous screen with pending edits intact. No control is triggered by waking.
 The timer uses wrap-safe tick differences; animations update at most every 80 ms,

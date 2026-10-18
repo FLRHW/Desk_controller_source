@@ -13,7 +13,7 @@ typedef struct {
     uint8_t lower_pct, raise_pct;
     uint32_t colour_index; /* Palette index; zero preserves the original grey. */
     uint16_t saver_seconds; /* 10..300 seconds without touch. */
-    uint8_t saver_type, reserved; /* Blank, bounce, sweep, stars. */
+    uint8_t saver_type, reserved; /* Blank, bounce, rain, stars. */
 } DeviceSettings;
 
 typedef enum {

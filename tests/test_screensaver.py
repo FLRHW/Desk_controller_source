@@ -29,7 +29,8 @@ int main(void){
         boot_hold=menu_test=0;animation_draws=menu_labels=saver_started=0;
         activity_at=type==3?9000:0;
         unsigned expected=activity_at?19090:10000;
-        wake_at=expected+500;wake_end=wake_at+(type==1?15000:500);
+        wake_at=expected+(type==2?30000:500);wake_end=wake_at+(type==1?15000:500);
+        rain_coverage=0;
         clock_offset=type==2?UINT32_MAX-5000U:0;
         uint8_t saved_page[2048];memcpy(saved_page,flash,2048);
         point_override=contact_point;pressed_override=raw_contact;label_override=check_label;
@@ -38,8 +39,9 @@ int main(void){
         assert(programs==16 && memcmp(saved_page,flash,2048)==0);
         assert(menu_labels==0); /* Neither press nor release activates the gear. */
         assert(type?animation_draws>0:animation_draws==0);
+        if(type==2)assert(rain_coverage==((1ULL<<48)-1));
     }
-    puts("PASS: idle deadline/tick wrap, raw-contact reset, four savers, drawing bounds, long wake holds and no flash writes");
+    puts("PASS: idle deadline/tick wrap, raw-contact reset, four savers, full-screen rain coverage, drawing bounds, long wake holds and no flash writes");
 }
 '''
 
@@ -48,10 +50,12 @@ if __name__ == '__main__':
     source = source.replace('uint32_t HAL_GetTick(void){return tick;}',
         'static uint32_t clock_offset;uint32_t HAL_GetTick(void){return tick+clock_offset;}')
     source = source.replace('void ILI9341_FillScreen(uint16_t c){}',
-        'static uint32_t saver_started;static unsigned animation_draws;'
+        'static uint32_t saver_started;static unsigned animation_draws;static uint64_t rain_coverage;'
         'void ILI9341_FillScreen(uint16_t c){if(ready_count==1 && !saver_started && tick>=10000)saver_started=tick;}')
     source = source.replace('    assert(x+w<=320 && y+h<=240);',
-        '    assert(x+w<=320 && y+h<=240);if((w==100 && h==8) || (w==3 && h==3))++animation_draws;')
+        '    assert(x+w<=320 && y+h<=240);if(w==3 && (h==16 || h==4 || h==3))++animation_draws;'
+        'if(w==3 && h==16 && c!=BLACK)for(unsigned row=y/40;row<=(y+h-1)/40;++row)'
+        'for(unsigned col=x/40;col<=(x+w-1)/40;++col)rain_coverage|=1ULL<<(row*8+col);')
     source = source.replace('{assert(x+w<=320 && y+h<=240);}',
         '{assert(x+w<=320 && y+h<=240);if(w==36 && h==24)++animation_draws;}')
     # Counters are declared before the drawing stubs so they can record real calls.
