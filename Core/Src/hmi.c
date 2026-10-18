@@ -42,6 +42,8 @@
 #define MENU_H      50
 
 static uint16_t ui_colour = 0xBDF7;
+static uint32_t ui_last_touch;
+static bool ui_idle_enabled;
 
 static void draw_memory_button(uint16_t x,
                                const char *text)
@@ -240,7 +242,9 @@ static bool wait_release(uint32_t timeout_ms)
     uint32_t start = HAL_GetTick();
     unsigned released = 0;
     while ((uint32_t)(HAL_GetTick() - start) < timeout_ms) {
-        released = Touch_IsPressed() ? 0 : released + 1;
+        bool pressed = Touch_IsPressed();
+        if (pressed) ui_last_touch = HAL_GetTick();
+        released = pressed ? 0 : released + 1;
         if (released >= 4) return true;
         HAL_Delay(10);
     }
@@ -368,13 +372,68 @@ static void draw_ready_screen(void)
     draw_screen();
 }
 
+static const char *saver_names[SETTINGS_SAVER_TYPES] = {"BLANK", "BOUNCE", "SWEEP", "STARS"};
+
+/* Draw only small moving regions after the initial clear. No framebuffer,
+   floating point, flash writes or motor activity is needed while idle. */
+static void run_screensaver(void)
+{
+    ILI9341_FillScreen(BLACK);
+    unsigned frame = 0;
+    uint32_t last_frame = HAL_GetTick() - 80U;
+    while (!Touch_IsPressed()) {
+        uint32_t now = HAL_GetTick();
+        if ((uint32_t)(now - last_frame) >= 80U) {
+            last_frame = now;
+            unsigned old = frame ? frame - 1 : 0;
+            if (ui_settings.saver_type == 1) {
+                unsigned a = (old * 3) % 568, b = (old * 2) % 432;
+                ILI9341_DrawRect(a <= 284 ? a : 568 - a, b <= 216 ? b : 432 - b,
+                                 36, 24, 2, BLACK);
+                a = (frame * 3) % 568; b = (frame * 2) % 432;
+                ILI9341_DrawRect(a <= 284 ? a : 568 - a, b <= 216 ? b : 432 - b,
+                                 36, 24, 2, ui_colour);
+            } else if (ui_settings.saver_type == 2) {
+                unsigned a = (old * 4) % 440;
+                ILI9341_FillRect(a <= 220 ? a : 440 - a, 116, 100, 8, BLACK);
+                a = (frame * 4) % 440;
+                ILI9341_FillRect(a <= 220 ? a : 440 - a, 116, 100, 8, ui_colour);
+            } else if (ui_settings.saver_type == 3) {
+                for (unsigned i = 0; i < 12; ++i) {
+                    unsigned y = 5 + (i * 37) % 228, speed = 1 + i % 3;
+                    ILI9341_FillRect((i * 71 + old * speed) % 317, y, 3, 3, BLACK);
+                    ILI9341_FillRect((i * 71 + frame * speed) % 317, y, 3, 3, ui_colour);
+                }
+            }
+            ++frame;
+        }
+        HAL_Delay(10);
+    }
+    /* Consume the whole wake contact, even a long hold. */
+    while (Touch_IsPressed()) HAL_Delay(10);
+    ui_last_touch = HAL_GetTick();
+}
+
+/* Return true when the caller must redraw its current screen after waking. */
+static bool idle_poll(void)
+{
+    uint32_t now = HAL_GetTick();
+    if (Touch_IsPressed()) { ui_last_touch = now; return false; }
+    if (ui_idle_enabled && (uint32_t)(now - ui_last_touch) >= ui_settings.saver_seconds * 1000U) {
+        run_screensaver();
+        return true;
+    }
+    return false;
+}
+
 /* Each modal action consumes a complete, stable press/release. */
 static bool next_tap(uint16_t *x, uint16_t *y)
 {
-    if (!wait_release(10000)) return false;
+    if (idle_poll() || !wait_release(10000)) return false;
     unsigned stable = 0;
     uint16_t first_x = 0, first_y = 0;
     while (stable < 3) {
+        if (idle_poll()) return false;
         uint16_t sx, sy;
         if (Touch_GetPoint(&sx, &sy)) {
             int dx = (int)sx - first_x, dy = (int)sy - first_y;
@@ -393,7 +452,9 @@ static bool next_tap(uint16_t *x, uint16_t *y)
             int dx = (int)sx - first_x, dy = (int)sy - first_y;
             if (dx * dx + dy * dy > 20 * 20) moved = true;
         }
-        released = Touch_IsPressed() ? 0 : released + 1;
+        bool pressed = Touch_IsPressed();
+        if (pressed) ui_last_touch = HAL_GetTick();
+        released = pressed ? 0 : released + 1;
         if ((uint32_t)(HAL_GetTick() - start) > 10000) return false;
         HAL_Delay(10);
     }
@@ -412,7 +473,7 @@ static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 
 static const char *field_names[SET_COUNT] = {
     "RAISE CURRENT", "LOWER CURRENT", "ROTATION RATIO", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
-    "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT"
+    "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT", "SAVER TIME"
 };
 
 static void draw_editor(SettingField field, const char *value, bool selected, const char *error)
@@ -422,9 +483,9 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
     ILI9341_FillScreen(BLACK);
     ILI9341_DrawStringNoDMA(8, 2, field_names[field], WHITE, BLACK);
     ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? GREEN : WHITE, BLACK);
-    const char *unit = field == SET_RATIO ? "rev/cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
+    const char *unit = field == SET_SAVER_TIME ? "s" : field == SET_RATIO ? "rev/cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
     ILI9341_DrawStringNoDMA(110, 27, unit, ui_colour, BLACK);
-    const char *hint = field == SET_RATIO ? "0.10-1000.00 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
+    const char *hint = field == SET_SAVER_TIME ? "10-300 SECONDS" : field == SET_RATIO ? "0.10-1000.00 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE) ? "0-100 PERCENT" : "0-180 cm";
     ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : ui_colour, BLACK);
     for (unsigned i = 0; i < 16; ++i) {
@@ -522,7 +583,8 @@ static void edit_colour(DeviceSettings *draft)
 /* Two 64-pixel rows per page: more than twice the previous touch height. */
 #define SETTINGS_ROWS 2U
 #define MENU_COLOUR (SET_COUNT + 1U)
-#define SETTINGS_OPTIONS (SET_COUNT + 2U)
+#define MENU_SAVER (SET_COUNT + 2U)
+#define SETTINGS_OPTIONS (sizeof(menu_order) / sizeof(menu_order[0]))
 #define SETTINGS_PAGES ((SETTINGS_OPTIONS + SETTINGS_ROWS - 1U) / SETTINGS_ROWS)
 #define SETTINGS_TOP 34U
 #define SETTINGS_PITCH 76U
@@ -537,8 +599,65 @@ static void edit_colour(DeviceSettings *draft)
 static const SettingField menu_order[] = {
     SET_M1, SET_M2, SET_M3, SET_COUNT, /* Screen calibration. */
     SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
-    SET_LOWER, SET_RAISE, SET_RATIO, MENU_COLOUR
+    SET_LOWER, SET_RAISE, SET_RATIO, MENU_COLOUR, MENU_SAVER
 };
+
+static void edit_saver_type(DeviceSettings *draft)
+{
+    unsigned selected = draft->saver_type;
+    while (1) {
+        ILI9341_FillScreen(BLACK);
+        ILI9341_DrawStringNoDMA(8, 2, "SCREENSAVER TYPE", WHITE, BLACK);
+        for (unsigned i = 0; i < SETTINGS_SAVER_TYPES; ++i)
+            text_button(4 + (i % 2) * 162, 40 + (i / 2) * 70, 150, 62,
+                         saver_names[i], i == selected ? GREEN : ui_colour);
+        text_button(4, 194, 100, 46, "BACK", ui_colour);
+        text_button(216, 194, 100, 46, "OK", GREEN);
+        uint16_t x, y;
+        if (!next_tap(&x, &y)) continue;
+        if (y >= 194 && y < 240) {
+            if (x >= 4 && x < 104) return;
+            if (x >= 216 && x < 316) { draft->saver_type = (uint8_t)selected; return; }
+        }
+        if (x < 4 || y < 40) continue;
+        unsigned col = (x - 4) / 162, row = (y - 40) / 70;
+        if (col < 2 && row < 2 && (x - 4) % 162 < 150 && (y - 40) % 70 < 62)
+            selected = row * 2 + col;
+    }
+}
+
+static void edit_saver(DeviceSettings *draft)
+{
+    DeviceSettings local = *draft;
+    while (1) {
+        ILI9341_FillScreen(BLACK);
+        ILI9341_DrawStringNoDMA(8, 5, "SCREENSAVER", WHITE, BLACK);
+        for (unsigned row = 0; row < 2; ++row) {
+            uint16_t top = SETTINGS_TOP + row * SETTINGS_PITCH;
+            char time[8];
+            Settings_Format(SET_SAVER_TIME, local.saver_seconds, time);
+            const char *value = row ? saver_names[local.saver_type] : time;
+            ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, ui_colour);
+            ILI9341_DrawStringNoDMA(14, top + 20, row ? "SAVER TYPE" : "SAVER TIME", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(SETTINGS_VALUE_RIGHT - CHARWIDTH * strlen(value),
+                                     top + 20, value, GREEN, BLACK);
+            if (!row) ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, "s", ui_colour, BLACK);
+        }
+        text_button(4, 194, 100, 46, "BACK", ui_colour);
+        text_button(216, 194, 100, 46, "OK", GREEN);
+        uint16_t x, y;
+        if (!next_tap(&x, &y)) continue;
+        if (y >= 194 && y < 240) {
+            if (x >= 4 && x < 104) return;
+            if (x >= 216 && x < 316) { *draft = local; return; }
+        }
+        if (x < 4 || x >= 316 || y < SETTINGS_TOP) continue;
+        unsigned row = (y - SETTINGS_TOP) / SETTINGS_PITCH;
+        if (row >= 2 || (y - SETTINGS_TOP) % SETTINGS_PITCH >= SETTINGS_HEIGHT) continue;
+        if (row) edit_saver_type(&local);
+        else edit_setting(&local, SET_SAVER_TIME);
+    }
+}
 
 static void draw_settings(unsigned page, const DeviceSettings *draft, const char *error)
 {
@@ -556,6 +675,8 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
         SettingField field = menu_order[option];
         if (field == SET_COUNT) {
             ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", WHITE, BLACK);
+        } else if (field == MENU_SAVER) {
+            ILI9341_DrawStringNoDMA(14, top + 20, "SCREENSAVER", WHITE, BLACK);
         } else if (field == MENU_COLOUR) {
             ILI9341_DrawStringNoDMA(14, top + 20, "UI COLOUR", WHITE, BLACK);
             ILI9341_FillRect(SETTINGS_VALUE_RIGHT - 33, top + 20, 33, 23,
@@ -607,7 +728,13 @@ static void settings_menu(void)
         unsigned row = (y - SETTINGS_TOP) / SETTINGS_PITCH, option = page * SETTINGS_ROWS + row;
         if (row >= SETTINGS_ROWS || (y - SETTINGS_TOP) % SETTINGS_PITCH >= SETTINGS_HEIGHT ||
             option >= SETTINGS_OPTIONS) continue;
-        if (menu_order[option] == SET_COUNT) calibrate_touch();
+        if (menu_order[option] == SET_COUNT) {
+            ui_idle_enabled = false;
+            calibrate_touch();
+            ui_idle_enabled = true;
+            ui_last_touch = HAL_GetTick();
+        }
+        else if (menu_order[option] == MENU_SAVER) edit_saver(&draft);
         else if (menu_order[option] == MENU_COLOUR) edit_colour(&draft);
         else edit_setting(&draft, menu_order[option]);
         error = NULL;
@@ -616,6 +743,7 @@ static void settings_menu(void)
 
 void hmi_main(void)
 {
+    ui_idle_enabled = false;
     ILI9341_Init();
     Touch_Init();
     TouchCalibration cal;
@@ -634,10 +762,17 @@ void hmi_main(void)
     }
     while (!ready) ready = calibrate_touch();
     draw_ready_screen();
+    ui_last_touch = HAL_GetTick();
+    ui_idle_enabled = true;
 
     int highlighted = -1, candidate = -1;
     unsigned stable = 0, released = 0;
     while (1) {
+        if (idle_poll()) {
+            highlighted = candidate = -1; stable = released = 0;
+            draw_ready_screen();
+            continue;
+        }
         uint16_t x, y;
         bool touching = Touch_GetPoint(&x, &y);
         int hit = touching ? button_at(x, y) : -1;

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #define SETTINGS_COLOUR_COUNT 8U
+#define SETTINGS_SAVER_TYPES 4U
 
 typedef struct {
     uint32_t ratio_centi; /* Hundredths of rev/cm; 10..100000. */
@@ -11,11 +12,13 @@ typedef struct {
     uint16_t min_cm, max_cm, memory_cm[3];
     uint8_t lower_pct, raise_pct;
     uint32_t colour_index; /* Palette index; zero preserves the original grey. */
+    uint16_t saver_seconds; /* 10..300 seconds without touch. */
+    uint8_t saver_type, reserved; /* Blank, bounce, sweep, stars. */
 } DeviceSettings;
 
 typedef enum {
     SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_RATIO, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
-    SET_M1, SET_M2, SET_M3, SET_COUNT
+    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_COUNT
 } SettingField;
 
 uint16_t Settings_Colour(unsigned index);

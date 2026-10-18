@@ -44,23 +44,24 @@ targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
 After calibration, the normal UI appears and button borders turn green while
-touched. Tapping and releasing the gear opens a six-page settings menu with
+touched. Tapping and releasing the gear opens a seven-page settings menu with
 two options per page. Each option is 312 x 64 pixels, with a 12-pixel gap between
 rows; the footer buttons are 100 x 46 pixels along the bottom edge. There
 is no permanent calibration hint on the main screen. Each numeric setting opens
 a touch keypad: the first key replaces the selected value, DEL removes a digit,
 CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
-NEXT cycles through the six pages and returns to the first. SAVE validates and persists the complete draft;
+NEXT cycles through the seven pages and returns to the first. SAVE validates and persists the complete draft;
 CANCEL discards numeric and colour edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, rotation ratio, then UI colour.
+raise speed, rotation ratio, UI colour, then screensaver.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
+| Screensaver | Idle time 10–300 s; blank, bouncing box, sweeping bar or stars | 60 s / blank |
 | UI colour | Grey, white, yellow, cyan, orange, pink, mint or blue | Grey |
 | Rotation-to-height ratio | 0.10–1000.00 rev/cm, steps of 0.01 rev/cm | 1.00 rev/cm |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
@@ -86,6 +87,19 @@ SAVE persists it; CANCEL restores the saved colour. The accent replaces the
 former UI_GREY on main-screen controls, outlines, units and hints. Green numeric
 values/pressed feedback, white headings and red errors keep their existing roles.
 
+SCREENSAVER opens timeout and type settings. Time uses the normal keypad (whole
+seconds, 10–300); type offers BLANK, BOUNCE, SWEEP and STARS. Each picker uses
+BACK/OK for its local draft; menu SAVE persists the changes and CANCEL discards
+them. The saved timeout applies on the main screen and in menus, colour/type
+pickers and numeric editors. Any raw touch resets inactivity, even if a stable
+screen coordinate cannot be read. Calibration is exempt while its targets run.
+On timeout, blank clears the LCD to black (the backlight remains on); animations
+move small shapes in the selected accent colour. Touch anywhere to wake. The
+whole wake contact is consumed, including a long hold, before restoring the
+previous screen with pending edits intact. No control is triggered by waking.
+The timer uses wrap-safe tick differences; animations update at most every 80 ms,
+with touch polling every 10 ms. Idling and waking do not write flash.
+
 When changing limits, adjust any presets that would fall outside them before
 pressing SAVE. Invalid combinations are reported without changing saved data.
 Save errors keep the draft open for retry or cancellation.
@@ -109,7 +123,9 @@ is still read, so this upgrade does not require recalibration. Version-1 setting
 records are also read: the old shared current limit initializes both direction
 limits and the new ratio defaults to 1.00 rev/cm; all other settings are retained.
 Version-2 records retain both direction limits and the ratio, with grey as the
-initial colour. New saves use version 3 in the same 128-byte slots. A normal boot
+initial colour. Version-3 records also retain the accent colour. All earlier records initialize
+the screensaver to 60 seconds / blank. New saves use version 4 in the same
+128-byte slots. A normal boot
 only reads flash. Settings changes and recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
 
@@ -135,12 +151,14 @@ python3 tests/test_board_port.py
 python3 tests/test_display_timing.py
 python3 tests/test_touch_calibration.py
 python3 tests/test_settings.py
+python3 tests/test_screensaver.py
 ```
 
 The host tests cover GPIO startup, SPI ordering/decoding, affine mappings,
 calibration screen flow, persistence, interrupted record writes, flash errors,
 button feedback, menu/keypad navigation, numeric constraints, Save/Cancel,
-legacy-record migration, journal rollover and linker overflow protection.
+legacy-record migration, idle timing and touch reset, all four screensavers,
+wake-contact suppression, editor/menu restoration, journal rollover and linker overflow protection.
 Syntax checks use the repository's STM32 headers. A full ARM build and physical
 settings-menu tests have not been run here. On the board, test editing and
 cancelling settings, then save values and power-cycle to check persistence.

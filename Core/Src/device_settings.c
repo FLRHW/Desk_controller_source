@@ -12,12 +12,14 @@ uint16_t Settings_Colour(unsigned index)
 void Settings_Default(DeviceSettings *s)
 {
     *s = (DeviceSettings){.ratio_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
-                         .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50};
+                         .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60};
 }
 
 const char *Settings_Error(const DeviceSettings *s)
 {
     if (s == NULL) return "INVALID SETTINGS";
+    if (s->saver_seconds < 10 || s->saver_seconds > 300 || s->saver_type >= SETTINGS_SAVER_TYPES)
+        return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT) return "INVALID UI COLOUR";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
         s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
@@ -37,6 +39,7 @@ uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
     case SET_RAISE_CURRENT: return s->raise_current_da;
     case SET_LOWER_CURRENT: return s->lower_current_da;
     case SET_RATIO: return s->ratio_centi;
+    case SET_SAVER_TIME: return s->saver_seconds;
     case SET_MIN: return s->min_cm;
     case SET_MAX: return s->max_cm;
     case SET_LOWER: return s->lower_pct;
@@ -50,13 +53,14 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 {
     if (f >= SET_COUNT || f < 0) return false;
     bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
-    uint32_t max = f == SET_RATIO ? 100000 : current ? 50 :
+    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_RATIO ? 100000 : current ? 50 :
                    (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
-    if (v > max || (current && v < 1) || (f == SET_RATIO && v < 10)) return false;
+    if (v > max || (current && v < 1) || (f == SET_RATIO && v < 10) || (f == SET_SAVER_TIME && v < 10)) return false;
     switch (f) {
     case SET_RAISE_CURRENT: s->raise_current_da = (uint16_t)v; break;
     case SET_LOWER_CURRENT: s->lower_current_da = (uint16_t)v; break;
     case SET_RATIO: s->ratio_centi = v; break;
+    case SET_SAVER_TIME: s->saver_seconds = (uint16_t)v; break;
     case SET_MIN: s->min_cm = v; break;
     case SET_MAX: s->max_cm = v; break;
     case SET_LOWER: s->lower_pct = (uint8_t)v; break;
@@ -79,7 +83,7 @@ static bool read_number(SettingField f, const char *text, uint32_t *value,
     if (text == NULL || f < 0 || f >= SET_COUNT) return false;
     unsigned precision = Settings_Decimals(f), count = 0;
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
-    uint32_t max = f == SET_RATIO ? 100000 : precision ? 50 :
+    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_RATIO ? 100000 : precision ? 50 :
                    (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
     uint32_t whole = 0, fraction = 0;
     bool dot = false;

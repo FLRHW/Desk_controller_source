@@ -1,0 +1,58 @@
+"""Exercise real HMI idle timing, animation bounds and wake-touch consumption."""
+from test_touch_calibration import fixture, run_test
+
+extra = r'''
+static uint32_t wake_at, wake_end, activity_at;
+static unsigned menu_labels;
+static bool raw_contact(void){
+    return (tick>=wake_at && tick<wake_end) ||
+           (activity_at && tick>=activity_at && tick<activity_at+100);
+}
+static bool contact_point(uint16_t *x,uint16_t *y){
+    /* Raw contact without a valid coordinate still resets inactivity. */
+    if(activity_at && tick>=activity_at && tick<activity_at+100)return false;
+    if(!raw_contact())return false;
+    *x=20;*y=20;return true; /* Wake contact is over the gear: must not open it. */
+}
+static void check_label(const char *s){if(strncmp(s,"SETTINGS ",9)==0)++menu_labels;}
+int main(void){
+    flash=mmap((void *)0x0800f000,4096,PROT_READ|PROT_WRITE,
+        MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
+    assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
+    uint16_t raw[3][2];TouchCalibration cal;
+    for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);
+    assert(TouchCal_Build(&cal,raw,target));
+    DeviceSettings s;Settings_Default(&s);s.saver_seconds=10;
+    for(unsigned type=0;type<SETTINGS_SAVER_TYPES;++type){
+        s.saver_type=type;assert(TouchCal_SaveSettings(&cal,&s));
+        tick=ready_at=0;step=-1;ready_count=0;goal=2;
+        boot_hold=menu_test=0;animation_draws=menu_labels=saver_started=0;
+        activity_at=type==3?9000:0;
+        unsigned expected=activity_at?19090:10000;
+        wake_at=expected+500;wake_end=wake_at+(type==1?15000:500);
+        clock_offset=type==2?UINT32_MAX-5000U:0;
+        uint8_t saved_page[2048];memcpy(saved_page,flash,2048);
+        point_override=contact_point;pressed_override=raw_contact;label_override=check_label;
+        if(setjmp(stop)==0)hmi_main();
+        assert(ready_count==2 && saver_started==expected && ready_at>=wake_end);
+        assert(programs==16 && memcmp(saved_page,flash,2048)==0);
+        assert(menu_labels==0); /* Neither press nor release activates the gear. */
+        assert(type?animation_draws>0:animation_draws==0);
+    }
+    puts("PASS: idle deadline/tick wrap, raw-contact reset, four savers, drawing bounds, long wake holds and no flash writes");
+}
+'''
+
+if __name__ == '__main__':
+    source = fixture.replace('int main(void){', 'int calibration_suite_main(void){')
+    source = source.replace('uint32_t HAL_GetTick(void){return tick;}',
+        'static uint32_t clock_offset;uint32_t HAL_GetTick(void){return tick+clock_offset;}')
+    source = source.replace('void ILI9341_FillScreen(uint16_t c){}',
+        'static uint32_t saver_started;static unsigned animation_draws;'
+        'void ILI9341_FillScreen(uint16_t c){if(ready_count==1 && !saver_started && tick>=10000)saver_started=tick;}')
+    source = source.replace('    assert(x+w<=320 && y+h<=240);',
+        '    assert(x+w<=320 && y+h<=240);if((w==100 && h==8) || (w==3 && h==3))++animation_draws;')
+    source = source.replace('{assert(x+w<=320 && y+h<=240);}',
+        '{assert(x+w<=320 && y+h<=240);if(w==36 && h==24)++animation_draws;}')
+    # Counters are declared before the drawing stubs so they can record real calls.
+    run_test(source + extra)

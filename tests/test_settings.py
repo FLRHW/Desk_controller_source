@@ -38,10 +38,10 @@ static void type_value(const char *text){
 }
 static void option(unsigned option){
     /* Test actions use original logical IDs; expect the requested display order. */
-    static const unsigned display_index[12]={3,7,4,5,8,9,0,1,2,6,10,11};
+    static const unsigned display_index[13]={3,7,4,5,8,9,0,1,2,6,10,11,12};
     option=display_index[option];
     unsigned page=option/2;
-    while(script_page!=page){tap(150,217);script_page=(script_page+1)%6;}
+    while(script_page!=page){tap(150,217);script_page=(script_page+1)%7;}
     /* Exercise the enlarged lower portion of each row, not just its text. */
     tap(30,34+(option%2)*76+60);
 }
@@ -65,7 +65,14 @@ int main(void){
     DeviceSettings s,loaded;Settings_Default(&s);assert(Settings_Error(&s)==NULL);
     assert(s.colour_index==0 && Settings_Colour(0)==0xbdf7);
     s.colour_index=SETTINGS_COLOUR_COUNT;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
+    assert(s.saver_seconds==60 && s.saver_type==0);
     uint32_t value;
+    assert(Settings_Parse(SET_SAVER_TIME,"10",&value) && value==10);
+    assert(Settings_Parse(SET_SAVER_TIME,"300",&value) && value==300);
+    assert(!Settings_Parse(SET_SAVER_TIME,"9",&value));
+    assert(!Settings_Parse(SET_SAVER_TIME,"301",&value));
+    assert(!Settings_InputAllowed(SET_SAVER_TIME,"3000"));
+    s.saver_type=SETTINGS_SAVER_TYPES;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
     assert(Settings_Parse(SET_RAISE_CURRENT,"0.1",&value) && value==1);
     assert(Settings_Parse(SET_RAISE_CURRENT,"5.0",&value) && value==50);
     assert(!Settings_Parse(SET_RAISE_CURRENT,"0",&value));
@@ -142,7 +149,7 @@ int main(void){
     assert(loaded.min_cm==10 && loaded.max_cm==170 && loaded.memory_cm[2]==125 &&
            loaded.lower_pct==31 && loaded.raise_pct==62);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
-    /* Interrupted v3 save continues to read the migrated v1 slot. */
+    /* Interrupted v4 save continues to read the migrated v1 slot. */
     fail_after=3;assert(!TouchCal_SaveSettings(&cal,&s));fail_after=-1;
     assert(TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==23);
     assert(TouchCal_SaveSettings(&cal,&loaded));
@@ -159,6 +166,15 @@ int main(void){
     assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==0 &&
            loaded.raise_current_da==19 && loaded.lower_current_da==28 && loaded.ratio_centi==12345);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+    assert(TouchCal_SaveSettings(&cal,&s));
+
+    /* Version 3 retains the accent, direction limits and ratio on upgrade. */
+    uint8_t v3[128];memcpy(v3,v2,128);version=3;memcpy(v3+4,&version,4);
+    previous.colour_index=6;memcpy(v3+48,&previous,24);memset(v3+72,0xa5,40);
+    crc=record_crc(v3,112);memcpy(v3+112,&crc,4);
+    memset(flash+128,255,1920);memcpy(flash+128,v3,128);
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==6 &&
+           loaded.saver_seconds==60 && loaded.saver_type==0 && loaded.ratio_centi==12345);
     assert(TouchCal_SaveSettings(&cal,&s));
 
     /* Select a palette colour, confirm into the draft, save, and reboot. */
@@ -221,6 +237,24 @@ int main(void){
     /* Extra height digits never enter the displayed value; Cancel preserves data. */
     clear_events();tap(20,20);option(2);type_value("9000");tap(40,217);run_ui();
     assert(saw_90 && errors>=2 && TouchCal_LoadSettings(&loaded) && loaded.min_cm==50);
+
+    /* Screensaver submenu: timeout keypad and four large type choices. */
+    clear_events();tap(20,20);option(12);tap(30,94);type_value("10");
+    tap(30,170);tap(230,141);tap(260,217);tap(260,217);tap(260,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.saver_seconds==10 && loaded.saver_type==3);
+    clear_events();tap(20,20);option(12);tap(30,94);type_value("300");
+    tap(40,217);tap(260,217);run_ui();
+    assert(TouchCal_LoadSettings(&loaded) && loaded.saver_seconds==10);
+    /* Sleep inside a numeric editor preserves the partial input. The wake key
+       must not append a digit. A subsequent zero turns the pending 2 into 20. */
+    clear_events();tap(20,20);option(12);tap(30,94);key(7);key(1);
+    next_at+=11000;key(10);key(13);key(11);tap(260,217);tap(260,217);run_ui();
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.saver_seconds==20);
+    /* Sleep on the menu itself preserves an edited height until Save. */
+    clear_events();tap(20,20);option(2);type_value("60");next_at+=21000;
+    tap(20,20);tap(260,217);run_ui();
+    assert(errors==0 && menus>1 && TouchCal_LoadSettings(&loaded) && loaded.min_cm==60);
+    loaded.min_cm=50;assert(TouchCal_SaveSettings(&cal,&loaded));
 
     /* A failed Save keeps the editor draft so a second Save can succeed. */
     clear_events();tap(20,20);option(1);type_value("4.2");tap(260,217);tap(260,217);
