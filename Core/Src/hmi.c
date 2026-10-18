@@ -515,15 +515,14 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
         } else {
             char value[8];
             Settings_Format(field, Settings_Get(draft, field), value);
-            if (field == SET_RATIO) {
-                ILI9341_DrawStringNoDMA(14, top + 6, field_names[field], WHITE, BLACK);
-                ILI9341_DrawStringNoDMA(14, top + 34, value, GREEN, BLACK);
-                ILI9341_DrawStringNoDMA(110, top + 34, "rev/cm", UI_GREY, BLACK);
-                continue;
-            }
-            ILI9341_DrawStringNoDMA(14, top + 20, field_names[field], WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(213, top + 20, value, GREEN, BLACK);
-            ILI9341_DrawStringNoDMA(279, top + 20, Settings_Decimals(field) == 1 ? "A" :
+            /* Keep the longest ratio (1000.00 rev/cm) on the same baseline.
+               Shorten its menu label and right-align the ratio value at x=246. */
+            bool ratio = field == SET_RATIO;
+            ILI9341_DrawStringNoDMA(14, top + 20, ratio ? "ROT RATIO" : field_names[field], WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(ratio ? 246 - 11 * strlen(value) : 213,
+                                      top + 20, value, GREEN, BLACK);
+            ILI9341_DrawStringNoDMA(ratio ? 249 : 279, top + 20, ratio ? "rev/cm" :
+                Settings_Decimals(field) == 1 ? "A" :
                 (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", UI_GREY, BLACK);
         }
     }

@@ -72,6 +72,8 @@ example, typing `9000` into a height field stops at `90`. Partial decimals such
 as `0.` remain editable so `0.1` can be entered. Cross-field checks still run
 when saving the complete settings draft.
 
+The ratio menu row uses the label ROT RATIO, a green value to its right, and
+rev/cm at the right edge, on the same line as the other numeric rows.
 The ratio uses revolutions per centimetre: one revolution per 4 cm is `0.25`
 rev/cm. It is stored as an exact integer number of hundredths.
 

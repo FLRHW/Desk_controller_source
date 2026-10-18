@@ -223,4 +223,10 @@ if __name__ == '__main__':
     source = source.replace(
         '{assert(x+w<=320 && y+h<=240);}',
         '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);}')
+    source = source.replace(
+        '    assert(x+strlen(s)*11<=320 && y+23<=240);',
+        '    assert(x+strlen(s)*11<=320 && y+23<=240);'
+        'if(strcmp(s,"rev/cm")==0 && y!=27)assert(x==249 && y==54);'
+        'if(strcmp(s,"1000.00")==0 && y!=27)assert(x==169 && y==54 && c==GREEN);'
+        'if(strcmp(s,"ROT RATIO")==0)assert(x==14 && y==54);')
     run_test(source + extra)
