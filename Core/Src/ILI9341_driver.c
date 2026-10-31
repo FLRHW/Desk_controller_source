@@ -275,8 +275,8 @@ void spi1_dma_transmit(uint8_t *data, uint16_t size)
 }
 
 void eraseTrace (uint16_t x, uint16_t y, uint16_t xf, uint16_t colour) {
-    while ((DMA1_Channel2->CCR & DMA_CCR_EN));
-	ILI9341_SetAddress(x, y, xf, y);
+    while (DMA1_Channel2->CCR & DMA_CCR_EN) { /* Wait for DMA completion. */ }
+    ILI9341_SetAddress(x, y, xf, y);
     DC_HIGH();
     CS_LOW();
     for (uint8_t i = x; i < xf; i++) {
@@ -287,8 +287,8 @@ void eraseTrace (uint16_t x, uint16_t y, uint16_t xf, uint16_t colour) {
 }
 
 void drawTrace(uint16_t x, uint16_t y, uint16_t colour) {
-    while ((DMA1_Channel2->CCR & DMA_CCR_EN));
-	ILI9341_SetAddress(x, y, x + CHARWIDTH - 1, y);
+    while (DMA1_Channel2->CCR & DMA_CCR_EN) { /* Wait for DMA completion. */ }
+    ILI9341_SetAddress(x, y, x + CHARWIDTH - 1, y);
     DC_HIGH();
     CS_LOW();
     for (uint8_t i = 0; i < CHARWIDTH * 2; i+=2) {
@@ -347,7 +347,7 @@ void ILI9341_DrawStringD(uint16_t x, uint16_t y, const char* str, uint16_t colou
     for(uint8_t row = 0; row < CHARHEIGHT; row++) {
         cntchar = 0;
         for(uint16_t col = 0; col < totcols; col++) {
-    		bitmap = font11x23[*(str + cntchar)];
+            bitmap = font11x23[(uint8_t)str[cntchar]];
             bits = bitmap[row];
             if(bits & (1<<(15-ccol))) {
             	areabuff[2 * (row * totcols + col)] = (colour >> 8);
@@ -382,7 +382,7 @@ void ILI9341_DrawStringNoDMA(uint16_t x, uint16_t y, const char* str, uint16_t c
     for(uint8_t row = 0; row < CHARHEIGHT; row++) {
         cntchar = 0;
         for(uint16_t col = 0; col < totcols; col++) {
-    		bitmap = font11x23[*(str + cntchar)];
+            bitmap = font11x23[(uint8_t)str[cntchar]];
             bits = bitmap[row];
             if(bits & (1<<(15-ccol))) {
             	areabuff[2 * (row * totcols + col)] = (color >> 8);

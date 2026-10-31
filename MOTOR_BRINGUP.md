@@ -132,6 +132,16 @@ already exercise a blocked foreground and require a fresh press after timeout.
 
 ## Build and tests
 
+The Debug configuration uses size optimization (`-Os`) with debug symbols (`-g3`).
+The unoptimized `-O0` firmware exceeds the 62 KB application region; keep the
+last 2 KB reserved for persistent calibration/settings. Optimized debugging may
+step less predictably or omit some variables. Both the CubeIDE C/C++ settings
+and tracked Debug C make fragments select `-Os` so regeneration retains it.
+
+After pulling a build-settings change, close/reopen the project (or restart
+CubeIDE), clean/rebuild all files, and program only after the link succeeds.
+Check compiler command lines show `-Os`. A clean build is needed to replace old
+`-O0` objects; an incremental build can leave a mixture of optimization levels.
 Refresh the project, clean/rebuild and program the new ELF. No CubeMX code
 regeneration is needed. Motor_Init lives in main's USER CODE block and owns the
 TIM2 setup and GPIO gating. If regenerating, preserve the existing flash-page
