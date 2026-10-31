@@ -484,7 +484,7 @@ static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 }
 
 static const char *field_names[SET_COUNT] = {
-    "RAISE CURRENT", "LOWER CURRENT", "ROTATION RATIO", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
+    "RAISE CURRENT", "LOWER CURRENT", "ENCODER SCALE", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
     "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT", "SAVER TIME"
 };
 
@@ -495,9 +495,9 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
     ILI9341_FillScreen(BLACK);
     ILI9341_DrawStringNoDMA(8, 2, field_names[field], WHITE, BLACK);
     ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? GREEN : WHITE, BLACK);
-    const char *unit = field == SET_SAVER_TIME ? "s" : field == SET_RATIO ? "rev/cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
-    ILI9341_DrawStringNoDMA(110, 27, unit, ui_colour, BLACK);
-    const char *hint = field == SET_SAVER_TIME ? "10-300 SECONDS" : field == SET_RATIO ? "0.10-1000.00 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
+    const char *unit = field == SET_SAVER_TIME ? "s" : field == SET_ENCODER_SCALE ? "cnt/cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
+    ILI9341_DrawStringNoDMA(field == SET_ENCODER_SCALE ? 132 : 110, 27, unit, ui_colour, BLACK);
+    const char *hint = field == SET_SAVER_TIME ? "10-300 SECONDS" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE) ? "0-100 PERCENT" : "0-180 cm";
     ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : ui_colour, BLACK);
     for (unsigned i = 0; i < 16; ++i) {
@@ -508,7 +508,7 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
 
 static void edit_setting(DeviceSettings *draft, SettingField field)
 {
-    char value[8];
+    char value[SETTINGS_TEXT_CAPACITY];
     Settings_Format(field, Settings_Get(draft, field), value);
     bool selected = true;
     const char *error = NULL;
@@ -535,7 +535,7 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
             selected = false; error = NULL;
             continue;
         }
-        char next[8];
+        char next[SETTINGS_TEXT_CAPACITY];
         strcpy(next, selected ? "" : value);
         unsigned length = (unsigned)strlen(next);
         if (key == 14) {
@@ -602,7 +602,7 @@ static void edit_colour(DeviceSettings *draft)
 #define SETTINGS_PITCH 76U
 #define SETTINGS_HEIGHT 64U
 #define SETTINGS_FOOTER 194U
-/* Longest unit (rev/cm) ends at x=308, six pixels before the x=315 border.
+/* Longest unit (cnt/cm) ends at x=308, six pixels before the x=315 border.
    Every value ends one full font cell before the shared unit column. */
 #define SETTINGS_UNIT_LEFT 243U
 #define SETTINGS_VALUE_RIGHT (SETTINGS_UNIT_LEFT - CHARWIDTH)
@@ -611,7 +611,7 @@ static void edit_colour(DeviceSettings *draft)
 static const SettingField menu_order[] = {
     SET_M1, SET_M2, SET_M3, SET_COUNT, /* Screen calibration. */
     SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
-    SET_LOWER, SET_RAISE, SET_RATIO, MENU_COLOUR, MENU_SAVER
+    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER
 };
 
 static void edit_saver_type(DeviceSettings *draft)
@@ -646,7 +646,7 @@ static void edit_saver(DeviceSettings *draft)
         ILI9341_DrawStringNoDMA(8, 5, "SCREENSAVER", WHITE, BLACK);
         for (unsigned row = 0; row < 2; ++row) {
             uint16_t top = SETTINGS_TOP + row * SETTINGS_PITCH;
-            char time[8];
+            char time[SETTINGS_TEXT_CAPACITY];
             Settings_Format(SET_SAVER_TIME, local.saver_seconds, time);
             const char *value = row ? saver_names[local.saver_type] : time;
             ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, ui_colour);
@@ -694,14 +694,15 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
             ILI9341_FillRect(SETTINGS_VALUE_RIGHT - 33, top + 20, 33, 23,
                              Settings_Colour(draft->colour_index));
         } else {
-            char value[8];
+            char value[SETTINGS_TEXT_CAPACITY];
             Settings_Format(field, Settings_Get(draft, field), value);
             /* Use the same right edge and unit spacing on every menu page. */
-            bool ratio = field == SET_RATIO;
-            ILI9341_DrawStringNoDMA(14, top + 20, ratio ? "ROT RATIO" : field_names[field], WHITE, BLACK);
+            bool encoder = field == SET_ENCODER_SCALE;
+            if (encoder && !draft->counts_configured) strcpy(value, "NOT SET");
+            ILI9341_DrawStringNoDMA(14, top + 20, encoder ? "ENC SCALE" : field_names[field], WHITE, BLACK);
             ILI9341_DrawStringNoDMA(SETTINGS_VALUE_RIGHT - CHARWIDTH * strlen(value),
                                       top + 20, value, GREEN, BLACK);
-            ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, ratio ? "rev/cm" :
+            ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, encoder ? "cnt/cm" :
                 Settings_Decimals(field) == 1 ? "A" :
                 (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", ui_colour, BLACK);
         }

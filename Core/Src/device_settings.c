@@ -11,7 +11,7 @@ uint16_t Settings_Colour(unsigned index)
 
 void Settings_Default(DeviceSettings *s)
 {
-    *s = (DeviceSettings){.ratio_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
+    *s = (DeviceSettings){.counts_per_cm_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
                          .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60};
 }
 
@@ -23,7 +23,8 @@ const char *Settings_Error(const DeviceSettings *s)
     if (s->colour_index >= SETTINGS_COLOUR_COUNT) return "INVALID UI COLOUR";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
         s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
-    if (s->ratio_centi < 10 || s->ratio_centi > 100000) return "RATIO: 0.10-1000.00";
+    if (s->counts_configured > 1 || s->counts_per_cm_centi < SETTINGS_SCALE_MIN_CENTI ||
+        s->counts_per_cm_centi > SETTINGS_SCALE_MAX_CENTI) return "INVALID ENCODER SCALE";
     if (s->min_cm > 180 || s->max_cm > 180 || s->max_cm <= s->min_cm)
         return "NEED MIN < MAX";
     if (s->lower_pct > 100 || s->raise_pct > 100) return "SPEED: 0-100%";
@@ -38,7 +39,7 @@ uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
     switch (f) {
     case SET_RAISE_CURRENT: return s->raise_current_da;
     case SET_LOWER_CURRENT: return s->lower_current_da;
-    case SET_RATIO: return s->ratio_centi;
+    case SET_ENCODER_SCALE: return s->counts_per_cm_centi;
     case SET_SAVER_TIME: return s->saver_seconds;
     case SET_MIN: return s->min_cm;
     case SET_MAX: return s->max_cm;
@@ -53,13 +54,13 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 {
     if (f >= SET_COUNT || f < 0) return false;
     bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
-    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_RATIO ? 100000 : current ? 50 :
+    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? 50 :
                    (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
-    if (v > max || (current && v < 1) || (f == SET_RATIO && v < 10) || (f == SET_SAVER_TIME && v < 10)) return false;
+    if (v > max || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v < 10)) return false;
     switch (f) {
     case SET_RAISE_CURRENT: s->raise_current_da = (uint16_t)v; break;
     case SET_LOWER_CURRENT: s->lower_current_da = (uint16_t)v; break;
-    case SET_RATIO: s->ratio_centi = v; break;
+    case SET_ENCODER_SCALE: s->counts_per_cm_centi = v; s->counts_configured = 1; break;
     case SET_SAVER_TIME: s->saver_seconds = (uint16_t)v; break;
     case SET_MIN: s->min_cm = v; break;
     case SET_MAX: s->max_cm = v; break;
@@ -72,7 +73,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 
 unsigned Settings_Decimals(SettingField f)
 {
-    return f == SET_RATIO ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
+    return f == SET_ENCODER_SCALE ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
 }
 
 /* Parse partial decimals without floating point. Bound each digit before the
@@ -83,7 +84,7 @@ static bool read_number(SettingField f, const char *text, uint32_t *value,
     if (text == NULL || f < 0 || f >= SET_COUNT) return false;
     unsigned precision = Settings_Decimals(f), count = 0;
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
-    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_RATIO ? 100000 : precision ? 50 :
+    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : precision ? 50 :
                    (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
     uint32_t whole = 0, fraction = 0;
     bool dot = false;
@@ -128,17 +129,17 @@ bool Settings_InputAllowed(SettingField f, const char *text)
     if (!read_number(f, text, &v, &fractional, &digit)) return false;
     if (text[0] == '0' && text[1] && text[1] != '.') return false;
     unsigned precision = Settings_Decimals(f);
-    uint32_t min = f == SET_RATIO ? 10 : precision ? 1 : 0;
+    uint32_t min = f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MIN_CENTI : precision ? 1 : 0;
     /* Incomplete fractions (e.g. 0.0) may still become 0.10. */
     return fractional < precision || v >= min;
 }
 
-void Settings_Format(SettingField f, uint32_t v, char text[8])
+void Settings_Format(SettingField f, uint32_t v, char text[SETTINGS_TEXT_CAPACITY])
 {
     unsigned precision = Settings_Decimals(f), pos = 0;
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
     uint32_t whole = v / scale;
-    for (uint32_t divisor = 1000; divisor; divisor /= 10)
+    for (uint32_t divisor = 1000000; divisor; divisor /= 10)
         if (whole >= divisor || divisor == 1) text[pos++] = (char)('0' + (whole / divisor) % 10);
     if (precision) {
         text[pos++] = '.';

@@ -5,19 +5,23 @@
 
 #define SETTINGS_COLOUR_COUNT 8U
 #define SETTINGS_SAVER_TYPES 4U
+#define SETTINGS_TEXT_CAPACITY 11U /* 1000000.00 plus terminator. */
+#define SETTINGS_SCALE_MIN_CENTI 10U
+#define SETTINGS_SCALE_MAX_CENTI 100000000U
 
 typedef struct {
-    uint32_t ratio_centi; /* Hundredths of rev/cm; 10..100000. */
+    uint32_t counts_per_cm_centi; /* Hundredths of decoded encoder counts/cm. */
     uint16_t raise_current_da, lower_current_da; /* Tenths of an amp; 1..50 means 0.1..5.0 A. */
     uint16_t min_cm, max_cm, memory_cm[3];
     uint8_t lower_pct, raise_pct;
     uint32_t colour_index; /* Palette index; zero preserves the original grey. */
     uint16_t saver_seconds; /* 10..300 seconds without touch. */
-    uint8_t saver_type, reserved; /* Blank, bounce, rain, stars. */
+    uint8_t saver_type; /* Blank, bounce, rain, stars. */
+    uint8_t counts_configured; /* Scale explicitly set in counts/cm. */
 } DeviceSettings;
 
 typedef enum {
-    SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_RATIO, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
+    SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_ENCODER_SCALE, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
     SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_COUNT
 } SettingField;
 
@@ -30,5 +34,5 @@ bool Settings_Parse(SettingField field, const char *text, uint32_t *value);
 /* Accept only a valid value or a partial decimal that can become one. */
 bool Settings_InputAllowed(SettingField field, const char *text);
 unsigned Settings_Decimals(SettingField field);
-void Settings_Format(SettingField field, uint32_t value, char text[8]);
+void Settings_Format(SettingField field, uint32_t value, char text[SETTINGS_TEXT_CAPACITY]);
 #endif

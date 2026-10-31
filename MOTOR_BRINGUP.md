@@ -19,8 +19,12 @@ with the VNH7070 driver absent. It does not implement closed-loop motor control.
 
 The saved speed percentages now set PWM duty independently for raising and
 lowering. They are not measured or regulated motor speeds. The height remains
-the existing 90 cm preview. Current limits, height limits, rev/cm and presets
+the existing 90 cm preview. Current limits, height limits, encoder counts/cm and presets
 remain saved configuration; none is enforced against real motor movement yet.
+The encoder scale is now 0.10–1,000,000.00 decoded counts/cm in 0.01 steps,
+shown as ENC SCALE / cnt/cm. Existing rev/cm records become NOT SET while their
+other settings and calibration are retained. The new value must be explicitly
+entered and saved; encoder/height control is still pending.
 Physical TOP/BOT inputs are not used for motor inhibition in this stage.
 Complete and verify those protections before operating a powered motor.
 

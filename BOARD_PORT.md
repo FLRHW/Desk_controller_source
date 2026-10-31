@@ -59,14 +59,14 @@ effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, rotation ratio, UI colour, then screensaver.
+raise speed, encoder scale, UI colour, then screensaver.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
 | Screensaver | Idle time 10–300 s; blank, bouncing box, drifting rain or stars | 60 s / blank |
 | UI colour | Grey, white, yellow, cyan, orange, pink, mint or blue | Grey |
-| Rotation-to-height ratio | 0.10–1000.00 rev/cm, steps of 0.01 rev/cm | 1.00 rev/cm |
+| Encoder scale | 0.10–1,000,000.00 decoded counts/cm, steps of 0.01 | NOT SET |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
 | M1 / M2 / M3 height | Whole centimetres within the configured height limits | 70 / 100 / 120 cm |
@@ -78,10 +78,27 @@ as `0.` remain editable so `0.1` can be entered. Cross-field checks still run
 when saving the complete settings draft.
 
 All numeric menu rows right-align their green values to the same column, with
-a full character space before the shared unit column. The longest unit, rev/cm,
-has six pixels of clearance before the button border. The ratio label is ROT RATIO.
-The ratio uses revolutions per centimetre: one revolution per 4 cm is `0.25`
-rev/cm. It is stored as an exact integer number of hundredths.
+a full character space before the shared unit column. The longest unit, cnt/cm,
+has six pixels of clearance before the button border. The encoder scale label is ENC SCALE.
+The scale is the number of decoded encoder increments per centimetre of actual
+travel, including encoder resolution, gearing and the drive mechanism. The UI
+abbreviates the unit as cnt/cm. It is stored as an exact integer of hundredths
+with a separate configured flag. The wide range allows coarse sensors and
+high-resolution geared encoders; the lower bound is not an accuracy target.
+
+For example, [this geared encoder](https://www.pololu.com/product/4756) yields
+8400 decoded counts per gearbox-output turn. With a hypothetical 4 mm lead
+screw, that would give 8400 / 0.4 = 21000 counts/cm. Compute
+counts/revolution using the actual decoding mode; do not multiply a specified
+x4 CPR figure by four a second time. Encoder acquisition is still a future stage.
+Future count/height arithmetic must use 64-bit intermediates when applying the
+hundredths scale; maximum travel can represent 180 million decoded counts.
+
+Old revolutions/cm cannot be converted without encoder resolution and gearing.
+On upgrade, versions 1–4 retain calibration and their other settings, but ENC
+SCALE shows NOT SET. Enter and save the real counts/cm before future height-based
+control is enabled. The editor's initial 1.00 is only an editing placeholder and
+is not marked configured until accepted and saved. Manual hold-to-run is unchanged.
 
 UI COLOUR opens eight large colour swatches. Tap a swatch to preview the accent
 on palette labels and outlines; the selected swatch has a green border. OK keeps
@@ -115,7 +132,7 @@ touch sample stops output. Direction reversal has a stopped interval and PWM
 starts after direction setup. A SysTick command lease also stops stale commands.
 See MOTOR_BRINGUP.md for timing, faults and probing the unsoldered driver pads.
 
-Current/height limits, rev/cm and presets remain configuration for later motor
+Current/height limits, encoder scale and presets remain configuration for later motor
 feedback/protection. Main-screen memory buttons do not move to positions; the
 displayed 90 cm remains a preview. Encoder counting, current sensing and physical
 limit-switch inhibition are not implemented. The former ADC setup on PA1–PA3,
@@ -130,14 +147,15 @@ dimensions, orientation, CRC and a final commit marker. Saves append a combined
 record to one of 15 slots and erase the page only when it fills. Incomplete
 appends are ignored in favor of the previous valid record; when none exists,
 startup enters calibration. The previous firmware's 64-byte calibration record
-is still read, so this upgrade does not require recalibration. Version-1 settings
-records are also read: the old shared current limit initializes both direction
-limits and the new ratio defaults to 1.00 rev/cm; all other settings are retained.
-Version-2 records retain both direction limits and the ratio, with grey as the
-initial colour. Version-3 records also retain the accent colour. All earlier records initialize
-the screensaver to 60 seconds / blank. New saves use version 4 in the same
-128-byte slots. A normal boot
-only reads flash. Settings changes and recalibration preserve each other.
+is still read, so this upgrade does not require recalibration. Version-1 records
+copy the shared current limit to both directions. Version-2 records default the
+colour to grey, and versions 1–3 default the screensaver to 60 seconds / blank.
+Version-4 records retain the screensaver configuration too. Versions 1–4 all
+load the new encoder scale as NOT SET; the old revolutions/cm value is never
+reinterpreted as counts/cm. Version 5 reuses the old reserved byte for the
+configured flag, without changing the record size. New saves use version 5 in
+the same 128-byte slots. Normal boot only reads flash. Settings changes and
+recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
 
 To recalibrate, tap the gear and select SCREEN CALIBRATION. For recovery from an

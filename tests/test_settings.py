@@ -5,12 +5,12 @@ extra = r'''
 typedef struct {uint32_t at;uint16_t x,y;} Event;
 static Event events[160];
 static unsigned event_count,next_at,errors,menus,script_page;
-static bool saw_90;
+static bool saw_90,saw_unconfigured;
 static bool recover_save;
 static void tap(unsigned x,unsigned y){
     assert(event_count<160);events[event_count++]=(Event){next_at,x,y};next_at+=300;
 }
-static void clear_events(void){event_count=0;next_at=100;errors=menus=script_page=0;saw_90=false;}
+static void clear_events(void){event_count=0;next_at=100;errors=menus=script_page=0;saw_90=saw_unconfigured=false;}
 static bool scripted_point(uint16_t *x,uint16_t *y){
     for(unsigned i=0;i<event_count;++i)if(tick>=events[i].at && tick<events[i].at+90){
         *x=events[i].x;*y=events[i].y;return true;
@@ -22,6 +22,7 @@ static void labels(const char *s){
     if(strncmp(s,"SETTINGS ",9)==0)++menus;
     assert(strcmp(s,"900")!=0 && strcmp(s,"9000")!=0);
     if(strcmp(s,"90")==0)saw_90=true;
+    if(strcmp(s,"NOT SET")==0)saw_unconfigured=true;
     if(strcmp(s,"VALUE OUT OF RANGE")==0 || strcmp(s,"VALUE LIMIT REACHED")==0 || strcmp(s,"NEED MIN < MAX")==0 ||
        strstr(s,"OUTSIDE LIMITS") || strcmp(s,"FLASH SAVE FAILED")==0)++errors;
     if(recover_save && strcmp(s,"FLASH SAVE FAILED")==0)fail_after=-1;
@@ -102,24 +103,33 @@ int main(void){
     Settings_Default(&s);
 
     assert(Settings_Parse(SET_LOWER_CURRENT,"3.7",&value) && value==37);
-    assert(Settings_Parse(SET_RATIO,"40",&value) && value==4000);
-    assert(Settings_Parse(SET_RATIO,"20.00",&value) && value==2000);
-    assert(Settings_Parse(SET_RATIO,"0.25",&value) && value==25);
-    assert(Settings_Parse(SET_RATIO,"0.10",&value) && value==10);
-    assert(Settings_Parse(SET_RATIO,"1000.00",&value) && value==100000);
-    assert(!Settings_Parse(SET_RATIO,"1000.01",&value));
-    assert(!Settings_Parse(SET_RATIO,"0.09",&value));
-    assert(!Settings_Parse(SET_RATIO,"1.001",&value));
-    assert(!Settings_Parse(SET_RATIO,"999999999999999999999",&value));
-    assert(Settings_InputAllowed(SET_RATIO,"0.0"));
-    assert(Settings_InputAllowed(SET_RATIO,"0.1"));
-    assert(Settings_InputAllowed(SET_RATIO,"1000.0"));
-    assert(!Settings_InputAllowed(SET_RATIO,"0.09"));
-    assert(!Settings_InputAllowed(SET_RATIO,"1000.01"));
-    assert(!Settings_InputAllowed(SET_RATIO,"1001"));
-    char formatted[8];Settings_Format(SET_RATIO,100000,formatted);
+    assert(Settings_Parse(SET_ENCODER_SCALE,"40",&value) && value==4000);
+    assert(Settings_Parse(SET_ENCODER_SCALE,"20.00",&value) && value==2000);
+    assert(Settings_Parse(SET_ENCODER_SCALE,"0.25",&value) && value==25);
+    assert(Settings_Parse(SET_ENCODER_SCALE,"0.10",&value) && value==10);
+    assert(Settings_Parse(SET_ENCODER_SCALE,"1000.00",&value) && value==100000);
+    assert(Settings_Parse(SET_ENCODER_SCALE,"1000.01",&value) && value==100001);
+    assert(Settings_Parse(SET_ENCODER_SCALE,"1000000.00",&value) && value==100000000);
+    assert(!Settings_Parse(SET_ENCODER_SCALE,"1000000.01",&value));
+    assert(!Settings_Parse(SET_ENCODER_SCALE,"0.09",&value));
+    assert(!Settings_Parse(SET_ENCODER_SCALE,"1.001",&value));
+    assert(!Settings_Parse(SET_ENCODER_SCALE,"999999999999999999999",&value));
+    assert(Settings_InputAllowed(SET_ENCODER_SCALE,"0.0"));
+    assert(Settings_InputAllowed(SET_ENCODER_SCALE,"0.1"));
+    assert(Settings_InputAllowed(SET_ENCODER_SCALE,"1000.0"));
+    assert(!Settings_InputAllowed(SET_ENCODER_SCALE,"0.09"));
+    assert(Settings_InputAllowed(SET_ENCODER_SCALE,"1000.01"));
+    assert(Settings_InputAllowed(SET_ENCODER_SCALE,"1000000.0"));
+    assert(!Settings_InputAllowed(SET_ENCODER_SCALE,"1000000.01"));
+    assert(!Settings_InputAllowed(SET_ENCODER_SCALE,"1000001"));
+    char formatted[SETTINGS_TEXT_CAPACITY];Settings_Format(SET_ENCODER_SCALE,100000,formatted);
     assert(strcmp(formatted,"1000.00")==0);
-    Settings_Format(SET_RATIO,25,formatted);assert(strcmp(formatted,"0.25")==0);
+    Settings_Format(SET_ENCODER_SCALE,25,formatted);assert(strcmp(formatted,"0.25")==0);
+
+    Settings_Format(SET_ENCODER_SCALE,100000000,formatted);assert(strcmp(formatted,"1000000.00")==0);
+    assert(!s.counts_configured);
+    assert(Settings_Set(&s,SET_ENCODER_SCALE,2100000) && s.counts_configured);
+    Settings_Default(&s);
 
     uint16_t raw[3][2];TouchCalibration cal,check;
     for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);
@@ -145,36 +155,49 @@ int main(void){
     crc=record_crc(v1,112);memcpy(v1+112,&crc,4);memcpy(v1+120,&commit,8);
     memcpy(flash+256,v1,128);
     assert(TouchCal_LoadSettings(&loaded));
-    assert(loaded.raise_current_da==23 && loaded.lower_current_da==23 && loaded.ratio_centi==100);
+    assert(loaded.raise_current_da==23 && loaded.lower_current_da==23 && loaded.counts_per_cm_centi==100);
     assert(loaded.min_cm==10 && loaded.max_cm==170 && loaded.memory_cm[2]==125 &&
            loaded.lower_pct==31 && loaded.raise_pct==62);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
-    /* Interrupted v4 save continues to read the migrated v1 slot. */
+    /* Interrupted v5 save continues to read the migrated v1 slot. */
     fail_after=3;assert(!TouchCal_SaveSettings(&cal,&s));fail_after=-1;
     assert(TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==23);
     assert(TouchCal_SaveSettings(&cal,&loaded));
     assert(TouchCal_LoadSettings(&loaded) && loaded.lower_current_da==23);
     assert(TouchCal_SaveSettings(&cal,&s));
 
-    /* Version 2 keeps directional currents and ratio, defaulting only colour.
+    /* Version 2 keeps directional currents; old rev/cm must not become counts/cm.
        Non-zero old padding must not be mistaken for the new field. */
     uint8_t v2[128];memcpy(v2,v1,128);version=2;memcpy(v2+4,&version,4);
     DeviceSettings previous=s;previous.raise_current_da=19;previous.lower_current_da=28;
-    previous.ratio_centi=12345;memcpy(v2+48,&previous,20);memset(v2+68,0xa5,44);
+    previous.counts_per_cm_centi=12345;memcpy(v2+48,&previous,20);memset(v2+68,0xa5,44);
     crc=record_crc(v2,112);memcpy(v2+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v2,128);
     assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==0 &&
-           loaded.raise_current_da==19 && loaded.lower_current_da==28 && loaded.ratio_centi==12345);
+           loaded.raise_current_da==19 && loaded.lower_current_da==28 && loaded.counts_per_cm_centi==100 && !loaded.counts_configured);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
     assert(TouchCal_SaveSettings(&cal,&s));
 
-    /* Version 3 retains the accent, direction limits and ratio on upgrade. */
+    /* Version 3 retains accent and direction limits, but invalidates the old units. */
     uint8_t v3[128];memcpy(v3,v2,128);version=3;memcpy(v3+4,&version,4);
     previous.colour_index=6;memcpy(v3+48,&previous,24);memset(v3+72,0xa5,40);
     crc=record_crc(v3,112);memcpy(v3+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v3,128);
     assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==6 &&
-           loaded.saver_seconds==60 && loaded.saver_type==0 && loaded.ratio_centi==12345);
+           loaded.saver_seconds==60 && loaded.saver_type==0 && loaded.counts_per_cm_centi==100 && !loaded.counts_configured);
+    assert(TouchCal_SaveSettings(&cal,&s));
+
+    /* Version 4 retains screensaver values and all other settings, never the
+       old rotation scale or the former reserved byte as a configured flag. */
+    uint8_t v4[128];memcpy(v4,v3,128);version=4;memcpy(v4+4,&version,4);
+    previous.saver_seconds=37;previous.saver_type=2;previous.counts_configured=0xa5;
+    memcpy(v4+48,&previous,28);memset(v4+76,0xa5,36);
+    crc=record_crc(v4,112);memcpy(v4+112,&crc,4);
+    memset(flash+128,255,1920);memcpy(flash+128,v4,128);
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==6 &&
+           loaded.raise_current_da==19 && loaded.lower_current_da==28 &&
+           loaded.saver_seconds==37 && loaded.saver_type==2 && !loaded.counts_configured);
+    assert(loaded.counts_per_cm_centi==100 && TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
     assert(TouchCal_SaveSettings(&cal,&s));
 
     /* Select a palette colour, confirm into the draft, save, and reboot. */
@@ -204,15 +227,22 @@ int main(void){
     clear_events();tap(20,20);option(1);type_value("0.01");tap(260,217);run_ui();
     assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.raise_current_da==1);
 
-    /* Both directions and the full-width fixed-point ratio edit independently. */
-    clear_events();tap(20,20);option(9);type_value("3.7");option(10);type_value("1000.00");
+    /* Accepting a field then cancelling the menu keeps an unset scale unset. */
+    clear_events();tap(20,20);option(10);type_value("21000.00");tap(40,217);run_ui();
+    assert(errors==0 && saw_unconfigured && TouchCal_LoadSettings(&loaded) && !loaded.counts_configured);
+
+    /* Both directions and the full-width fixed-point encoder scale edit independently. */
+    clear_events();tap(20,20);option(9);type_value("3.7");option(10);type_value("1000000.00");
     tap(260,217);run_ui();
     assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.lower_current_da==37 &&
-           loaded.raise_current_da==1 && loaded.ratio_centi==100000);
+           loaded.raise_current_da==1 && loaded.counts_per_cm_centi==100000000 && loaded.counts_configured);
+    /* The widest value and impossible extra digits use the real editor. */
+    clear_events();tap(20,20);option(10);type_value("1000000.01");tap(260,217);run_ui();
+    assert(errors>0 && TouchCal_LoadSettings(&loaded) && loaded.counts_per_cm_centi==100000000);
     clear_events();tap(20,20);option(10);type_value("0.25");tap(260,217);run_ui();
-    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.ratio_centi==25);
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.counts_per_cm_centi==25);
     clear_events();tap(20,20);option(10);type_value("0.10");tap(40,217);run_ui();
-    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.ratio_centi==25);
+    assert(errors==0 && TouchCal_LoadSettings(&loaded) && loaded.counts_per_cm_centi==25);
 
     /* Reject equal limits and discard the whole draft with Cancel. */
     clear_events();tap(20,20);option(2);type_value("180");tap(260,217);tap(40,217);run_ui();
@@ -293,8 +323,8 @@ if __name__ == '__main__':
         '    assert(x+strlen(s)*11<=320 && y+23<=240);'
         'if(strcmp(s,"GREY")==0)palette_colour=c;'
         'if(c==GREEN && (y==54 || y==130))assert(x+strlen(s)*11==232);'
-        'if((strcmp(s,"rev/cm")==0 || strcmp(s,"cm")==0 || strcmp(s,"A")==0 || strcmp(s,"%")==0) && (y==54 || y==130))'
+        'if((strcmp(s,"cnt/cm")==0 || strcmp(s,"cm")==0 || strcmp(s,"A")==0 || strcmp(s,"%")==0) && (y==54 || y==130))'
         'assert(x==243 && x-232==11 && x+strlen(s)*11<=309);'
-        'if(strcmp(s,"1000.00")==0 && y!=27)assert(x==155 && y==54 && c==GREEN);'
-        'if(strcmp(s,"ROT RATIO")==0)assert(x==14 && y==54);')
+        'if(strcmp(s,"1000000.00")==0){if(y==27)assert(x==8 && x+strlen(s)*11+11<=132);else assert(x==122 && y==54 && c==GREEN);}'
+        'if(strcmp(s,"ENC SCALE")==0)assert(x==14 && y==54);')
     run_test(source + extra)
