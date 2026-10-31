@@ -5,6 +5,7 @@
 #include "touch_calibration.h"
 #include "device_settings.h"
 #include "fonts.h"
+#include "motor_control.h"
 #include <string.h>
 
 
@@ -299,6 +300,7 @@ static DeviceSettings ui_settings;
 
 static bool calibrate_touch(void)
 {
+    Motor_Stop();
     static const uint16_t targets[5][2] = {
         {24, 24}, {295, 24}, {24, 215}, {295, 215}, {159, 119}
     };
@@ -378,6 +380,7 @@ static const char *saver_names[SETTINGS_SAVER_TYPES] = {"BLANK", "BOUNCE", "RAIN
    floating point, flash writes or motor activity is needed while idle. */
 static void run_screensaver(void)
 {
+    Motor_Stop();
     ILI9341_FillScreen(BLACK);
     unsigned frame = 0;
     uint32_t last_frame = HAL_GetTick() - 80U;
@@ -428,7 +431,7 @@ static bool idle_poll(void)
 {
     uint32_t now = HAL_GetTick();
     if (Touch_IsPressed()) { ui_last_touch = now; return false; }
-    if (ui_idle_enabled && (uint32_t)(now - ui_last_touch) >= ui_settings.saver_seconds * 1000U) {
+    if (ui_idle_enabled && Motor_GetState() == MOTOR_STOPPED && (uint32_t)(now - ui_last_touch) >= ui_settings.saver_seconds * 1000U) {
         run_screensaver();
         return true;
     }
@@ -710,6 +713,7 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
 
 static void settings_menu(void)
 {
+    Motor_Stop();
     DeviceSettings draft = ui_settings;
     unsigned page = 0;
     const char *error = NULL;
@@ -752,6 +756,7 @@ static void settings_menu(void)
 
 void hmi_main(void)
 {
+    Motor_Stop();
     ui_idle_enabled = false;
     ILI9341_Init();
     Touch_Init();
@@ -776,25 +781,35 @@ void hmi_main(void)
 
     int highlighted = -1, candidate = -1;
     unsigned stable = 0, released = 0;
+    bool motor_fault_shown = false;
     while (1) {
         if (idle_poll()) {
+            Motor_Stop();
             highlighted = candidate = -1; stable = released = 0;
             draw_ready_screen();
+            motor_fault_shown = false;
             continue;
         }
         uint16_t x, y;
         bool touching = Touch_GetPoint(&x, &y);
         int hit = touching ? button_at(x, y) : -1;
+        /* Stop before any potentially blocking drawing. Invalid coordinates,
+           leaving a movement button or releasing contact all cancel motion. */
+        if (!touching || hit < 4 || hit != candidate) Motor_Stop();
         if (touching) {
             released = 0;
             stable = hit == candidate ? stable + (stable < 3) : 1;
             candidate = hit;
+            if (stable >= 3 && (hit == 4 || hit == 5))
+                Motor_Request(hit == 4 ? MOTOR_RAISE : MOTOR_LOWER,
+                              hit == 4 ? ui_settings.raise_pct : ui_settings.lower_pct);
             if (stable >= 3 && hit != highlighted) {
                 highlight_button(highlighted, ui_colour);
                 highlighted = hit;
                 highlight_button(highlighted, GREEN);
             }
         } else if (!Touch_IsPressed()) {
+            Motor_Release();
             if (++released >= 4) {
                 int action = highlighted;
                 highlight_button(highlighted, ui_colour);
@@ -803,10 +818,19 @@ void hmi_main(void)
                     settings_menu();
                     ui_colour = Settings_Colour(ui_settings.colour_index);
                     draw_ready_screen();
+                    motor_fault_shown = false;
                 }
             }
+        } else { candidate = -1; stable = 0; }
+        bool has_fault = Motor_GetFault() != MOTOR_FAULT_NONE;
+        if (has_fault != motor_fault_shown) {
+            /* Above the memory buttons, clear of the height and motor buttons. */
+            ILI9341_FillRect(8, 130, 220, 23, BLACK);
+            if (has_fault) ILI9341_DrawStringNoDMA(8, 130,
+                Motor_GetFault() == MOTOR_FAULT_TIMEOUT ? "RELEASE TO RETRY" : "MOTOR FAULT: RESET",
+                RED, BLACK);
+            motor_fault_shown = has_fault;
         }
-        /* Settings and feedback only; no motor movement is implemented. */
         HAL_Delay(10);
     }
 }

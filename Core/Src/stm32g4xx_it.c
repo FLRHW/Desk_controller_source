@@ -25,6 +25,7 @@
 #include "hmi.h"
 #include "ILI9341_driver.h"
 #include "shared.h"
+#include "motor_control.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -72,6 +73,7 @@ extern PCD_HandleTypeDef hpcd_USB_FS;
 void NMI_Handler(void)
 {
   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
+  Motor_EmergencyStop();
 
   /* USER CODE END NonMaskableInt_IRQn 0 */
   /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
@@ -87,6 +89,7 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+  Motor_EmergencyStop();
 
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
@@ -102,6 +105,7 @@ void HardFault_Handler(void)
 void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
+  Motor_EmergencyStop();
 
   /* USER CODE END MemoryManagement_IRQn 0 */
   while (1)
@@ -117,6 +121,7 @@ void MemManage_Handler(void)
 void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
+  Motor_EmergencyStop();
 
   /* USER CODE END BusFault_IRQn 0 */
   while (1)
@@ -132,6 +137,7 @@ void BusFault_Handler(void)
 void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
+  Motor_EmergencyStop();
 
   /* USER CODE END UsageFault_IRQn 0 */
   while (1)
@@ -190,6 +196,7 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
+  Motor_Tick1ms(HAL_GetTick());
 
   /* USER CODE END SysTick_IRQn 1 */
 }
@@ -283,3 +290,4 @@ void TIM2_IRQHandler(void)
 /* USER CODE BEGIN 1 */
 
 /* USER CODE END 1 */
+

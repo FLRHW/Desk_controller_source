@@ -1,0 +1,160 @@
+# Motor driver development: stage 1
+
+Branch `driver` starts from `port/desk-controller` commit
+`cc12a0b0bc6f38549d39aaaf9171c6d559daff7d`, retaining the UI, calibration,
+settings and screensavers. This stage is intended for probing logic signals
+with the VNH7070 driver absent. It does not implement closed-loop motor control.
+
+## Steps implemented
+
+| Development step | Status in this branch |
+| --- | --- |
+| 1. Hardware interface | MCU pins and VNH7070 pin functions checked; TIM2 CH1 on PA15, 15 kHz active-high PWM |
+| 2. Motor state machine | Stopped, starting, raising, lowering, reversing and fault; boot stopped |
+| 3. Manual operation | Hold LIFT/LOWER for configured raise/lower PWM duty; release, leave the button or lose a valid sample to stop |
+| 4. Signal verification | Host tests and probe procedure below; physical measurements remain to be done |
+| 5. Encoder and height conversion | Not implemented |
+| 6. Limits, current protection and movement supervision | Not implemented; the independent command-expiry stop is present |
+| 7. Height reference and preset motion | Not implemented; M1/M2/M3 remain feedback-only |
+
+The saved speed percentages now set PWM duty independently for raising and
+lowering. They are not measured or regulated motor speeds. The height remains
+the existing 90 cm preview. Current limits, height limits, rev/cm and presets
+remain saved configuration; none is enforced against real motor movement yet.
+Physical TOP/BOT inputs are not used for motor inhibition in this stage.
+Complete and verify those protections before operating a powered motor.
+
+## Driver interface
+
+Hardware: Desk_controller rev 1.1.0. The MCU net assignments and U3 pin functions
+were checked against the repository schematics. The driver's symbol is VNH7070;
+the matching pinout and behavior are specified in ST's
+[VNH7070AS datasheet, DocID028088 Rev 5](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).
+See Table 3 for pins, Table 8 for PWM frequency, and Table 11 for the truth table.
+The device supports PWM up to 20 kHz; this implementation uses 15 kHz. Its
+standby-exit recommendation is direction first, then PWM after 20 microseconds.
+The controller waits two SysTick counts after setting direction (at least about
+1 ms with a 1 ms tick) before enabling PWM.
+
+[STM32G431 datasheet](https://www.st.com/resource/en/datasheet/stm32g431c8.pdf)
+alternate-function tables assign PA15 AF1 to TIM2 CH1. APB1 timer clock is
+150 MHz, prescaler 0 and ARR 9999, giving 10000 timer counts per period.
+`Touch.ioc` has the same channel, period and initial compare of zero.
+
+| State | PA15 / PWM | PB5 / INa | PB4 / INb | PA1 / SEL0 |
+| --- | --- | --- | --- | --- |
+| Stopped, boot, menus, calibration, screensaver | Low | Low | Low | Low |
+| Preparing raise | Low | High | Low | High |
+| Holding LIFT | Configured raise duty | High | Low | High |
+| Preparing lower | Low | Low | High | Low |
+| Holding LOWER | Configured lower duty | Low | High | Low |
+| Reversal waiting interval | Low | Low | Low | Low |
+| Fault | Low | Low | Low | Low |
+
+Raise/lower are logical conventions. Actual mechanical direction depends on the
+motor wiring and must be confirmed later. SEL0 selects the active high-side's
+sense channel in anticipation of later ADC work; CS is not sampled now.
+Stopped means the VNH7070 all-off/standby combination, not active braking. PWM is
+forced low before either direction input changes. At 0% duty no direction is
+asserted; 100% is a continuous high level while the button is held.
+
+## Timing and stopping
+
+A movement command requires three consecutive valid touch readings on the same
+movement button. Each subsequent valid reading renews a 50 ms command lease.
+Release, movement outside that button, an invalid coordinate reading or entering
+a modal screen stops output before drawing UI feedback. The next motor-loop
+iteration follows a 10 ms delay plus touch acquisition and any small border draw;
+measure actual release-to-low latency on the board rather than assuming a fixed
+physical stop time.
+
+SysTick checks command expiry every millisecond independently of foreground
+LCD/SPI work. If no valid command arrives for 50 ms, it forces PWM/directions low
+and latches a timeout fault. Holding a button cannot restart from that fault:
+release contact and press again. The UI shows RELEASE TO RETRY. Other motor
+faults show MOTOR FAULT: RESET and require reset. SysTick itself must still run;
+this is not a hardware watchdog or protection against every CPU/interrupt failure.
+
+Changing direction requires a nominal 250 ms interval with all outputs low,
+followed by the direction setup interval. The timing uses unsigned differences
+and is tested across tick wraparound. Releasing while waiting cancels the pending
+start. Repeated stop commands do not postpone or bypass the original interval.
+
+Motor access shared between foreground and SysTick uses brief interrupt-masked
+sections. PWM generation is hardware TIM2, not software bit-banging. Duty changes
+use compare preload and do not restart each period. Stops disable the timer
+channel and restore PA15 as a driven-low GPIO, including from 100% duty.
+
+Menus, calibration, flash saves and screensavers start with the motor stopped.
+Screensavers can start only in the stopped state. Wake contact still cannot
+activate motion. Error_Handler, NMI and the Cortex fault handlers request an
+emergency stop before entering their existing loops. Reset starts again with
+low GPIO latches; hardware pulls determine pin levels before firmware takes over.
+
+## Probe without the driver installed
+
+Use board ground as the scope reference. Probe the MCU side first, then the
+corresponding empty U3 pads if the series components are fitted:
+
+| Signal | MCU pin | Empty U3 pad |
+| --- | --- | --- |
+| PWM | PA15 | 11 (`PWM''`) |
+| INa | PB5 | 3 (`INa'`) |
+| INb | PB4 | 6 (`INb'`) |
+| SEL0 | PA1 | 14 (`SEL0''`) |
+
+Signals pass through the board's input networks, so compare MCU and U3-pad edges.
+Expected logic levels at MCU pins are approximately 0/3.3 V.
+
+1. Reset with no touch. Confirm all four signals stay low during initialization,
+   calibration (if needed) and normal idle operation. Also reset while holding
+   the screen: calibration recovery must not command PWM.
+2. Save raise speed 25% and lower speed 75%. Hold each movement button. Confirm
+   the direction and SEL0 table above, and direction becoming valid before PWM.
+3. PWM period should be approximately 66.67 microseconds (15 kHz). At 25%, high
+   time is about 16.67 microseconds; at 50%, 33.33 microseconds; at 75%, 50
+   microseconds. Check 0% stays low and 100% stays high only while commanded.
+4. Trigger on PWM stopping when the finger releases or slides out of the button.
+   Record release-to-low latency. Both direction inputs must subsequently be low.
+5. Move directly from LIFT to LOWER while keeping contact. Check the stopped
+   interval is approximately 250 ms before the opposite direction is prepared,
+   then the setup delay before PWM. Release during that interval: no later pulse
+   should appear.
+6. Open settings, run calibration, let each screensaver start, and wake over a
+   movement button. All should leave motor outputs stopped. A second deliberate
+   press after waking can command motion.
+
+To test the independent lease on hardware, temporarily block foreground code
+for longer than 50 ms while leaving SysTick enabled (for example a deliberate
+HAL_Delay in the main touch loop in a disposable test build). Do not use a
+normal debugger halt as a substitute: it can stop SysTick too. The host tests
+already exercise a blocked foreground and require a fresh press after timeout.
+
+## Build and tests
+
+Refresh the project, clean/rebuild and program the new ELF. No CubeMX code
+regeneration is needed. Motor_Init lives in main's USER CODE block and owns the
+TIM2 setup and GPIO gating. If regenerating, preserve the existing flash-page
+reservation and verify generated TIM2 CH1 still has zero initial pulse and no
+automatic start. The two motor source files are also included in the tracked
+Debug make fragment/object list; CubeIDE managed builds can regenerate these.
+
+Run with Python 3 and host GCC:
+
+```sh
+python3 tests/test_motor_control.py
+python3 tests/test_motor_hmi.py
+python3 tests/test_board_port.py
+python3 tests/test_display_timing.py
+python3 tests/test_touch_calibration.py
+python3 tests/test_settings.py
+python3 tests/test_screensaver.py
+```
+
+The motor tests execute the actual controller and hardware backend with
+instrumented LL I/O, and the actual HMI/controller with scripted contacts. They
+check startup, PWM registers and ordering, duty changes, clock guards, reversal,
+0/100% behavior, lease expiry, emergency faults, release acknowledgement, invalid
+touches, drag-off, blocked touch acquisition and tick wrap. Existing UI/flash/SPI
+checks remain applicable. Host syntax checks use the repository's STM32 headers.
+A full ARM build and physical waveform tests have not been run here.

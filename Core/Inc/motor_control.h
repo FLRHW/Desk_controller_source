@@ -1,0 +1,33 @@
+#ifndef MOTOR_CONTROL_H
+#define MOTOR_CONTROL_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#define MOTOR_PWM_HZ 15000U
+#define MOTOR_PWM_COUNTS 10000U
+#define MOTOR_SETUP_MS 2U
+#define MOTOR_REVERSE_MS 250U
+#define MOTOR_COMMAND_LEASE_MS 50U
+
+typedef enum { MOTOR_STOP, MOTOR_RAISE, MOTOR_LOWER } MotorDirection;
+typedef enum {
+    MOTOR_STOPPED, MOTOR_STARTING, MOTOR_RAISING, MOTOR_LOWERING,
+    MOTOR_REVERSING, MOTOR_FAULT
+} MotorState;
+typedef enum {
+    MOTOR_FAULT_NONE, MOTOR_FAULT_TIMEOUT, MOTOR_FAULT_CLOCK, MOTOR_FAULT_EMERGENCY
+} MotorFault;
+
+/* Initialize only after MX_GPIO_Init. No output is enabled by initialization. */
+void Motor_Init(void);
+/* Renew from a valid, held main-screen button. Zero percent means stop. */
+void Motor_Request(MotorDirection direction, unsigned percent);
+void Motor_Stop(void);
+/* A real release acknowledges a timeout; a fresh press is then required. */
+void Motor_Release(void);
+void Motor_EmergencyStop(void);
+/* Called from SysTick after HAL_IncTick; no display/SPI calls or delays. */
+void Motor_Tick1ms(uint32_t now);
+MotorState Motor_GetState(void);
+MotorFault Motor_GetFault(void);
+#endif

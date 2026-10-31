@@ -18,7 +18,7 @@ pins = {
     'DISP_MISO': ('PA6', 'SPI1_MISO'), 'DISP_MOSI': ('PA7', 'SPI1_MOSI'),
     'DISP_RST': ('PB0', 'GPIO_Output'), 'DISP_CS': ('PA8', 'GPIO_Output'),
     'BOT_filt': ('PA9', 'GPIO_Input'), 'TOP_filt': ('PA10', 'GPIO_Input'),
-    'PWM': ('PA15', 'GPIO_Output'), 'INb': ('PB4', 'GPIO_Output'),
+    'PWM': ('PA15', 'S_TIM2_CH1'), 'INb': ('PB4', 'GPIO_Output'),
     'INa': ('PB5', 'GPIO_Output'), 'ENCa_filt': ('PB6', 'GPIO_Input'),
     'ENCb_filt': ('PB7', 'GPIO_Input'),
 }
@@ -33,7 +33,17 @@ for old in ['MX_ADC1_Init', 'MX_USART1_UART_Init', 'MX_TIM2_Init', 'ST_LED']:
     assert old not in source
 assert ioc['RCC.HSE_VALUE'] == '20000000'
 assert ioc['RCC.APB2Freq_Value'] == '150000000'
-assert not any(k.startswith(('TIM3.', 'TIM4.', 'SH.S_TIM')) for k in ioc)
+assert ioc['RCC.APB1TimFreq_Value'] == '150000000'
+assert ioc['TIM2.Prescaler'] == '0' and ioc['TIM2.Period'] == '9999'
+assert ioc[r'TIM2.Pulse-PWM\ Generation1\ CH1'] == '0'
+assert 'Motor_Init();' in source
+interrupts=(root/'Core/Src/stm32g4xx_it.c').read_text()
+assert 'Motor_Tick1ms(HAL_GetTick());' in interrupts
+assert interrupts.count('Motor_EmergencyStop();')==5
+assert 'Motor_EmergencyStop();' in source
+backend=(root/'Core/Src/motor_io.c').read_text()
+assert 'LL_GPIO_AF_1' in backend and 'LL_TIM_CHANNEL_CH1' in backend
+assert not any(k.startswith(('TIM3.', 'TIM4.', 'SH.S_TIM3', 'SH.S_TIM4')) for k in ioc)
 
 # Execute the actual startup function. Assert output latches are preloaded
 # before pins become outputs, and motor pins never receive a high level.
@@ -74,6 +84,8 @@ static void LL_GPIO_Init(GPIO_TypeDef *p,LL_GPIO_InitTypeDef *s){
 mock += '\n'.join(f'#define LL_GPIO_PIN_{i} (1U<<{i})' for i in range(16))
 checks = '\nint main(void){ MX_GPIO_Init();\n'
 for name, (pin, signal) in pins.items():
+    # PWM deliberately stays a preloaded low GPIO until a validated command.
+    if name == 'PWM': signal = 'GPIO_Output'
     if signal.startswith('GPIO_'):
         mode = {'GPIO_Output': 1, 'GPIO_Input': 2, 'GPIO_Analog': 3}[signal]
         checks += f'assert(GPIO{pin[1]}->modes[{pin[2:]}]=={mode});\n'

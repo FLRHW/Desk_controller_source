@@ -44,3 +44,5 @@
 "./USB_Device/App/usbd_cdc_if.o"
 "./USB_Device/App/usbd_desc.o"
 "./USB_Device/Target/usbd_conf.o"
+"./Core/Src/motor_control.o"
+"./Core/Src/motor_io.o"

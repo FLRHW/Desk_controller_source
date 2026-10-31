@@ -1,5 +1,8 @@
 # Desk_controller hardware port
 
+Branch `driver` adds the first manual motor-output stage; see
+[MOTOR_BRINGUP.md](MOTOR_BRINGUP.md) for implementation status and scope probes.
+
 This branch ports the 320 x 240 ILI9341 UI to
 [FLRHW/Desk_controller](https://github.com/FLRHW/Desk_controller), revision 1.1.0,
 hardware commit `70f861a12ad334034ca384e208dea1e6696210c9`.
@@ -23,9 +26,9 @@ and APB2 at 150 MHz. SPI1 remains mode 0, 8-bit, MSB first, DIV16 (9.375 MHz).
 | TCH_CS | PA3 | Output, initially high |
 | TCH_IRQ | PA2 | Input |
 | MOT_CS | PA0 | Analog input, not sampled |
-| SEL0 | PA1 | Output, held low |
-| PWM | PA15 | GPIO output, held low |
-| INa / INb | PB5 / PB4 | Outputs, held low |
+| SEL0 | PA1 | Sense-leg selection; low stopped/lowering, high raising |
+| PWM | PA15 | TIM2 CH1 AF1, 15 kHz; driven-low GPIO when stopped |
+| INa / INb | PB5 / PB4 | Direction outputs, both low when stopped |
 | BOT_filt / TOP_filt | PA9 / PA10 | Inputs |
 | ENCa_filt / ENCb_filt | PB6 / PB7 | Inputs, no timer counting |
 | USB DM / DP | PA11 / PA12 | Existing USB CDC peripheral |
@@ -106,10 +109,16 @@ When changing limits, adjust any presets that would fall outside them before
 pressing SAVE. Invalid combinations are reported without changing saved data.
 Save errors keep the draft open for retry or cancellation.
 
-Settings are configuration values for future motor-control logic. Main-screen
-memory buttons do not move to positions and lift/lower do not move the motor.
-The displayed 90 cm remains a preview value. No PWM peripheral is started;
-PWM, INa, INb and SEL0 stay low. The former ADC setup on PA1–PA3,
+Holding LIFT or LOWER now commands hardware PWM using the independently saved
+raise/lower speed percentages. Releasing, leaving the button or losing a valid
+touch sample stops output. Direction reversal has a stopped interval and PWM
+starts after direction setup. A SysTick command lease also stops stale commands.
+See MOTOR_BRINGUP.md for timing, faults and probing the unsoldered driver pads.
+
+Current/height limits, rev/cm and presets remain configuration for later motor
+feedback/protection. Main-screen memory buttons do not move to positions; the
+displayed 90 cm remains a preview. Encoder counting, current sensing and physical
+limit-switch inhibition are not implemented. The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
 different functions on this board.
 
@@ -149,6 +158,8 @@ The display module's hardware jumpers must route its signals as drawn in
 Run the host checks with Python 3 and GCC:
 
 ```sh
+python3 tests/test_motor_control.py
+python3 tests/test_motor_hmi.py
 python3 tests/test_board_port.py
 python3 tests/test_display_timing.py
 python3 tests/test_touch_calibration.py
@@ -164,5 +175,6 @@ wake-contact suppression, editor/menu restoration, journal rollover and linker o
 Syntax checks use the repository's STM32 headers. A full ARM build and physical
 settings-menu tests have not been run here. On the board, test editing and
 cancelling settings, then save values and power-cycle to check persistence.
-Existing calibration should be retained. Check that
-PWM and both direction outputs remain low throughout.
+Existing calibration should be retained. Confirm PWM/direction signals remain
+low in menus, during calibration and while idle; follow MOTOR_BRINGUP.md for
+manual command tests.

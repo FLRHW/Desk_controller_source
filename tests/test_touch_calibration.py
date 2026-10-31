@@ -30,6 +30,7 @@ fixture = r'''
 #define _GNU_SOURCE
 #include "main.h"
 #include "touch.h"
+#include "motor_io.h"
 #include "ILI9341_driver.h"
 #include <assert.h>
 #include <stdio.h>
@@ -54,6 +55,24 @@ HAL_StatusTypeDef HAL_FLASH_Program(uint32_t type,uint32_t addr,uint64_t value){
     memcpy((void *)(uintptr_t)addr,&value,8);++programs;return HAL_OK;
 }
 void ILI9341_WaitForIdle(void){}
+/* Run the real controller with a motor I/O seam; hardware GPIO/TIM ordering
+   is exercised independently by test_motor_control.py. */
+static bool motor_output;
+static MotorDirection motor_direction;
+static unsigned motor_duty, motor_runs, motor_raises, motor_lowers;
+static uint32_t motor_last_off, motor_first_lower;
+bool MotorIO_Init(void){motor_output=false;motor_direction=MOTOR_STOP;return true;}
+void MotorIO_Off(void){if(motor_output)motor_last_off=HAL_GetTick();motor_output=false;motor_direction=MOTOR_STOP;}
+void MotorIO_Direction(MotorDirection d){assert(!motor_output);motor_direction=d;}
+void MotorIO_PWM(unsigned p){
+    assert(motor_direction!=MOTOR_STOP && p>0 && p<=100);
+    if(!motor_output){++motor_runs;if(motor_direction==MOTOR_LOWER && !motor_first_lower)motor_first_lower=HAL_GetTick();}
+    motor_output=true;motor_duty=p;
+    if(motor_direction==MOTOR_RAISE)++motor_raises;else ++motor_lowers;
+}
+uint32_t MotorIO_Millis(void){return HAL_GetTick();}
+uint32_t MotorIO_Lock(void){return 0;}
+void MotorIO_Unlock(uint32_t key){}
 static uint32_t tick,stage_start,ready_at;
 static int step=-1,targets,ready_count,goal,boot_hold,wrong_check,save_error,green;
 static int menu_test;
@@ -65,11 +84,12 @@ static TouchCalibration active;
 static const uint16_t target[5][2]={{24,24},{295,24},{24,215},{295,215},{159,119}};
 uint32_t HAL_GetTick(void){return tick;}
 void HAL_Delay(uint32_t ms){
-    tick+=ms;
+    for(uint32_t i=0;i<ms;++i){++tick;Motor_Tick1ms(tick);}
+    if(step>=0)assert(!motor_output);
     if(step<0 && ready_count>=goal && tick-ready_at>350)longjmp(stop,1);
     assert(tick<120000);
 }
-void ILI9341_Init(void){}
+void ILI9341_Init(void){Motor_Init();}
 void ILI9341_FillScreen(uint16_t c){}
 void ILI9341_FillRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t c){
     assert(x+w<=320 && y+h<=240);
@@ -181,6 +201,7 @@ def run_test(source=fixture):
                         '-Wno-pointer-to-int-cast', '-I'+tmp, '-I'+str(root/'Core/Inc'),
                         str(path/'fixture.c'), str(root/'Core/Src/touch_calibration.c'),
                         str(root/'Core/Src/hmi.c'), str(root/'Core/Src/device_settings.c'),
+                        str(root/'Core/Src/motor_control.c'),
                         '-Wl,--defsym=_touch_calibration_start=0x0800f800',
                         '-o', str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=15)
