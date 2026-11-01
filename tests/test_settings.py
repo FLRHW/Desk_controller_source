@@ -32,10 +32,8 @@ static void labels(const char *s){
        strstr(s,"OUTSIDE LIMITS") || strcmp(s,"FLASH SAVE FAILED")==0)++errors;
     if(recover_save && strcmp(s,"FLASH SAVE FAILED")==0)fail_after=-1;
 }
-static const unsigned palette_order[12]={5,11,4,2,8,3,7,9,10,6,0,1};
 static void swatch(unsigned index){
-    for(unsigned i=0;i<12;++i)if(palette_order[i]==index){tap(43+(i%4)*78,62+(i/4)*50);return;}
-    assert(0);
+    assert(index<12);tap(43+(index%4)*78,62+(index/4)*50);
 }
 static void key(unsigned index){tap(43+(index%4)*78,95+(index/4)*39);}
 static void type_value(const char *text){
@@ -74,7 +72,7 @@ int main(void){
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
     assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
     DeviceSettings s,loaded;Settings_Default(&s);assert(Settings_Error(&s)==NULL);
-    assert(s.colour_index==0 && Settings_Colour(0)==0xd6ba);
+    assert(s.colour_index==10 && Settings_Colour(10)==0xd6ba);
     s.colour_index=SETTINGS_COLOUR_COUNT;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
     assert(s.saver_seconds==60 && s.saver_type==0);
     uint32_t value;
@@ -183,7 +181,7 @@ int main(void){
     previous.counts_per_cm_centi=12345;memcpy(v2+48,&previous,20);memset(v2+68,0xa5,44);
     crc=record_crc(v2,112);memcpy(v2+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v2,128);
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==0 &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==10 &&
            loaded.raise_current_da==19 && loaded.lower_current_da==28 && loaded.counts_per_cm_centi==100 && !loaded.counts_configured);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
     assert(TouchCal_SaveSettings(&cal,&s));
@@ -193,7 +191,7 @@ int main(void){
     previous.colour_index=6;memcpy(v3+48,&previous,24);memset(v3+72,0xa5,40);
     crc=record_crc(v3,112);memcpy(v3+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v3,128);
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==8 &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==4 &&
            loaded.saver_seconds==60 && loaded.saver_type==0 && loaded.counts_per_cm_centi==100 && !loaded.counts_configured);
     assert(TouchCal_SaveSettings(&cal,&s));
 
@@ -204,7 +202,7 @@ int main(void){
     memcpy(v4+48,&previous,28);memset(v4+76,0xa5,36);
     crc=record_crc(v4,112);memcpy(v4+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v4,128);
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==8 &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==4 &&
            loaded.raise_current_da==19 && loaded.lower_current_da==28 &&
            loaded.saver_seconds==37 && loaded.saver_type==2 && !loaded.counts_configured);
     assert(loaded.counts_per_cm_centi==100 && TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
@@ -216,8 +214,8 @@ int main(void){
     memcpy(v5+48,&previous,28);memset(v5+76,0xa5,36);
     crc=record_crc(v5,112);memcpy(v5+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v5,128);
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==8 && loaded.text_colour_index==8 &&
-           loaded.highlight_colour_index==8 && loaded.value_colour_index==8 && !loaded.light_mode &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==4 && loaded.text_colour_index==4 &&
+           loaded.highlight_colour_index==4 && loaded.value_colour_index==4 && !loaded.light_mode &&
            loaded.counts_per_cm_centi==2100000 && loaded.counts_configured && loaded.saver_seconds==37);
     assert(TouchCal_SaveSettings(&cal,&s));
 
@@ -228,8 +226,8 @@ int main(void){
     previous.highlight_colour_index=11;previous.value_colour_index=14;previous.light_mode=0;
     memcpy(v6+48,&previous,32);crc=record_crc(v6,112);memcpy(v6+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v6,128);
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==0 && loaded.text_colour_index==8 &&
-           loaded.highlight_colour_index==2 && loaded.value_colour_index==8 && !loaded.light_mode &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==10 && loaded.text_colour_index==4 &&
+           loaded.highlight_colour_index==3 && loaded.value_colour_index==4 && !loaded.light_mode &&
            loaded.counts_per_cm_centi==2100000 && loaded.counts_configured && loaded.saver_seconds==37);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
     assert(TouchCal_SaveSettings(&cal,&s));
@@ -240,74 +238,89 @@ int main(void){
     previous.highlight_colour_index=14;previous.value_colour_index=6;previous.light_mode=1;
     memcpy(v7+48,&previous,32);crc=record_crc(v7,112);memcpy(v7+112,&crc,4);
     memset(flash+128,255,1920);memcpy(flash+128,v7,128);
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==11 && loaded.text_colour_index==5 &&
-           loaded.highlight_colour_index==11 && loaded.value_colour_index==3 && loaded.light_mode &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==1 && loaded.text_colour_index==0 &&
+           loaded.highlight_colour_index==1 && loaded.value_colour_index==5 && loaded.light_mode &&
            loaded.counts_per_cm_centi==2100000 && loaded.counts_configured && loaded.saver_seconds==37);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
     assert(TouchCal_SaveSettings(&cal,&s));
 
+    /* Independently construct every version-8 ID and verify it maps to the
+       same physical colour in version 9, for every role and both modes. */
+    static const uint8_t old_to_screen[12]={10,11,3,5,2,0,9,6,4,7,8,1};
+    for(unsigned mode=0;mode<2;++mode)for(unsigned index=0;index<12;++index){
+        uint8_t v8[128];memcpy(v8,v7,128);version=8;memcpy(v8+4,&version,4);
+        previous.colour_index=index;previous.text_colour_index=index;
+        previous.highlight_colour_index=index;previous.value_colour_index=index;previous.light_mode=mode;
+        memcpy(v8+48,&previous,32);crc=record_crc(v8,112);memcpy(v8+112,&crc,4);
+        memset(flash+128,255,1920);memcpy(flash+128,v8,128);
+        assert(TouchCal_LoadSettings(&loaded) && loaded.light_mode==mode);
+        for(unsigned role=0;role<THEME_ROLES;++role)
+            assert(Settings_ThemeIndex(&loaded,(ThemeRole)role)==old_to_screen[index]);
+        assert(loaded.counts_per_cm_centi==2100000 && loaded.counts_configured && loaded.saver_seconds==37);
+        assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+        assert(TouchCal_SaveSettings(&cal,&loaded));
+        assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==old_to_screen[index]);
+    }
+    assert(TouchCal_SaveSettings(&cal,&s));
+
     /* Select a palette colour, confirm into the draft, save, and reboot. */
-    clear_events();tap(20,20);option(11);tap(30,64);swatch(1);tap(260,217);tap(260,217);tap(260,217);run_ui();
-    assert(errors==0 && palette_colour==Settings_Colour(1) && ready_colour==Settings_Colour(1));
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==1);
+    clear_events();tap(20,20);option(11);tap(30,64);swatch(11);tap(260,217);tap(260,217);tap(260,217);run_ui();
+    assert(errors==0 && palette_colour==Settings_Colour(11) && ready_colour==Settings_Colour(11));
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==11);
     /* BACK discards a palette preview; menu CANCEL discards a confirmed draft. */
     unsigned writes_before=programs;
-    clear_events();tap(20,20);option(11);tap(30,64);swatch(2);tap(40,217);tap(40,217);tap(40,217);run_ui();
-    assert(palette_colour==Settings_Colour(2) && ready_colour==Settings_Colour(1));
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==1 && programs==writes_before);
-    clear_events();tap(20,20);option(11);tap(30,64);swatch(2);tap(260,217);tap(260,217);tap(40,217);run_ui();
-    assert(ready_colour==Settings_Colour(1) && TouchCal_LoadSettings(&loaded) && loaded.colour_index==1);
-    /* Original palette indices remain stable; horizontal/vertical gutters do not select. */
-    clear_events();tap(20,20);option(11);tap(30,64);swatch(7);tap(82,62);tap(43,86);tap(260,217);tap(260,217);tap(260,217);run_ui();
-    assert(errors==0 && ready_colour==Settings_Colour(7) &&
-           TouchCal_LoadSettings(&loaded) && loaded.colour_index==7);
+    clear_events();tap(20,20);option(11);tap(30,64);swatch(3);tap(40,217);tap(40,217);tap(40,217);run_ui();
+    assert(palette_colour==Settings_Colour(3) && ready_colour==Settings_Colour(11));
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==11 && programs==writes_before);
+    clear_events();tap(20,20);option(11);tap(30,64);swatch(3);tap(260,217);tap(260,217);tap(40,217);run_ui();
+    assert(ready_colour==Settings_Colour(11) && TouchCal_LoadSettings(&loaded) && loaded.colour_index==11);
+    /* Horizontal/vertical gutters do not change the selected screen index. */
+    clear_events();tap(20,20);option(11);tap(30,64);swatch(6);tap(82,62);tap(43,86);tap(260,217);tap(260,217);tap(260,217);run_ui();
+    assert(errors==0 && ready_colour==Settings_Colour(6) &&
+           TouchCal_LoadSettings(&loaded) && loaded.colour_index==6);
 
     /* All roles persist independently; all palette colours are on one screen. */
     clear_events();tap(20,20);option(11);
-    tap(30,140);swatch(2);tap(260,217); /* TEXT yellow. */
+    tap(30,140);swatch(3);tap(260,217); /* TEXT yellow. */
     tap(160,217);tap(30,64); /* Theme page 2, HIGHLIGHTS. */
-    swatch(9);tap(260,217); /* HIGHLIGHTS violet. */
-    tap(30,140);swatch(10);tap(260,217); /* VALUES black (adaptive neutral ink). */
+    swatch(7);tap(260,217); /* HIGHLIGHTS violet. */
+    tap(30,140);swatch(8);tap(260,217); /* VALUES black (adaptive neutral ink). */
     tap(260,217);tap(260,217);run_ui();
-    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==7 && loaded.text_colour_index==2 &&
-           loaded.highlight_colour_index==9 && loaded.value_colour_index==10);
-    assert(ready_colour==Settings_Colour(7) && text_colour==Settings_Colour(2) &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==6 && loaded.text_colour_index==3 &&
+           loaded.highlight_colour_index==7 && loaded.value_colour_index==8);
+    assert(ready_colour==Settings_Colour(6) && text_colour==Settings_Colour(3) &&
            value_colour==Settings_ThemeColour(&loaded,THEME_VALUES));
     clear_events();tap(20,20);tap(40,217);run_ui();
     assert(custom_highlights>0);
     /* Whole-theme BACK rolls back accepted role edits without writing flash. */
     writes_before=programs;
-    clear_events();tap(20,20);option(11);tap(30,140);swatch(1);tap(260,217);
+    clear_events();tap(20,20);option(11);tap(30,140);swatch(11);tap(260,217);
     tap(40,217);tap(260,217);run_ui();
-    assert(TouchCal_LoadSettings(&loaded) && loaded.text_colour_index==2);
+    assert(TouchCal_LoadSettings(&loaded) && loaded.text_colour_index==3);
     /* Restore defaults for the numeric alignment checks below. */
-    assert(Settings_SetTheme(&loaded,THEME_TEXT,1));
-    assert(Settings_SetTheme(&loaded,THEME_HIGHLIGHT,8));
-    assert(Settings_SetTheme(&loaded,THEME_VALUES,8));
-    assert(!Settings_SetTheme(&loaded,THEME_ROLES,0));
+    assert(Settings_SetTheme(&loaded,THEME_TEXT,11));
+    assert(Settings_SetTheme(&loaded,THEME_HIGHLIGHT,4));
+    assert(Settings_SetTheme(&loaded,THEME_VALUES,4));
+    assert(!Settings_SetTheme(&loaded,THEME_ROLES,10));
     assert(!Settings_SetTheme(&loaded,THEME_TEXT,SETTINGS_COLOUR_COUNT));
     assert(TouchCal_SaveSettings(&cal,&loaded));
 
     /* All twelve swatches are selectable directly, with no palette NEXT or names. */
-    assert(SETTINGS_COLOUR_COUNT==12 && Settings_Colour(11)==0xf802);
+    assert(SETTINGS_COLOUR_COUNT==12 && Settings_Colour(1)==0xf802);
     for(unsigned i=0;i<SETTINGS_COLOUR_COUNT;++i){
         clear_events();tap(20,20);option(11);tap(30,64);
         swatch(i);
         tap(260,217);tap(260,217);tap(260,217);run_ui();
         assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==i &&
-               ready_colour==Settings_ThemeColour(&loaded,THEME_BOXES) && loaded.text_colour_index==1 &&
-               loaded.highlight_colour_index==8 && loaded.value_colour_index==8);
+               ready_colour==Settings_ThemeColour(&loaded,THEME_BOXES) && loaded.text_colour_index==11 &&
+               loaded.highlight_colour_index==4 && loaded.value_colour_index==4);
     }
 
-    /* Palette permutation is exhaustive and independent of saved IDs. */
-    unsigned seen=0;
-    for(unsigned i=0;i<12;++i){
-        assert(Settings_PaletteIndex(i)==palette_order[i]);
-        assert(!(seen & (1U<<palette_order[i])));seen|=1U<<palette_order[i];
-    }
-    assert(seen==0xfff && Settings_Colour(palette_order[8])==BLACK &&
-           Settings_Colour(palette_order[9])==0x8410 && Settings_Colour(palette_order[10])==0xd6ba &&
-           Settings_Colour(palette_order[11])==WHITE);
+    /* The source array and physical swatch positions use the same sequence. */
+    static const uint16_t expected_swatches[12]={
+        0xf81f,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc01f,0x0000,0x8410,0xd6ba,0xffff
+    };
+    for(unsigned i=0;i<12;++i)assert(Settings_Colour(i)==expected_swatches[i]);
     /* Light-mode preview/BACK and menu Cancel never persist the mode. */
     writes_before=programs;
     clear_events();tap(20,20);option(11);tap(160,217);tap(160,217);tap(30,64);
@@ -324,22 +337,22 @@ int main(void){
            text_colour==BLACK && ready_colour==Settings_ThemeColour(&loaded,THEME_BOXES) &&
            value_colour==Settings_ThemeColour(&loaded,THEME_VALUES));
     /* Black remains black ink in light mode; dark mode adapts it to white. */
-    clear_events();tap(20,20);option(11);tap(30,64);swatch(10);tap(260,217);
+    clear_events();tap(20,20);option(11);tap(30,64);swatch(8);tap(260,217);
     tap(260,217);tap(260,217);run_ui();
-    assert(TouchCal_LoadSettings(&loaded) && loaded.light_mode && loaded.colour_index==10 &&
+    assert(TouchCal_LoadSettings(&loaded) && loaded.light_mode && loaded.colour_index==8 &&
            ready_background==WHITE && ready_colour==BLACK);
     clear_events();tap(20,20);option(11);tap(160,217);tap(160,217);tap(30,64);
     tap(260,217);tap(260,217);run_ui();
-    assert(TouchCal_LoadSettings(&loaded) && !loaded.light_mode && loaded.colour_index==10 &&
+    assert(TouchCal_LoadSettings(&loaded) && !loaded.light_mode && loaded.colour_index==8 &&
            ready_background==BLACK && ready_colour==WHITE);
     loaded.light_mode=2;assert(Settings_Error(&loaded)!=NULL);loaded.light_mode=0;
-    loaded.colour_index=0;assert(TouchCal_SaveSettings(&cal,&loaded));
+    loaded.colour_index=10;assert(TouchCal_SaveSettings(&cal,&loaded));
 
     /* Every role must render the selected full-strength RGB565 swatch in
        both modes; compare actual HMI output against independent constants. */
     static const uint16_t expected_ink[2][12]={
-        {0xd6ba,0xffff,0xffe0,0x07ff,0xfd40,0xf81f,0x8410,0x001f,0x07e0,0xc01f,0xffff,0xf802},
-        {0xd6ba,0x0000,0xffe0,0x07ff,0xfd40,0xf81f,0x8410,0x001f,0x07e0,0xc01f,0x0000,0xf802}
+        {0xf81f,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc01f,0xffff,0x8410,0xd6ba,0xffff},
+        {0xf81f,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc01f,0x0000,0x8410,0xd6ba,0x0000}
     };
     DeviceSettings theme_before=loaded;
     for(unsigned mode=0;mode<2;++mode){
@@ -446,6 +459,8 @@ int main(void){
     assert(targets==5 && TouchCal_LoadSettings(&loaded) && memcmp(&before,&loaded,sizeof loaded)==0);
 
     /* An interrupted append keeps the prior record/calibration, and can be retried. */
+    /* Reserve room for an append independently of earlier migration loops. */
+    memset(flash+128,255,1920);assert(TouchCal_SaveSettings(&cal,&loaded));
     s=loaded;s.lower_pct=40;fail_after=3;
     assert(!TouchCal_SaveSettings(&cal,&s) && locked);
     assert(TouchCal_LoadSettings(&loaded) && loaded.lower_pct==25);
@@ -468,7 +483,7 @@ if __name__ == '__main__':
         '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);if(w==66 && h==74)ready_colour=c;if(w==70 && h==44 && t==1)palette_colour=c;if(w==312 || (w==70 && h==44 && t==1))normal_box=c;if(w==100 && x==216)assert(c==normal_box);}')
     source = source.replace('if(strcmp(s,"90 cm")==0){', 'if(strcmp(s,"90 cm")==0){value_colour=c;ready_background=b;assert(b==screen_background);')
     source = source.replace('void ILI9341_FillRect(', 'static unsigned custom_highlights,pressed_seen;static uint16_t pressed_colour;\nvoid ILI9341_FillRect(')
-    source = source.replace('if(step<0 && ready_count && c==GREEN)++green;', 'if(step<0 && ready_count && c==GREEN)++green;\n    if(c==Settings_Colour(9))++custom_highlights;\n    if(w==66 && h==3 && x==10 && y==154 && ready_count>=2 && Touch_IsPressed()){pressed_colour=c;++pressed_seen;}')
+    source = source.replace('if(step<0 && ready_count && c==GREEN)++green;', 'if(step<0 && ready_count && c==GREEN)++green;\n    if(c==Settings_Colour(7))++custom_highlights;\n    if(w==66 && h==3 && x==10 && y==154 && ready_count>=2 && Touch_IsPressed()){pressed_colour=c;++pressed_seen;}')
     source = source.replace(
         '    assert(x+strlen(s)*11<=320 && y+23<=240);',
         '    assert(x+strlen(s)*11<=320 && y+23<=240);'

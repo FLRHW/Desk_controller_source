@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 8U
+#define CONFIG_VERSION 9U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
@@ -157,6 +157,7 @@ static bool latest_config(ConfigRecord *record)
             ConfigRecordV1 old;
             memcpy(&old, record, sizeof(old));
             Settings_Default(&record->settings);
+            record->settings.colour_index = 0; /* Version-1 grey in the old palette. */
             record->settings.raise_current_da = old.settings.current_da;
             record->settings.lower_current_da = old.settings.current_da;
             record->settings.min_cm = old.settings.min_cm;
@@ -204,6 +205,18 @@ static bool latest_config(ConfigRecord *record)
             }
             if (!valid) continue;
             if (record->version < 7U) record->settings.light_mode = 0;
+        }
+        if (record->version < 9U) {
+            /* Old IDs were deliberately independent of screen position.
+               New IDs match the colour array and swatches row by row. */
+            static const uint8_t screen_order[12] = {10,11,3,5,2,0,9,6,4,7,8,1};
+            bool valid = true;
+            for (unsigned role = 0; role < THEME_ROLES; ++role) {
+                unsigned index = Settings_ThemeIndex(&record->settings, (ThemeRole)role);
+                if (index >= 12U) { valid = false; break; }
+                Settings_SetTheme(&record->settings, (ThemeRole)role, screen_order[index]);
+            }
+            if (!valid) continue;
         }
         if (Settings_Error(&record->settings) == NULL) return true;
     }

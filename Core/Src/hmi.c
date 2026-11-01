@@ -589,7 +589,7 @@ static void edit_colour(DeviceSettings *draft, ThemeRole role)
         ILI9341_DrawStringNoDMA(220, 2, "123", ui_value, ui_background);
         /* Four columns by three rows, with 70x44 touch targets and gutters. */
         for (unsigned i = 0; i < SETTINGS_COLOUR_COUNT; ++i) {
-            unsigned index = Settings_PaletteIndex(i);
+            unsigned index = i;
             uint16_t x = 8 + (i % 4) * 78, y = 40 + (i / 4) * 50;
             ILI9341_DrawRect(x, y, 70, 44, index == selected ? 3 : 1,
                              index == selected ? ui_highlight : ui_box);
@@ -607,7 +607,7 @@ static void edit_colour(DeviceSettings *draft, ThemeRole role)
         unsigned col = (x - 8) / 78, row = (y - 40) / 50;
         unsigned index = row * 4 + col;
         if (col < 4 && row < 3 && (x - 8) % 78 < 70 && (y - 40) % 50 < 44 && index < SETTINGS_COLOUR_COUNT)
-            selected = Settings_PaletteIndex(index);
+            selected = index;
     }
 }
 

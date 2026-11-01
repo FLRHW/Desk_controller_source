@@ -3,23 +3,23 @@
 
 uint16_t Settings_Colour(unsigned index)
 {
-    /* Panel palette tuning: lighter greys, a more yellow orange, and a tiny
-       blue addition to red to try a cooler appearance on the fitted panel. */
+    /* Same order as the screen: left to right, then top to bottom.
+       Edit these RGB565 values directly to tune the matching swatches. */
     static const uint16_t colours[SETTINGS_COLOUR_COUNT] = {
-        0xD6BA, 0xFFFF, 0xFFE0, 0x07FF, 0xFD40, 0xF81F,
-        0x8410, 0x001F, 0x07E0, 0xC01F, 0x0000, 0xF802
+        0xF81F, /*  0: magenta    - row 1, column 1 */
+        0xF802, /*  1: red        - row 1, column 2 */
+        0xFD40, /*  2: orange     - row 1, column 3 */
+        0xFFE0, /*  3: yellow     - row 1, column 4 */
+        0x07E0, /*  4: green      - row 2, column 1 */
+        0x07FF, /*  5: cyan       - row 2, column 2 */
+        0x001F, /*  6: blue       - row 2, column 3 */
+        0xC01F, /*  7: violet     - row 2, column 4 */
+        0x0000, /*  8: black      - row 3, column 1 */
+        0x8410, /*  9: dark grey  - row 3, column 2 */
+        0xD6BA, /* 10: light grey - row 3, column 3 */
+        0xFFFF  /* 11: white      - row 3, column 4 */
     };
     return colours[index < SETTINGS_COLOUR_COUNT ? index : 0];
-}
-
-unsigned Settings_PaletteIndex(unsigned position)
-{
-    /* Three rows of four, matching the reference: magenta/red/orange/yellow,
-       green/cyan/blue/violet, then black/dark grey/light grey/white. */
-    static const uint8_t order[SETTINGS_COLOUR_COUNT] = {
-        5, 11, 4, 2, 8, 3, 7, 9, 10, 6, 0, 1
-    };
-    return order[position < SETTINGS_COLOUR_COUNT ? position : 0];
 }
 
 uint16_t Settings_ThemeColour(const DeviceSettings *s, ThemeRole role)
@@ -58,8 +58,8 @@ bool Settings_SetTheme(DeviceSettings *s, ThemeRole role, unsigned index)
 void Settings_Default(DeviceSettings *s)
 {
     *s = (DeviceSettings){.counts_per_cm_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
-                         .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60, .text_colour_index = 1,
-                         .highlight_colour_index = 8, .value_colour_index = 8};
+                         .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60, .colour_index = 10, .text_colour_index = 11,
+                         .highlight_colour_index = 4, .value_colour_index = 4};
 }
 
 const char *Settings_Error(const DeviceSettings *s)

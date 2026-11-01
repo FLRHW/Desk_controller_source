@@ -131,7 +131,11 @@ blue bias to counter the reported orange appearance of pure red on this panel.
 Violet uses 0xC01F (197/0/255), increasing red relative to the previous
 132/0/255 so it separates more clearly from the adjacent pure blue.
 This is a palette adjustment; panel gamma, orientation and fault-red constants
-are unchanged. Existing colour selections keep the same saved palette IDs.
+are unchanged. The colour array in Core/Src/device_settings.c now follows the
+screen directly: indices 0–3 are the first row, 4–7 the second row and 8–11 the
+last row. Each entry has a colour name and row/column comment for manual edits.
+There is no separate display-order lookup. Older saved IDs are translated on
+load so existing colour selections retain their shades.
 
 Rectangle outlines and arrows preserve the pixels behind them. Earlier driver
 routines overwrote rectangle interiors and arrow surroundings with black,
@@ -196,7 +200,10 @@ records to Dark, and migrates replaced palette entries to nearby hues (mint/lime
 to green, silver to grey, gold to yellow). Other palette IDs keep their role,
 independent of the new visual order. Version 8 reduces the palette to twelve
 reference colours, mapping removed shades to nearby retained colours while
-preserving the Light/Dark bit and all other settings. New saves use version 8 in
+preserving the Light/Dark bit and all other settings. Version 9 renumbers the
+palette IDs to match swatch positions and the source array. Records from versions
+1–8 translate all four colour roles into this order, preserving shades, mode,
+calibration and other settings. New saves use version 9 in
 the same 128-byte slots. Normal boot only reads flash. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
