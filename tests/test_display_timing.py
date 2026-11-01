@@ -22,7 +22,7 @@ mock = r'''
 #include "touch.h"
 #define CHARHEIGHT 23
 #define CHARWIDTH 11
-const uint16_t font11x23[256][23] = {{0}};
+const uint16_t font11x23[256][23] = {[65]={[0]=0x8000,[1]=0x4000}};
 uint8_t loopcnt;
 typedef struct { uint32_t DR; } SPI_TypeDef;
 typedef struct { uint32_t CCR; } DMA_TypeDef;
@@ -123,6 +123,72 @@ static void LL_DMA_EnableIT_TC(DMA_TypeDef *d,unsigned ch){}
 '''
 tests = r'''
 static void reset_log(void){ assert(!pending && !tail); sent=0; }
+/* Decode the actual command/data byte stream into controller RAM. These
+   checks exercise rendering, not a stub of DrawRect/DrawUpArrow. */
+static uint16_t framebuffer[240][320];
+static void paint_log(void){
+    unsigned x0=0,x1=0,y0=0,y1=0;
+    for(unsigned i=0;i<sent;){
+        assert(!modes[i]);unsigned command=bytes[i++];
+        if(command==0x2a || command==0x2b){
+            assert(i+4<=sent);
+            for(unsigned n=0;n<4;++n)assert(modes[i+n]);
+            unsigned lo=(bytes[i]<<8)|bytes[i+1],hi=(bytes[i+2]<<8)|bytes[i+3];i+=4;
+            if(command==0x2a){x0=lo;x1=hi;}else{y0=lo;y1=hi;}
+        }else{
+            assert(command==0x2c && x0<=x1 && y0<=y1 && x1<320 && y1<240);
+            for(unsigned y=y0;y<=y1;++y)for(unsigned x=x0;x<=x1;++x){
+                assert(i+2<=sent && modes[i] && modes[i+1]);
+                framebuffer[y][x]=(bytes[i]<<8)|bytes[i+1];i+=2;
+            }
+        }
+    }
+}
+static void rendering_checks(void){
+    /* Light UI: an outline must not paint a black interior or destroy content. */
+    reset_log();ILI9341_FillScreen(WHITE);paint_log();
+    reset_log();ILI9341_FillRect(15,15,3,3,RED);paint_log();
+    reset_log();ILI9341_DrawRect(10,10,30,20,3,0x1234);paint_log();
+    for(unsigned y=0;y<240;++y)for(unsigned x=0;x<320;++x){
+        uint16_t expected=(x>=15 && x<18 && y>=15 && y<18)?RED:WHITE;
+        if(x>=10 && x<40 && y>=10 && y<30 &&
+           (x<13 || x>=37 || y<13 || y>=27))expected=0x1234;
+        assert(framebuffer[y][x]==expected);
+    }
+    /* Up/down triangles preserve the surrounding white pixels. */
+    reset_log();ILI9341_DrawUpArrow(80,40,BLUE);paint_log();
+    reset_log();ILI9341_DrawDownArrow(130,40,BLUE);paint_log();
+    for(unsigned row=0;row<18;++row)for(int col=-17;col<=17;++col){
+        assert(framebuffer[40+row][80+col]==((col>=-(int)row && col<=(int)row)?BLUE:WHITE));
+        int half=17-row;
+        assert(framebuffer[40+row][130+col]==((col>=-half && col<=half)?BLUE:WHITE));
+    }
+    /* Both font paths must transmit foreground AND white background pixels. */
+    reset_log();ILI9341_DrawStringNoDMA(160,40,"A",RED,WHITE);paint_log();
+    reset_log();ILI9341_DrawStringScale(180,40,"A",2,RED,WHITE);paint_log();
+    for(unsigned y=0;y<23;++y)for(unsigned x=0;x<11;++x){
+        uint16_t expected=((y==0 && x==0) || (y==1 && x==1))?RED:WHITE;
+        assert(framebuffer[40+y][160+x]==expected);
+        for(unsigned dy=0;dy<2;++dy)for(unsigned dx=0;dx<2;++dx)
+            assert(framebuffer[40+y*2+dy][180+x*2+dx]==expected);
+    }
+    reset_log();ILI9341_DrawStringD(0,0,"A",RED,WHITE);
+    for(unsigned y=0;y<23;++y)for(unsigned x=0;x<11;++x){
+        uint16_t expected=((y==0 && x==0) || (y==1 && x==1))?RED:WHITE;
+        unsigned at=2*(y*11+x);
+        assert(((areabuff[at]<<8)|areabuff[at+1])==expected);
+    }
+    tc=1;uDMA1_Channel2_IRQHandler();assert(cs && !dma.CCR);
+    /* Dark UI and degenerate outlines use the same background-free primitive. */
+    reset_log();ILI9341_FillScreen(BLACK);paint_log();
+    reset_log();ILI9341_DrawRect(4,4,10,8,1,WHITE);paint_log();
+    assert(framebuffer[4][4]==WHITE && framebuffer[5][5]==BLACK);
+    reset_log();ILI9341_DrawRect(4,4,2,2,10,RED);paint_log();
+    assert(framebuffer[4][4]==RED && framebuffer[5][5]==RED);
+    reset_log();ILI9341_DrawRect(319,239,2,2,1,RED);assert(!sent);
+    ILI9341_DrawRect(0,0,0,2,1,RED);assert(!sent);
+    puts("PASS: actual SPI pixels for white/dark outlines, preserved interiors, both arrows and scaled/unscaled/DMA glyph backgrounds");
+}
 int main(void) {
     ILI9341_Init();
     assert(cs && sent==7);
@@ -169,6 +235,7 @@ int main(void) {
     reset_log(); ILI9341_DrawStringD(0,0,"A",0,0);
     pending=3; tail=3; tc=1;
     ILI9341_FillRect(0,0,1,1,0); assert(cs && !dma.CCR);
+    rendering_checks();
     puts("PASS: init, command/data boundaries, polling draws, long text, DMA tail, bus handoff");
 }
 '''

@@ -161,51 +161,21 @@ void ILI9341_DrawRect(uint16_t x,
                       uint16_t thickness,
                       uint16_t color)
 {
-    uint16_t px;
-
-    if ((width == 0) || (height == 0) || (thickness == 0))
+    if (!width || !height || !thickness ||
+        (uint32_t)x + width > DISPWIDTH || (uint32_t)y + height > DISPHEIGHT)
         return;
 
-    if ((x + width) > DISPWIDTH)
+    /* Outlines must preserve their interior, including a light background,
+       labels and previously drawn content. Never assume a black canvas. */
+    if ((uint32_t)thickness * 2 >= width || (uint32_t)thickness * 2 >= height) {
+        ILI9341_FillRect(x, y, width, height, color);
         return;
-
-    if ((y + height) > DISPHEIGHT)
-        return;
-
-    ILI9341_SetAddress(
-        x,
-        y,
-        x + width - 1,
-        y + height - 1
-    );
-
-    DC_HIGH();
-    CS_LOW();
-
-    for (uint16_t row = 0; row < height; row++)
-    {
-        for (uint16_t col = 0; col < width; col++)
-        {
-            if ((row < thickness) ||
-                (row >= (height - thickness)) ||
-                (col < thickness) ||
-                (col >= (width - thickness)))
-            {
-                px = color;
-            }
-            else
-            {
-                px = BLACK;
-            }
-
-            ILI9341_SPI_Send(px >> 8);
-            ILI9341_SPI_Send(px & 0xFF);
-        }
     }
-
-    while (LL_SPI_IsActiveFlag_BSY(SPI1));
-
-    CS_HIGH();
+    ILI9341_FillRect(x, y, width, thickness, color);
+    ILI9341_FillRect(x, y + height - thickness, width, thickness, color);
+    ILI9341_FillRect(x, y + thickness, thickness, height - 2 * thickness, color);
+    ILI9341_FillRect(x + width - thickness, y + thickness,
+                     thickness, height - 2 * thickness, color);
 }
 
 // Display initialisation
@@ -484,49 +454,9 @@ void ILI9341_DrawUpArrow(uint16_t cx,
                          uint16_t top,
                          uint16_t color)
 {
-    const uint16_t width  = 35;
-    const uint16_t height = 18;
-    uint16_t left = cx - (width / 2);
-
-    ILI9341_SetAddress(
-        left,
-        top,
-        left + width - 1,
-        top + height - 1
-    );
-
-    DC_HIGH();
-    CS_LOW();
-
-    for (uint16_t row = 0; row < height; row++)
-    {
-        uint16_t half_width = row;
-
-        for (uint16_t col = 0; col < width; col++)
-        {
-            int16_t dx =
-                (int16_t)col - (int16_t)(width / 2);
-
-            uint16_t px;
-
-            if ((dx >= -(int16_t)half_width) &&
-                (dx <=  (int16_t)half_width))
-            {
-                px = color;
-            }
-            else
-            {
-                px = BLACK;
-            }
-
-            ILI9341_SPI_Send(px >> 8);
-            ILI9341_SPI_Send(px & 0xFF);
-        }
-    }
-
-    while (LL_SPI_IsActiveFlag_BSY(SPI1));
-
-    CS_HIGH();
+    /* Draw only the triangle; leave its surrounding pixels untouched. */
+    for (uint16_t row = 0; row < 18; ++row)
+        ILI9341_FillRect(cx - row, top + row, row * 2 + 1, 1, color);
 }
 
 

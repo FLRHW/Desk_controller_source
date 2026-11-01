@@ -57,6 +57,7 @@ void ILI9341_FillRect(uint16_t x,
                       uint16_t height,
                       uint16_t color);
 
+/* Draw only the outline, preserving all pixels inside it. */
 void ILI9341_DrawRect(uint16_t x,
                       uint16_t y,
                       uint16_t width,
@@ -92,3 +93,4 @@ void ILI9341_DrawStringD(uint16_t x, uint16_t y, const char* str, uint16_t color
 void uDMA1_Channel2_IRQHandler(void);
 
 #endif /* INC_ILI9341_DRIVER_H_ */
+

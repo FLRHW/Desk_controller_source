@@ -4,18 +4,18 @@
 uint16_t Settings_Colour(unsigned index)
 {
     static const uint16_t colours[SETTINGS_COLOUR_COUNT] = {
-        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFC00, 0xFC18, 0x0410, 0x001F, 0x07E0, 0x801F, 0x0000, 0x8200,
-        0xF800, 0xF81F, 0x8000
+        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFC00, 0xF81F,
+        0x630C, 0x001F, 0x07E0, 0x801F, 0x0000, 0xF800
     };
     return colours[index < SETTINGS_COLOUR_COUNT ? index : 0];
 }
 
 unsigned Settings_PaletteIndex(unsigned position)
 {
-    /* Warm reds/oranges -> yellow -> green/teal -> blues -> purple/pink.
-       Neutral black, grey and white follow the hue sequence. */
+    /* Three rows of four, matching the reference: magenta/red/orange/yellow,
+       green/cyan/blue/violet, then black/dark grey/light grey/white. */
     static const uint8_t order[SETTINGS_COLOUR_COUNT] = {
-        14, 12, 11, 4, 2, 8, 6, 3, 7, 9, 13, 5, 10, 0, 1
+        5, 11, 4, 2, 8, 3, 7, 9, 10, 6, 0, 1
     };
     return order[position < SETTINGS_COLOUR_COUNT ? position : 0];
 }

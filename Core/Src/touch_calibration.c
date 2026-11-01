@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 7U
+#define CONFIG_VERSION 8U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
@@ -189,17 +189,21 @@ static bool latest_config(ConfigRecord *record)
             record->settings.value_colour_index = 8;
             record->settings.light_mode = 0;
         }
-        if (record->version < 7U) {
-            /* Version 6 required this reserved byte to be zero. New palettes
-               replace mint/lime, silver and gold; retain the closest old hue. */
+        if (record->version < 8U) {
+            /* First migrate the former 15-colour palette, then reduce it to
+               the reference's twelve colours. Mode and all other fields stay. */
             if (record->version == 6U && record->settings.light_mode) continue;
-            static const uint8_t migrated[15] = {0,1,2,3,4,5,8,7,8,9,0,2,12,13,8};
+            static const uint8_t before_v7[15] = {0,1,2,3,4,5,8,7,8,9,0,2,12,13,8};
+            static const uint8_t before_v8[15] = {0,1,2,3,4,5,3,7,8,9,10,4,11,5,11};
+            bool valid = true;
             for (unsigned role = 0; role < THEME_ROLES; ++role) {
                 unsigned index = Settings_ThemeIndex(&record->settings, (ThemeRole)role);
-                if (index >= 15U) break; /* Settings_Error rejects the record. */
-                Settings_SetTheme(&record->settings, (ThemeRole)role, migrated[index]);
+                if (index >= 15U) { valid = false; break; }
+                if (record->version < 7U) index = before_v7[index];
+                Settings_SetTheme(&record->settings, (ThemeRole)role, before_v8[index]);
             }
-            record->settings.light_mode = 0;
+            if (!valid) continue;
+            if (record->version < 7U) record->settings.light_mode = 0;
         }
         if (Settings_Error(&record->settings) == NULL) return true;
     }

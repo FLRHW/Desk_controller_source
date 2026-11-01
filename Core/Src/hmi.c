@@ -587,14 +587,13 @@ static void edit_colour(DeviceSettings *draft, ThemeRole role)
         ILI9341_FillScreen(ui_background);
         ILI9341_DrawStringNoDMA(8, 2, theme_names[role], ui_text, ui_background);
         ILI9341_DrawStringNoDMA(220, 2, "123", ui_value, ui_background);
-        /* Five columns by three rows: no labels or palette page switching.
-           Each 56x44 target is separated by a seven/six-pixel gutter. */
+        /* Four columns by three rows, with 70x44 touch targets and gutters. */
         for (unsigned i = 0; i < SETTINGS_COLOUR_COUNT; ++i) {
             unsigned index = Settings_PaletteIndex(i);
-            uint16_t x = 6 + (i % 5) * 63, y = 40 + (i / 5) * 50;
-            ILI9341_DrawRect(x, y, 56, 44, index == selected ? 3 : 1,
+            uint16_t x = 8 + (i % 4) * 78, y = 40 + (i / 4) * 50;
+            ILI9341_DrawRect(x, y, 70, 44, index == selected ? 3 : 1,
                              index == selected ? ui_highlight : ui_box);
-            ILI9341_FillRect(x + 5, y + 5, 46, 34, Settings_Colour(index));
+            ILI9341_FillRect(x + 5, y + 5, 60, 34, Settings_Colour(index));
         }
         text_button(4, 194, 100, 46, "BACK", ui_box);
         text_button(216, 194, 100, 46, "OK", ui_box);
@@ -604,10 +603,10 @@ static void edit_colour(DeviceSettings *draft, ThemeRole role)
             if (x >= 4 && x < 104) { apply_theme(draft); return; }
             if (x >= 216 && x < 316) { *draft = preview; return; }
         }
-        if (x < 6 || y < 40) continue;
-        unsigned col = (x - 6) / 63, row = (y - 40) / 50;
-        unsigned index = row * 5 + col;
-        if (col < 5 && row < 3 && (x - 6) % 63 < 56 && (y - 40) % 50 < 44 && index < SETTINGS_COLOUR_COUNT)
+        if (x < 8 || y < 40) continue;
+        unsigned col = (x - 8) / 78, row = (y - 40) / 50;
+        unsigned index = row * 4 + col;
+        if (col < 4 && row < 3 && (x - 8) % 78 < 70 && (y - 40) % 50 < 44 && index < SETTINGS_COLOUR_COUNT)
             selected = Settings_PaletteIndex(index);
     }
 }

@@ -32,9 +32,9 @@ static void labels(const char *s){
        strstr(s,"OUTSIDE LIMITS") || strcmp(s,"FLASH SAVE FAILED")==0)++errors;
     if(recover_save && strcmp(s,"FLASH SAVE FAILED")==0)fail_after=-1;
 }
-static const unsigned palette_order[15]={14,12,11,4,2,8,6,3,7,9,13,5,10,0,1};
+static const unsigned palette_order[12]={5,11,4,2,8,3,7,9,10,6,0,1};
 static void swatch(unsigned index){
-    for(unsigned i=0;i<15;++i)if(palette_order[i]==index){tap(34+(i%5)*63,62+(i/5)*50);return;}
+    for(unsigned i=0;i<12;++i)if(palette_order[i]==index){tap(43+(i%4)*78,62+(i/4)*50);return;}
     assert(0);
 }
 static void key(unsigned index){tap(43+(index%4)*78,95+(index/4)*39);}
@@ -234,6 +234,18 @@ int main(void){
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
     assert(TouchCal_SaveSettings(&cal,&s));
 
+    /* Version 7 keeps the light-mode bit and maps removed colours safely. */
+    uint8_t v7[128];memcpy(v7,v6,128);version=7;memcpy(v7+4,&version,4);
+    previous.colour_index=12;previous.text_colour_index=13;
+    previous.highlight_colour_index=14;previous.value_colour_index=6;previous.light_mode=1;
+    memcpy(v7+48,&previous,32);crc=record_crc(v7,112);memcpy(v7+112,&crc,4);
+    memset(flash+128,255,1920);memcpy(flash+128,v7,128);
+    assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==11 && loaded.text_colour_index==5 &&
+           loaded.highlight_colour_index==11 && loaded.value_colour_index==3 && loaded.light_mode &&
+           loaded.counts_per_cm_centi==2100000 && loaded.counts_configured && loaded.saver_seconds==37);
+    assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+    assert(TouchCal_SaveSettings(&cal,&s));
+
     /* Select a palette colour, confirm into the draft, save, and reboot. */
     clear_events();tap(20,20);option(11);tap(30,64);swatch(1);tap(260,217);tap(260,217);tap(260,217);run_ui();
     assert(errors==0 && palette_colour==Settings_Colour(1) && ready_colour==Settings_Colour(1));
@@ -246,7 +258,7 @@ int main(void){
     clear_events();tap(20,20);option(11);tap(30,64);swatch(2);tap(260,217);tap(260,217);tap(40,217);run_ui();
     assert(ready_colour==Settings_Colour(1) && TouchCal_LoadSettings(&loaded) && loaded.colour_index==1);
     /* Original palette indices remain stable; horizontal/vertical gutters do not select. */
-    clear_events();tap(20,20);option(11);tap(30,64);swatch(7);tap(64,62);tap(34,86);tap(260,217);tap(260,217);tap(260,217);run_ui();
+    clear_events();tap(20,20);option(11);tap(30,64);swatch(7);tap(82,62);tap(43,86);tap(260,217);tap(260,217);tap(260,217);run_ui();
     assert(errors==0 && ready_colour==Settings_Colour(7) &&
            TouchCal_LoadSettings(&loaded) && loaded.colour_index==7);
 
@@ -255,7 +267,7 @@ int main(void){
     tap(30,140);swatch(2);tap(260,217); /* TEXT yellow. */
     tap(160,217);tap(30,64); /* Theme page 2, HIGHLIGHTS. */
     swatch(9);tap(260,217); /* HIGHLIGHTS violet. */
-    tap(30,140);swatch(10);tap(260,217); /* VALUES silver. */
+    tap(30,140);swatch(10);tap(260,217); /* VALUES black (adaptive neutral ink). */
     tap(260,217);tap(260,217);run_ui();
     assert(TouchCal_LoadSettings(&loaded) && loaded.colour_index==7 && loaded.text_colour_index==2 &&
            loaded.highlight_colour_index==9 && loaded.value_colour_index==10);
@@ -276,8 +288,8 @@ int main(void){
     assert(!Settings_SetTheme(&loaded,THEME_TEXT,SETTINGS_COLOUR_COUNT));
     assert(TouchCal_SaveSettings(&cal,&loaded));
 
-    /* All fifteen swatches are selectable directly, with no palette NEXT or names. */
-    assert(SETTINGS_COLOUR_COUNT==15 && Settings_Colour(12)==RED);
+    /* All twelve swatches are selectable directly, with no palette NEXT or names. */
+    assert(SETTINGS_COLOUR_COUNT==12 && Settings_Colour(11)==RED);
     for(unsigned i=0;i<SETTINGS_COLOUR_COUNT;++i){
         clear_events();tap(20,20);option(11);tap(30,64);
         swatch(i);
@@ -289,12 +301,13 @@ int main(void){
 
     /* Palette permutation is exhaustive and independent of saved IDs. */
     unsigned seen=0;
-    for(unsigned i=0;i<15;++i){
+    for(unsigned i=0;i<12;++i){
         assert(Settings_PaletteIndex(i)==palette_order[i]);
         assert(!(seen & (1U<<palette_order[i])));seen|=1U<<palette_order[i];
     }
-    assert(seen==0x7fff && Settings_Colour(palette_order[12])==BLACK &&
-           Settings_Colour(palette_order[13])==0xbdf7 && Settings_Colour(palette_order[14])==WHITE);
+    assert(seen==0xfff && Settings_Colour(palette_order[8])==BLACK &&
+           Settings_Colour(palette_order[9])==0x630c && Settings_Colour(palette_order[10])==0xbdf7 &&
+           Settings_Colour(palette_order[11])==WHITE);
     /* Light-mode preview/BACK and menu Cancel never persist the mode. */
     writes_before=programs;
     clear_events();tap(20,20);option(11);tap(160,217);tap(160,217);tap(30,64);
@@ -426,7 +439,7 @@ if __name__ == '__main__':
     source = source.replace('void ILI9341_DrawRect(', 'static uint16_t ready_colour, palette_colour, text_colour, value_colour, normal_box;\nvoid ILI9341_DrawRect(')
     source = source.replace(
         '{assert(x+w<=320 && y+h<=240);}',
-        '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);if(w==66 && h==74)ready_colour=c;if(w==56 && h==44 && t==1)palette_colour=c;if(w==312 || (w==56 && h==44 && t==1))normal_box=c;if(w==100 && x==216)assert(c==normal_box);}')
+        '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);if(w==66 && h==74)ready_colour=c;if(w==70 && h==44 && t==1)palette_colour=c;if(w==312 || (w==70 && h==44 && t==1))normal_box=c;if(w==100 && x==216)assert(c==normal_box);}')
     source = source.replace('if(strcmp(s,"90 cm")==0){', 'if(strcmp(s,"90 cm")==0){value_colour=c;ready_background=b;assert(b==screen_background);')
     source = source.replace('void ILI9341_FillRect(', 'static unsigned custom_highlights;\nvoid ILI9341_FillRect(')
     source = source.replace('if(step<0 && ready_count && c==GREEN)++green;', 'if(step<0 && ready_count && c==GREEN)++green;\n    if(c==Settings_Colour(9))++custom_highlights;')

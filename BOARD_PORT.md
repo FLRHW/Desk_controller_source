@@ -65,7 +65,7 @@ raise speed, encoder scale, UI colours, screensaver, encoder test, then motor te
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
 | Screensaver | Idle time 10–300 s; blank, bouncing box, drifting rain or stars | 60 s / blank |
-| UI colours | Independent boxes, text, highlights and values; 15-colour palette; Light/Dark mode | Grey / white / green / green; Dark |
+| UI colours | Independent boxes, text, highlights and values; 12-colour palette; Light/Dark mode | Grey / white / green / green; Dark |
 | Encoder scale | 0.10–1,000,000.00 decoded counts/cm, steps of 0.01 | NOT SET |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
@@ -106,13 +106,10 @@ TEXT (labels, headings, hints and units), HIGHLIGHTS (pressed and selected state
 and VALUES (numeric readings). Two large rows per page retain the existing touch
 area; NEXT switches pages. Page 3 has DISPLAY MODE: tap its large row to
 toggle LIGHT/DARK, preview immediately, then OK and menu SAVE to persist. BACK
-or menu CANCEL restores the previous draft or saved mode. Each role offers 15
-unlabelled swatches on one screen (five columns by three rows, 56×44 pixels per
-target with gutters). Swatches follow a warm-to-cool hue sequence, ending with
-black, grey and white.
-The palette has red/maroon, orange/brown, yellow, one bright green, teal, cyan,
-blue, violet, magenta and pink; mint/lime and the near-duplicate silver/gold
-shades have been replaced to spread the choices apart. Tap a swatch to
+or menu CANCEL restores the previous draft or saved mode. Each role offers 12
+unlabelled swatches on one screen: three rows of four, with 70×44 pixel targets
+and gutters. The rows match the reference: magenta/red/orange/yellow;
+green/cyan/blue/violet; black/dark grey/light grey/white. Tap a swatch to
 preview that role; the sample number previews VALUES. Palette OK accepts that
 role into the theme draft; BACK restores it. Theme OK accepts all roles into the
 menu draft; BACK discards the theme edits. Menu SAVE persists it; CANCEL restores
@@ -125,6 +122,12 @@ always use a black background and the full-strength saved BOXES colour.
 Fresh defaults are grey outlines,
 white text and green highlights/values. OK and SAVE use the normal BOXES outline
 colour when idle; HIGHLIGHTS marks selected swatches/types and pressed controls.
+
+Rectangle outlines and arrows preserve the pixels behind them. Earlier driver
+routines overwrote rectangle interiors and arrow surroundings with black,
+which broke the white background despite correct theme/text arguments. Actual
+SPI-stream pixel tests now cover white and black backgrounds, preserved content,
+both arrows, all three text paths and degenerate rectangle thicknesses.
 
 SCREENSAVER opens timeout and type settings. Time uses the normal keypad (whole
 seconds, 10–300); type offers BLANK, BOUNCE, RAIN and STARS. Each picker uses
@@ -181,7 +184,9 @@ retain their old accent for boxes and text, with green highlights and values;
 version-5 counts/cm and its configured flag are preserved. Version 7 uses the former reserved byte for Light/Dark mode, defaulting older
 records to Dark, and migrates replaced palette entries to nearby hues (mint/lime
 to green, silver to grey, gold to yellow). Other palette IDs keep their role,
-independent of the new visual order. New saves use version 7 in
+independent of the new visual order. Version 8 reduces the palette to twelve
+reference colours, mapping removed shades to nearby retained colours while
+preserving the Light/Dark bit and all other settings. New saves use version 8 in
 the same 128-byte slots. Normal boot only reads flash. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
