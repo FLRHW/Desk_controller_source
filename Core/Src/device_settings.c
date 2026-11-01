@@ -3,9 +3,11 @@
 
 uint16_t Settings_Colour(unsigned index)
 {
+    /* Panel palette tuning: lighter greys, a more yellow orange, and a tiny
+       blue addition to red to try a cooler appearance on the fitted panel. */
     static const uint16_t colours[SETTINGS_COLOUR_COUNT] = {
-        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFC00, 0xF81F,
-        0x630C, 0x001F, 0x07E0, 0x801F, 0x0000, 0xF800
+        0xD6BA, 0xFFFF, 0xFFE0, 0x07FF, 0xFD40, 0xF81F,
+        0x8410, 0x001F, 0x07E0, 0x801F, 0x0000, 0xF802
     };
     return colours[index < SETTINGS_COLOUR_COUNT ? index : 0];
 }

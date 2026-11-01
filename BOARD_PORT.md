@@ -124,6 +124,13 @@ Fresh defaults are grey outlines,
 white text and green highlights/values. OK and SAVE use the normal BOXES outline
 colour when idle; HIGHLIGHTS marks selected swatches/types and pressed controls.
 
+The greys are tuned lighter for the fitted panel: dark grey RGB565 0x8410
+(approximately RGB 132/130/132), light grey 0xD6BA (214/215/214). Orange 0xFD40
+(255/170/0) shifts toward yellow. The red swatch uses 0xF802 (255/0/16): a small
+blue bias to counter the reported orange appearance of pure red on this panel.
+This is a palette adjustment; panel gamma, orientation and fault-red constants
+are unchanged. Existing colour selections keep the same saved palette IDs.
+
 Rectangle outlines and arrows preserve the pixels behind them. Earlier driver
 routines overwrote rectangle interiors and arrow surroundings with black,
 which broke the white background despite correct theme/text arguments. Actual

@@ -43,7 +43,7 @@
 #define MENU_W      50
 #define MENU_H      50
 
-static uint16_t ui_box = 0xBDF7, ui_text = WHITE, ui_highlight = GREEN, ui_value = GREEN, ui_background = BLACK;
+static uint16_t ui_box = 0xD6BA, ui_text = WHITE, ui_highlight = GREEN, ui_value = GREEN, ui_background = BLACK;
 
 static void apply_theme(const DeviceSettings *s)
 {

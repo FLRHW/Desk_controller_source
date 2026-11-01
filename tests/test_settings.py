@@ -74,7 +74,7 @@ int main(void){
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
     assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
     DeviceSettings s,loaded;Settings_Default(&s);assert(Settings_Error(&s)==NULL);
-    assert(s.colour_index==0 && Settings_Colour(0)==0xbdf7);
+    assert(s.colour_index==0 && Settings_Colour(0)==0xd6ba);
     s.colour_index=SETTINGS_COLOUR_COUNT;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
     assert(s.saver_seconds==60 && s.saver_type==0);
     uint32_t value;
@@ -289,7 +289,7 @@ int main(void){
     assert(TouchCal_SaveSettings(&cal,&loaded));
 
     /* All twelve swatches are selectable directly, with no palette NEXT or names. */
-    assert(SETTINGS_COLOUR_COUNT==12 && Settings_Colour(11)==RED);
+    assert(SETTINGS_COLOUR_COUNT==12 && Settings_Colour(11)==0xf802);
     for(unsigned i=0;i<SETTINGS_COLOUR_COUNT;++i){
         clear_events();tap(20,20);option(11);tap(30,64);
         swatch(i);
@@ -306,7 +306,7 @@ int main(void){
         assert(!(seen & (1U<<palette_order[i])));seen|=1U<<palette_order[i];
     }
     assert(seen==0xfff && Settings_Colour(palette_order[8])==BLACK &&
-           Settings_Colour(palette_order[9])==0x630c && Settings_Colour(palette_order[10])==0xbdf7 &&
+           Settings_Colour(palette_order[9])==0x8410 && Settings_Colour(palette_order[10])==0xd6ba &&
            Settings_Colour(palette_order[11])==WHITE);
     /* Light-mode preview/BACK and menu Cancel never persist the mode. */
     writes_before=programs;
@@ -338,8 +338,8 @@ int main(void){
     /* Every role must render the selected full-strength RGB565 swatch in
        both modes; compare actual HMI output against independent constants. */
     static const uint16_t expected_ink[2][12]={
-        {0xbdf7,0xffff,0xffe0,0x07ff,0xfc00,0xf81f,0x630c,0x001f,0x07e0,0x801f,0xffff,0xf800},
-        {0xbdf7,0x0000,0xffe0,0x07ff,0xfc00,0xf81f,0x630c,0x001f,0x07e0,0x801f,0x0000,0xf800}
+        {0xd6ba,0xffff,0xffe0,0x07ff,0xfd40,0xf81f,0x8410,0x001f,0x07e0,0x801f,0xffff,0xf802},
+        {0xd6ba,0x0000,0xffe0,0x07ff,0xfd40,0xf81f,0x8410,0x001f,0x07e0,0x801f,0x0000,0xf802}
     };
     DeviceSettings theme_before=loaded;
     for(unsigned mode=0;mode<2;++mode){

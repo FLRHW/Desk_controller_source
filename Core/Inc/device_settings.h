@@ -14,7 +14,7 @@ typedef struct {
     uint16_t raise_current_da, lower_current_da; /* Tenths of an amp; 1..50 means 0.1..5.0 A. */
     uint16_t min_cm, max_cm, memory_cm[3];
     uint8_t lower_pct, raise_pct;
-    uint32_t colour_index; /* Palette index; zero preserves the original grey. */
+    uint32_t colour_index; /* Palette index; zero selects light grey. */
     uint16_t saver_seconds; /* 10..300 seconds without touch. */
     uint8_t saver_type; /* Blank, bounce, rain, stars. */
     uint8_t counts_configured; /* Scale explicitly set in counts/cm. */
