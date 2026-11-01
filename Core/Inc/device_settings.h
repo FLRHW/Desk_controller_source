@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SETTINGS_COLOUR_COUNT 12U
+#define SETTINGS_COLOUR_COUNT 15U
 #define SETTINGS_SAVER_TYPES 4U
 #define SETTINGS_TEXT_CAPACITY 11U /* 1000000.00 plus terminator. */
 #define SETTINGS_SCALE_MIN_CENTI 10U

@@ -65,7 +65,7 @@ raise speed, encoder scale, UI colours, screensaver, encoder test, then motor te
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
 | Screensaver | Idle time 10–300 s; blank, bouncing box, drifting rain or stars | 60 s / blank |
-| UI colours | Independent boxes, text, highlights and values; 12-colour palette | Grey / white / green / green |
+| UI colours | Independent boxes, text, highlights and values; 15-colour palette | Grey / white / green / green |
 | Encoder scale | 0.10–1,000,000.00 decoded counts/cm, steps of 0.01 | NOT SET |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
@@ -104,14 +104,16 @@ is not marked configured until accepted and saved. Manual hold-to-run is unchang
 UI COLOURS opens four independent roles: BOXES (outlines, arrows and gear),
 TEXT (labels, headings, hints and units), HIGHLIGHTS (pressed and selected states),
 and VALUES (numeric readings). Two large rows per page retain the existing touch
-area; NEXT switches pages. Each role offers 12 large swatches across two pages,
-including the original eight plus green, violet, silver and gold. Tap a swatch to
+area; NEXT switches pages. Each role offers 15 unlabelled swatches on one screen
+(five columns by three rows, 56×44 pixels per target with gutters). The original
+12 colours keep their saved indices; red, magenta and lime fill the new spaces. Tap a swatch to
 preview that role; the sample number previews VALUES. Palette OK accepts that
 role into the theme draft; BACK restores it. Theme OK accepts all roles into the
 menu draft; BACK discards the theme edits. Menu SAVE persists it; CANCEL restores
 the saved theme. Background stays black, faults stay red and calibration crosses
 stay yellow. Screensaver animations use BOXES. Fresh defaults are grey outlines,
-white text and green highlights/values.
+white text and green highlights/values. OK and SAVE use the normal BOXES outline
+colour when idle; HIGHLIGHTS marks selected swatches/types and pressed controls.
 
 SCREENSAVER opens timeout and type settings. Time uses the normal keypad (whole
 seconds, 10–300); type offers BLANK, BOUNCE, RAIN and STARS. Each picker uses

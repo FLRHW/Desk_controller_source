@@ -576,41 +576,34 @@ static const char *theme_names[THEME_ROLES] = {"BOXES", "TEXT", "HIGHLIGHTS", "V
 
 static void edit_colour(DeviceSettings *draft, ThemeRole role)
 {
-    static const char *names[SETTINGS_COLOUR_COUNT] = {
-        "GREY", "WHITE", "YELLOW", "CYAN", "ORANGE", "PINK", "MINT", "BLUE",
-        "GREEN", "VIOLET", "SILVER", "GOLD"
-    };
     DeviceSettings preview = *draft;
-    unsigned selected = Settings_ThemeIndex(draft, role), page = selected / 8;
+    unsigned selected = Settings_ThemeIndex(draft, role);
     while (1) {
         Settings_SetTheme(&preview, role, selected);
         apply_theme(&preview);
         ILI9341_FillScreen(BLACK);
         ILI9341_DrawStringNoDMA(8, 2, theme_names[role], ui_text, BLACK);
         ILI9341_DrawStringNoDMA(220, 2, "123", ui_value, BLACK);
-        for (unsigned tile = 0; tile < 8 && page * 8 + tile < SETTINGS_COLOUR_COUNT; ++tile) {
-            unsigned i = page * 8 + tile;
-            uint16_t x = 8 + (tile % 4) * 78, y = 40 + (tile / 4) * 70;
-            ILI9341_DrawRect(x, y, 70, 62, i == selected ? 3 : 1,
+        /* Five columns by three rows: no labels or palette page switching.
+           Each 56x44 target is separated by a seven/six-pixel gutter. */
+        for (unsigned i = 0; i < SETTINGS_COLOUR_COUNT; ++i) {
+            uint16_t x = 6 + (i % 5) * 63, y = 40 + (i / 5) * 50;
+            ILI9341_DrawRect(x, y, 56, 44, i == selected ? 3 : 1,
                              i == selected ? ui_highlight : ui_box);
-            ILI9341_FillRect(x + 6, y + 6, 58, 20, Settings_Colour(i));
-            ILI9341_DrawStringNoDMA(x + (70 - strlen(names[i]) * CHARWIDTH) / 2,
-                                     y + 34, names[i], ui_text, BLACK);
+            ILI9341_FillRect(x + 5, y + 5, 46, 34, Settings_Colour(i));
         }
         text_button(4, 194, 100, 46, "BACK", ui_box);
-        text_button(110, 194, 100, 46, "NEXT", ui_box);
-        text_button(216, 194, 100, 46, "OK", ui_highlight);
+        text_button(216, 194, 100, 46, "OK", ui_box);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
         if (y >= 194 && y < 240) {
             if (x >= 4 && x < 104) { apply_theme(draft); return; }
-            if (x >= 110 && x < 210) { page = (page + 1) % ((SETTINGS_COLOUR_COUNT + 7) / 8); continue; }
             if (x >= 216 && x < 316) { *draft = preview; return; }
         }
-        if (x < 8 || y < 40) continue;
-        unsigned col = (x - 8) / 78, row = (y - 40) / 70;
-        unsigned index = page * 8 + row * 4 + col;
-        if (col < 4 && row < 2 && (x - 8) % 78 < 70 && (y - 40) % 70 < 62 && index < SETTINGS_COLOUR_COUNT)
+        if (x < 6 || y < 40) continue;
+        unsigned col = (x - 6) / 63, row = (y - 40) / 50;
+        unsigned index = row * 5 + col;
+        if (col < 5 && row < 3 && (x - 6) % 63 < 56 && (y - 40) % 50 < 44 && index < SETTINGS_COLOUR_COUNT)
             selected = index;
     }
 }
@@ -633,7 +626,7 @@ static void edit_theme(DeviceSettings *draft)
         }
         text_button(4, 194, 100, 46, "BACK", ui_box);
         text_button(110, 194, 100, 46, "NEXT", ui_box);
-        text_button(216, 194, 100, 46, "OK", ui_highlight);
+        text_button(216, 194, 100, 46, "OK", ui_box);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
         if (y >= 194 && y < 240) {
@@ -681,7 +674,7 @@ static void edit_saver_type(DeviceSettings *draft)
             text_button(4 + (i % 2) * 162, 40 + (i / 2) * 70, 150, 62,
                          saver_names[i], i == selected ? ui_highlight : ui_box);
         text_button(4, 194, 100, 46, "BACK", ui_box);
-        text_button(216, 194, 100, 46, "OK", ui_highlight);
+        text_button(216, 194, 100, 46, "OK", ui_box);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
         if (y >= 194 && y < 240) {
@@ -713,7 +706,7 @@ static void edit_saver(DeviceSettings *draft)
             if (!row) ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, "s", ui_text, BLACK);
         }
         text_button(4, 194, 100, 46, "BACK", ui_box);
-        text_button(216, 194, 100, 46, "OK", ui_highlight);
+        text_button(216, 194, 100, 46, "OK", ui_box);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
         if (y >= 194 && y < 240) {
@@ -1012,7 +1005,7 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
     }
     text_button(4, SETTINGS_FOOTER, 100, 46, "CANCEL", ui_box);
     text_button(110, SETTINGS_FOOTER, 100, 46, "NEXT", ui_box);
-    text_button(216, SETTINGS_FOOTER, 100, 46, "SAVE", ui_highlight);
+    text_button(216, SETTINGS_FOOTER, 100, 46, "SAVE", ui_box);
 }
 
 static void settings_menu(void)
