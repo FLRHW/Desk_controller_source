@@ -46,7 +46,7 @@ mapping; the final corner and center touches must be within 12 pixels of their
 targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
-After calibration, the normal UI appears and button borders turn green while
+After calibration, the normal UI appears and button borders use the chosen highlight colour while
 touched. Tapping and releasing the gear opens a eight-page settings menu with
 two options per page. Each option is 312 x 64 pixels, with a 12-pixel gap between
 rows; the footer buttons are 100 x 46 pixels along the bottom edge. There
@@ -65,7 +65,7 @@ raise speed, encoder scale, UI colours, screensaver, encoder test, then motor te
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
 | Screensaver | Idle time 10–300 s; blank, bouncing box, drifting rain or stars | 60 s / blank |
-| UI colours | Independent boxes, text, highlights and values; 15-colour palette | Grey / white / green / green |
+| UI colours | Independent boxes, text, highlights and values; 15-colour palette; Light/Dark mode | Grey / white / green / green; Dark |
 | Encoder scale | 0.10–1,000,000.00 decoded counts/cm, steps of 0.01 | NOT SET |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
@@ -77,7 +77,7 @@ example, typing `9000` into a height field stops at `90`. Partial decimals such
 as `0.` remain editable so `0.1` can be entered. Cross-field checks still run
 when saving the complete settings draft.
 
-All numeric menu rows right-align their green values to the same column, with
+All numeric menu rows right-align their numeric values to the same column, with
 a full character space before the shared unit column. The longest unit, cnt/cm,
 has six pixels of clearance before the button border. The encoder scale label is ENC SCALE.
 The scale is the number of decoded encoder increments per centimetre of actual
@@ -104,14 +104,25 @@ is not marked configured until accepted and saved. Manual hold-to-run is unchang
 UI COLOURS opens four independent roles: BOXES (outlines, arrows and gear),
 TEXT (labels, headings, hints and units), HIGHLIGHTS (pressed and selected states),
 and VALUES (numeric readings). Two large rows per page retain the existing touch
-area; NEXT switches pages. Each role offers 15 unlabelled swatches on one screen
-(five columns by three rows, 56×44 pixels per target with gutters). The original
-12 colours keep their saved indices; red, magenta and lime fill the new spaces. Tap a swatch to
+area; NEXT switches pages. Page 3 has DISPLAY MODE: tap its large row to
+toggle LIGHT/DARK, preview immediately, then OK and menu SAVE to persist. BACK
+or menu CANCEL restores the previous draft or saved mode. Each role offers 15
+unlabelled swatches on one screen (five columns by three rows, 56×44 pixels per
+target with gutters). Swatches follow a warm-to-cool hue sequence, ending with
+black, grey and white.
+The palette has red/maroon, orange/brown, yellow, one bright green, teal, cyan,
+blue, violet, magenta and pink; mint/lime and the near-duplicate silver/gold
+shades have been replaced to spread the choices apart. Tap a swatch to
 preview that role; the sample number previews VALUES. Palette OK accepts that
 role into the theme draft; BACK restores it. Theme OK accepts all roles into the
 menu draft; BACK discards the theme edits. Menu SAVE persists it; CANCEL restores
-the saved theme. Background stays black, faults stay red and calibration crosses
-stay yellow. Screensaver animations use BOXES. Fresh defaults are grey outlines,
+the saved theme. Dark mode uses a black background; light mode uses white with
+darker versions of the chosen hues. White text becomes black in light mode,
+and black foreground adapts to white in dark mode so neutral controls remain
+visible. Swatches always show their original colour. Faults stay red; calibration
+crosses are yellow on dark and blue on light. Blank/animated screensavers
+always use a black background and the full-strength saved BOXES colour.
+Fresh defaults are grey outlines,
 white text and green highlights/values. OK and SAVE use the normal BOXES outline
 colour when idle; HIGHLIGHTS marks selected swatches/types and pressed controls.
 
@@ -167,7 +178,10 @@ reinterpreted as counts/cm. Version 5 reuses the old reserved byte for the
 configured flag, without changing the record size. Version 6 adds independent
 text, highlight and value colours in previously unused padding. Versions 1–5
 retain their old accent for boxes and text, with green highlights and values;
-version-5 counts/cm and its configured flag are preserved. New saves use version 6 in
+version-5 counts/cm and its configured flag are preserved. Version 7 uses the former reserved byte for Light/Dark mode, defaulting older
+records to Dark, and migrates replaced palette entries to nearby hues (mint/lime
+to green, silver to grey, gold to yellow). Other palette IDs keep their role,
+independent of the new visual order. New saves use version 7 in
 the same 128-byte slots. Normal boot only reads flash. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.

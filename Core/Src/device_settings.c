@@ -4,10 +4,30 @@
 uint16_t Settings_Colour(unsigned index)
 {
     static const uint16_t colours[SETTINGS_COLOUR_COUNT] = {
-        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFD20, 0xFC9F, 0x87F0, 0x7DFF, 0x07E0, 0xB3FF, 0xC618, 0xFEA0,
-        0xF800, 0xF81F, 0xBFE0
+        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFC00, 0xFC18, 0x0410, 0x001F, 0x07E0, 0x801F, 0x0000, 0x8200,
+        0xF800, 0xF81F, 0x8000
     };
     return colours[index < SETTINGS_COLOUR_COUNT ? index : 0];
+}
+
+unsigned Settings_PaletteIndex(unsigned position)
+{
+    /* Warm reds/oranges -> yellow -> green/teal -> blues -> purple/pink.
+       Neutral black, grey and white follow the hue sequence. */
+    static const uint8_t order[SETTINGS_COLOUR_COUNT] = {
+        14, 12, 11, 4, 2, 8, 6, 3, 7, 9, 13, 5, 10, 0, 1
+    };
+    return order[position < SETTINGS_COLOUR_COUNT ? position : 0];
+}
+
+uint16_t Settings_ThemeColour(const DeviceSettings *s, ThemeRole role)
+{
+    uint16_t colour = Settings_Colour(Settings_ThemeIndex(s, role));
+    /* Keep the hue in light mode, using darker ink on the white background.
+       Pure white/black adapt so neutral controls cannot disappear. Swatches
+       themselves always show the original palette colour. */
+    if (s->light_mode) return colour == 0xffffU ? 0 : (colour & 0xf7deU) >> 1;
+    return colour ? colour : 0xffffU;
 }
 
 unsigned Settings_ThemeIndex(const DeviceSettings *s, ThemeRole role)
@@ -47,7 +67,7 @@ const char *Settings_Error(const DeviceSettings *s)
     if (s->saver_seconds < 10 || s->saver_seconds > 300 || s->saver_type >= SETTINGS_SAVER_TYPES)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
-        s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->theme_reserved) return "INVALID UI COLOUR";
+        s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->light_mode > 1) return "INVALID UI COLOUR";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
         s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
     if (s->counts_configured > 1 || s->counts_per_cm_centi < SETTINGS_SCALE_MIN_CENTI ||

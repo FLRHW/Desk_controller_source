@@ -18,7 +18,8 @@ typedef struct {
     uint16_t saver_seconds; /* 10..300 seconds without touch. */
     uint8_t saver_type; /* Blank, bounce, rain, stars. */
     uint8_t counts_configured; /* Scale explicitly set in counts/cm. */
-    uint8_t text_colour_index, highlight_colour_index, value_colour_index, theme_reserved;
+    uint8_t text_colour_index, highlight_colour_index, value_colour_index;
+    uint8_t light_mode; /* Zero: dark background. One: light background. */
 } DeviceSettings;
 
 typedef enum {
@@ -30,6 +31,9 @@ typedef enum { THEME_BOXES, THEME_TEXT, THEME_HIGHLIGHT, THEME_VALUES, THEME_ROL
 unsigned Settings_ThemeIndex(const DeviceSettings *s, ThemeRole role);
 bool Settings_SetTheme(DeviceSettings *s, ThemeRole role, unsigned index);
 uint16_t Settings_Colour(unsigned index);
+/* Swatch position is independent of persistent palette IDs. */
+unsigned Settings_PaletteIndex(unsigned position);
+uint16_t Settings_ThemeColour(const DeviceSettings *s, ThemeRole role);
 void Settings_Default(DeviceSettings *s);
 const char *Settings_Error(const DeviceSettings *s);
 uint32_t Settings_Get(const DeviceSettings *s, SettingField field);

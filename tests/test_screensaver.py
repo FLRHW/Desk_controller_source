@@ -23,8 +23,9 @@ int main(void){
     for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);
     assert(TouchCal_Build(&cal,raw,target));
     DeviceSettings s;Settings_Default(&s);s.saver_seconds=10;
+    for(unsigned mode=0;mode<2;++mode)
     for(unsigned type=0;type<SETTINGS_SAVER_TYPES;++type){
-        s.saver_type=type;assert(TouchCal_SaveSettings(&cal,&s));
+        s.light_mode=mode;s.saver_type=type;assert(TouchCal_SaveSettings(&cal,&s));
         tick=ready_at=0;step=-1;ready_count=0;goal=2;
         boot_hold=menu_test=0;animation_draws=menu_labels=saver_started=0;
         activity_at=type==3?9000:0;
@@ -36,12 +37,13 @@ int main(void){
         point_override=contact_point;pressed_override=raw_contact;label_override=check_label;
         if(setjmp(stop)==0)hmi_main();
         assert(ready_count==2 && saver_started==expected && ready_at>=wake_end);
+        assert(wake_background==(mode?WHITE:BLACK));
         assert(programs==16 && memcmp(saved_page,flash,2048)==0);
         assert(menu_labels==0); /* Neither press nor release activates the gear. */
         assert(type?animation_draws>0:animation_draws==0);
         if(type==2)assert(rain_coverage==((1ULL<<48)-1));
     }
-    puts("PASS: idle deadline/tick wrap, raw-contact reset, four savers, full-screen rain coverage, drawing bounds, long wake holds and no flash writes");
+    puts("PASS: idle deadline/tick wrap, raw-contact reset, four savers in both themes, full-screen rain coverage, drawing bounds, long wake holds and no flash writes");
 }
 '''
 
@@ -50,8 +52,9 @@ if __name__ == '__main__':
     source = source.replace('uint32_t HAL_GetTick(void){return tick;}',
         'static uint32_t clock_offset;uint32_t HAL_GetTick(void){return tick+clock_offset;}')
     source = source.replace('void ILI9341_FillScreen(uint16_t c){}',
-        'static uint32_t saver_started;static unsigned animation_draws;static uint64_t rain_coverage;'
-        'void ILI9341_FillScreen(uint16_t c){if(ready_count==1 && !saver_started && tick>=10000)saver_started=tick;}')
+        'static uint16_t wake_background;static uint32_t saver_started;static unsigned animation_draws;static uint64_t rain_coverage;'
+        'void ILI9341_FillScreen(uint16_t c){if(ready_count==1 && !saver_started && tick>=10000){assert(c==BLACK);saver_started=tick;}}')
+    source = source.replace('if(strcmp(s,"90 cm")==0){', 'if(strcmp(s,"90 cm")==0){wake_background=b;')
     source = source.replace('    assert(x+w<=320 && y+h<=240);',
         '    assert(x+w<=320 && y+h<=240);if(w==3 && (h==16 || h==4 || h==3))++animation_draws;'
         'if(w==3 && h==16 && c!=BLACK)for(unsigned row=y/40;row<=(y+h-1)/40;++row)'

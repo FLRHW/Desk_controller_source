@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 6U
+#define CONFIG_VERSION 7U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
@@ -114,7 +114,8 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, colour_index) == 20 &&
                offsetof(DeviceSettings, saver_seconds) == 24 &&
                offsetof(DeviceSettings, counts_configured) == 27 &&
-               offsetof(DeviceSettings, text_colour_index) == 28, "Legacy settings prefix changed");
+               offsetof(DeviceSettings, text_colour_index) == 28 &&
+               offsetof(DeviceSettings, light_mode) == 31, "Legacy settings prefix changed");
 _Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
 _Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
 
@@ -186,7 +187,19 @@ static bool latest_config(ConfigRecord *record)
             record->settings.text_colour_index = (uint8_t)record->settings.colour_index;
             record->settings.highlight_colour_index = 8;
             record->settings.value_colour_index = 8;
-            record->settings.theme_reserved = 0;
+            record->settings.light_mode = 0;
+        }
+        if (record->version < 7U) {
+            /* Version 6 required this reserved byte to be zero. New palettes
+               replace mint/lime, silver and gold; retain the closest old hue. */
+            if (record->version == 6U && record->settings.light_mode) continue;
+            static const uint8_t migrated[15] = {0,1,2,3,4,5,8,7,8,9,0,2,12,13,8};
+            for (unsigned role = 0; role < THEME_ROLES; ++role) {
+                unsigned index = Settings_ThemeIndex(&record->settings, (ThemeRole)role);
+                if (index >= 15U) break; /* Settings_Error rejects the record. */
+                Settings_SetTheme(&record->settings, (ThemeRole)role, migrated[index]);
+            }
+            record->settings.light_mode = 0;
         }
         if (Settings_Error(&record->settings) == NULL) return true;
     }
