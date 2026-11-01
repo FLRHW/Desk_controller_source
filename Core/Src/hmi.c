@@ -43,7 +43,15 @@
 #define MENU_W      50
 #define MENU_H      50
 
-static uint16_t ui_colour = 0xBDF7;
+static uint16_t ui_box = 0xBDF7, ui_text = WHITE, ui_highlight = GREEN, ui_value = GREEN;
+
+static void apply_theme(const DeviceSettings *s)
+{
+    ui_box = Settings_Colour(s->colour_index);
+    ui_text = Settings_Colour(s->text_colour_index);
+    ui_highlight = Settings_Colour(s->highlight_colour_index);
+    ui_value = Settings_Colour(s->value_colour_index);
+}
 static uint32_t ui_last_touch;
 static bool ui_idle_enabled;
 
@@ -56,7 +64,7 @@ static void draw_memory_button(uint16_t x,
         MEM_W,
         MEM_H,
         3,
-        ui_colour
+        ui_box
     );
 
     ILI9341_DrawStringScale(
@@ -64,7 +72,7 @@ static void draw_memory_button(uint16_t x,
         MEM_Y + 14,
         text,
         2,
-        ui_colour,
+        ui_text,
         BLACK
     );
 }
@@ -83,26 +91,26 @@ static void draw_menu_icon(void)
         MENU_W,
         MENU_H,
         3,
-        ui_colour
+        ui_box
     );*/
 
     /*
      * Gear teeth
      */
-    ILI9341_FillRect(cx - 3, cy - 16, 6, 7, ui_colour);  // top
-    ILI9341_FillRect(cx - 3, cy + 9,  6, 7, ui_colour);  // bottom
+    ILI9341_FillRect(cx - 3, cy - 16, 6, 7, ui_box);  // top
+    ILI9341_FillRect(cx - 3, cy + 9,  6, 7, ui_box);  // bottom
 
-    ILI9341_FillRect(cx - 16, cy - 3, 7, 6, ui_colour);  // left
-    ILI9341_FillRect(cx + 9,  cy - 3, 7, 6, ui_colour);  // right
+    ILI9341_FillRect(cx - 16, cy - 3, 7, 6, ui_box);  // left
+    ILI9341_FillRect(cx + 9,  cy - 3, 7, 6, ui_box);  // right
 
     /*
      * Diagonal teeth
      */
-    ILI9341_FillRect(cx - 12, cy - 12, 6, 6, ui_colour);
-    ILI9341_FillRect(cx + 6,  cy - 12, 6, 6, ui_colour);
+    ILI9341_FillRect(cx - 12, cy - 12, 6, 6, ui_box);
+    ILI9341_FillRect(cx + 6,  cy - 12, 6, 6, ui_box);
 
-    ILI9341_FillRect(cx - 12, cy + 6, 6, 6, ui_colour);
-    ILI9341_FillRect(cx + 6,  cy + 6, 6, 6, ui_colour);
+    ILI9341_FillRect(cx - 12, cy + 6, 6, 6, ui_box);
+    ILI9341_FillRect(cx + 6,  cy + 6, 6, 6, ui_box);
 
     /*
      * Gear body
@@ -113,7 +121,7 @@ static void draw_menu_icon(void)
         20,
         20,
         4,
-        ui_colour
+        ui_box
     );
 
     /*
@@ -137,20 +145,20 @@ static void draw_lift_button(void)
         RIGHT_W,
         RIGHT_H,
         3,
-		ui_colour
+		ui_box
     );
 
     ILI9341_DrawUpArrow(
         RIGHT_X + (RIGHT_W / 2),
         20,
-		ui_colour
+		ui_box
     );
 
     ILI9341_DrawStringNoDMA(
         RIGHT_X + 13,
         61,
         "LIFT",
-		ui_colour,
+		ui_text,
         BLACK
     );
 }
@@ -164,21 +172,21 @@ static void draw_lower_button(void)
         RIGHT_W,
         RIGHT_H,
         3,
-		ui_colour
+		ui_box
     );
 
     ILI9341_DrawStringNoDMA(
         RIGHT_X + 7,
         151,
         "LOWER",
-		ui_colour,
+		ui_text,
         BLACK
     );
 
     ILI9341_DrawDownArrow(
         RIGHT_X + (RIGHT_W / 2),
         196,
-		ui_colour
+		ui_box
     );
 }
 
@@ -211,7 +219,7 @@ static void draw_screen(void)
         60,
         "90 cm",
         3,
-        ui_colour,
+        ui_value,
         BLACK
     );
 
@@ -235,8 +243,8 @@ static void draw_screen(void)
 static void message(const char *line1, const char *line2)
 {
     ILI9341_FillScreen(BLACK);
-    ILI9341_DrawStringNoDMA(16, 80, line1, WHITE, BLACK);
-    ILI9341_DrawStringNoDMA(16, 115, line2, ui_colour, BLACK);
+    ILI9341_DrawStringNoDMA(16, 80, line1, ui_text, BLACK);
+    ILI9341_DrawStringNoDMA(16, 115, line2, ui_text, BLACK);
 }
 
 static bool wait_release(uint32_t timeout_ms)
@@ -258,9 +266,9 @@ static bool capture_target(unsigned step, uint16_t tx, uint16_t ty, uint16_t raw
     char progress[] = "POINT 1 OF 5";
     progress[6] = (char)('1' + step);
     ILI9341_FillScreen(BLACK);
-    ILI9341_DrawStringNoDMA(44, 53, "TOUCH THE CROSS", WHITE, BLACK);
-    ILI9341_DrawStringNoDMA(88, 83, progress, ui_colour, BLACK);
-    ILI9341_DrawStringNoDMA(71, 155, "HOLD STILL", ui_colour, BLACK);
+    ILI9341_DrawStringNoDMA(44, 53, "TOUCH THE CROSS", ui_text, BLACK);
+    ILI9341_DrawStringNoDMA(88, 83, progress, ui_text, BLACK);
+    ILI9341_DrawStringNoDMA(71, 155, "HOLD STILL", ui_text, BLACK);
     ILI9341_FillRect(tx - 10, ty - 1, 21, 3, YELLOW);
     ILI9341_FillRect(tx - 1, ty - 10, 3, 21, YELLOW);
     if (!wait_release(10000)) return false;
@@ -281,7 +289,7 @@ static bool capture_target(unsigned step, uint16_t tx, uint16_t ty, uint16_t raw
                 raw[0] = (uint16_t)(sx / count);
                 raw[1] = (uint16_t)(sy / count);
                 ILI9341_FillRect(16, 155, 288, 23, BLACK);
-                ILI9341_DrawStringNoDMA(44, 155, "RELEASE TO CONTINUE", GREEN, BLACK);
+                ILI9341_DrawStringNoDMA(44, 155, "RELEASE TO CONTINUE", ui_highlight, BLACK);
                 return wait_release(10000);
             }
         } else {
@@ -396,7 +404,7 @@ static void run_screensaver(void)
                                  36, 24, 2, BLACK);
                 a = (frame * 3) % 568; b = (frame * 2) % 432;
                 ILI9341_DrawRect(a <= 284 ? a : 568 - a, b <= 216 ? b : 432 - b,
-                                 36, 24, 2, ui_colour);
+                                 36, 24, 2, ui_box);
             } else if (ui_settings.saver_type == 2) {
                 /* Falling drops drift horizontally across the whole panel.
                    Erase all old trails before drawing any new ones, so nearby
@@ -404,18 +412,18 @@ static void run_screensaver(void)
                 for (unsigned i = 0; i < 16; ++i)
                     ILI9341_FillRect((i * 79 + old) % 318,
                         (i * 47 + old * (2 + i % 4)) % 225, 3, 16, BLACK);
-                uint16_t tail_colour = (ui_colour & 0xf7deU) >> 1;
+                uint16_t tail_colour = (ui_box & 0xf7deU) >> 1;
                 for (unsigned i = 0; i < 16; ++i) {
                     unsigned x = (i * 79 + frame) % 318;
                     unsigned y = (i * 47 + frame * (2 + i % 4)) % 225;
                     ILI9341_FillRect(x, y, 3, 16, tail_colour);
-                    ILI9341_FillRect(x, y + 12, 3, 4, ui_colour);
+                    ILI9341_FillRect(x, y + 12, 3, 4, ui_box);
                 }
             } else if (ui_settings.saver_type == 3) {
                 for (unsigned i = 0; i < 12; ++i) {
                     unsigned y = 5 + (i * 37) % 228, speed = 1 + i % 3;
                     ILI9341_FillRect((i * 71 + old * speed) % 317, y, 3, 3, BLACK);
-                    ILI9341_FillRect((i * 71 + frame * speed) % 317, y, 3, 3, ui_colour);
+                    ILI9341_FillRect((i * 71 + frame * speed) % 317, y, 3, 3, ui_box);
                 }
             }
             ++frame;
@@ -488,7 +496,7 @@ static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
     ILI9341_DrawRect(x, y, w, h, 1, color);
     unsigned width = (unsigned)strlen(label) * 11;
     ILI9341_DrawStringNoDMA(x + (w - width) / 2, y + (h - 23) / 2,
-                           label, color, BLACK);
+                           label, ui_text, BLACK);
 }
 
 static const char *field_names[SET_COUNT] = {
@@ -501,16 +509,16 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
     static const char *keys[16] = {"1","2","3","DEL","4","5","6","CLR",
                                     "7","8","9","OK","BACK","0",".",""};
     ILI9341_FillScreen(BLACK);
-    ILI9341_DrawStringNoDMA(8, 2, field_names[field], WHITE, BLACK);
-    ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? GREEN : WHITE, BLACK);
+    ILI9341_DrawStringNoDMA(8, 2, field_names[field], ui_text, BLACK);
+    ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? ui_highlight : ui_value, BLACK);
     const char *unit = field == SET_SAVER_TIME ? "s" : field == SET_ENCODER_SCALE ? "cnt/cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
-    ILI9341_DrawStringNoDMA(field == SET_ENCODER_SCALE ? 132 : 110, 27, unit, ui_colour, BLACK);
+    ILI9341_DrawStringNoDMA(field == SET_ENCODER_SCALE ? 132 : 110, 27, unit, ui_text, BLACK);
     const char *hint = field == SET_SAVER_TIME ? "10-300 SECONDS" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE) ? "0-100 PERCENT" : "0-180 cm";
-    ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : ui_colour, BLACK);
+    ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : ui_text, BLACK);
     for (unsigned i = 0; i < 16; ++i) {
         if (i == 15 || (i == 14 && Settings_Decimals(field) == 0)) continue;
-        text_button(8 + (i % 4) * 78, 78 + (i / 4) * 39, 70, 35, keys[i], ui_colour);
+        text_button(8 + (i % 4) * 78, 78 + (i / 4) * 39, 70, 35, keys[i], ui_box);
     }
 }
 
@@ -563,40 +571,79 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
     }
 }
 
-/* Palette selections preview immediately; only the menu SAVE writes flash. */
-static void edit_colour(DeviceSettings *draft)
+/* Preview is reversible at each level; only the parent menu SAVE writes flash. */
+static const char *theme_names[THEME_ROLES] = {"BOXES", "TEXT", "HIGHLIGHTS", "VALUES"};
+
+static void edit_colour(DeviceSettings *draft, ThemeRole role)
 {
     static const char *names[SETTINGS_COLOUR_COUNT] = {
-        "GREY", "WHITE", "YELLOW", "CYAN", "ORANGE", "PINK", "MINT", "BLUE"
+        "GREY", "WHITE", "YELLOW", "CYAN", "ORANGE", "PINK", "MINT", "BLUE",
+        "GREEN", "VIOLET", "SILVER", "GOLD"
     };
-    unsigned selected = draft->colour_index;
+    DeviceSettings preview = *draft;
+    unsigned selected = Settings_ThemeIndex(draft, role), page = selected / 8;
     while (1) {
-        ui_colour = Settings_Colour(selected);
+        Settings_SetTheme(&preview, role, selected);
+        apply_theme(&preview);
         ILI9341_FillScreen(BLACK);
-        ILI9341_DrawStringNoDMA(8, 2, "UI COLOUR", WHITE, BLACK);
-        for (unsigned i = 0; i < SETTINGS_COLOUR_COUNT; ++i) {
-            uint16_t x = 8 + (i % 4) * 78, y = 40 + (i / 4) * 70;
+        ILI9341_DrawStringNoDMA(8, 2, theme_names[role], ui_text, BLACK);
+        ILI9341_DrawStringNoDMA(220, 2, "123", ui_value, BLACK);
+        for (unsigned tile = 0; tile < 8 && page * 8 + tile < SETTINGS_COLOUR_COUNT; ++tile) {
+            unsigned i = page * 8 + tile;
+            uint16_t x = 8 + (tile % 4) * 78, y = 40 + (tile / 4) * 70;
             ILI9341_DrawRect(x, y, 70, 62, i == selected ? 3 : 1,
-                             i == selected ? GREEN : ui_colour);
+                             i == selected ? ui_highlight : ui_box);
             ILI9341_FillRect(x + 6, y + 6, 58, 20, Settings_Colour(i));
             ILI9341_DrawStringNoDMA(x + (70 - strlen(names[i]) * CHARWIDTH) / 2,
-                                     y + 34, names[i], ui_colour, BLACK);
+                                     y + 34, names[i], ui_text, BLACK);
         }
-        text_button(4, 194, 100, 46, "BACK", ui_colour);
-        text_button(216, 194, 100, 46, "OK", GREEN);
+        text_button(4, 194, 100, 46, "BACK", ui_box);
+        text_button(110, 194, 100, 46, "NEXT", ui_box);
+        text_button(216, 194, 100, 46, "OK", ui_highlight);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
         if (y >= 194 && y < 240) {
-            if (x >= 4 && x < 104) {
-                ui_colour = Settings_Colour(draft->colour_index);
-                return;
-            }
-            if (x >= 216 && x < 316) { draft->colour_index = selected; return; }
+            if (x >= 4 && x < 104) { apply_theme(draft); return; }
+            if (x >= 110 && x < 210) { page = (page + 1) % ((SETTINGS_COLOUR_COUNT + 7) / 8); continue; }
+            if (x >= 216 && x < 316) { *draft = preview; return; }
         }
         if (x < 8 || y < 40) continue;
         unsigned col = (x - 8) / 78, row = (y - 40) / 70;
-        if (col < 4 && row < 2 && (x - 8) % 78 < 70 && (y - 40) % 70 < 62)
-            selected = row * 4 + col;
+        unsigned index = page * 8 + row * 4 + col;
+        if (col < 4 && row < 2 && (x - 8) % 78 < 70 && (y - 40) % 70 < 62 && index < SETTINGS_COLOUR_COUNT)
+            selected = index;
+    }
+}
+
+static void edit_theme(DeviceSettings *draft)
+{
+    Motor_Stop();
+    DeviceSettings local = *draft;
+    unsigned page = 0;
+    while (1) {
+        apply_theme(&local);
+        ILI9341_FillScreen(BLACK);
+        ILI9341_DrawStringNoDMA(8, 5, page ? "UI COLOURS 2/2" : "UI COLOURS 1/2", ui_text, BLACK);
+        for (unsigned row = 0; row < 2; ++row) {
+            unsigned role = page * 2 + row;
+            unsigned y = 34 + row * 76;
+            ILI9341_DrawRect(4, y, 312, 64, 1, ui_box);
+            ILI9341_DrawStringNoDMA(14, y + 20, theme_names[role], ui_text, BLACK);
+            ILI9341_FillRect(265, y + 20, 33, 23, Settings_Colour(Settings_ThemeIndex(&local, role)));
+        }
+        text_button(4, 194, 100, 46, "BACK", ui_box);
+        text_button(110, 194, 100, 46, "NEXT", ui_box);
+        text_button(216, 194, 100, 46, "OK", ui_highlight);
+        uint16_t x, y;
+        if (!next_tap(&x, &y)) continue;
+        if (y >= 194 && y < 240) {
+            if (x >= 4 && x < 104) { apply_theme(draft); return; }
+            if (x >= 110 && x < 210) { page ^= 1; continue; }
+            if (x >= 216 && x < 316) { *draft = local; return; }
+        }
+        if (x < 4 || x >= 316 || y < 34) continue;
+        unsigned row = (y - 34) / 76;
+        if (row < 2 && (y - 34) % 76 < 64) edit_colour(&local, (ThemeRole)(page * 2 + row));
     }
 }
 
@@ -629,12 +676,12 @@ static void edit_saver_type(DeviceSettings *draft)
     unsigned selected = draft->saver_type;
     while (1) {
         ILI9341_FillScreen(BLACK);
-        ILI9341_DrawStringNoDMA(8, 2, "SCREENSAVER TYPE", WHITE, BLACK);
+        ILI9341_DrawStringNoDMA(8, 2, "SCREENSAVER TYPE", ui_text, BLACK);
         for (unsigned i = 0; i < SETTINGS_SAVER_TYPES; ++i)
             text_button(4 + (i % 2) * 162, 40 + (i / 2) * 70, 150, 62,
-                         saver_names[i], i == selected ? GREEN : ui_colour);
-        text_button(4, 194, 100, 46, "BACK", ui_colour);
-        text_button(216, 194, 100, 46, "OK", GREEN);
+                         saver_names[i], i == selected ? ui_highlight : ui_box);
+        text_button(4, 194, 100, 46, "BACK", ui_box);
+        text_button(216, 194, 100, 46, "OK", ui_highlight);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
         if (y >= 194 && y < 240) {
@@ -653,20 +700,20 @@ static void edit_saver(DeviceSettings *draft)
     DeviceSettings local = *draft;
     while (1) {
         ILI9341_FillScreen(BLACK);
-        ILI9341_DrawStringNoDMA(8, 5, "SCREENSAVER", WHITE, BLACK);
+        ILI9341_DrawStringNoDMA(8, 5, "SCREENSAVER", ui_text, BLACK);
         for (unsigned row = 0; row < 2; ++row) {
             uint16_t top = SETTINGS_TOP + row * SETTINGS_PITCH;
             char time[SETTINGS_TEXT_CAPACITY];
             Settings_Format(SET_SAVER_TIME, local.saver_seconds, time);
             const char *value = row ? saver_names[local.saver_type] : time;
-            ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, ui_colour);
-            ILI9341_DrawStringNoDMA(14, top + 20, row ? "SAVER TYPE" : "SAVER TIME", WHITE, BLACK);
+            ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, ui_box);
+            ILI9341_DrawStringNoDMA(14, top + 20, row ? "SAVER TYPE" : "SAVER TIME", ui_text, BLACK);
             ILI9341_DrawStringNoDMA(SETTINGS_VALUE_RIGHT - CHARWIDTH * strlen(value),
-                                     top + 20, value, GREEN, BLACK);
-            if (!row) ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, "s", ui_colour, BLACK);
+                                     top + 20, value, ui_value, BLACK);
+            if (!row) ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, "s", ui_text, BLACK);
         }
-        text_button(4, 194, 100, 46, "BACK", ui_colour);
-        text_button(216, 194, 100, 46, "OK", GREEN);
+        text_button(4, 194, 100, 46, "BACK", ui_box);
+        text_button(216, 194, 100, 46, "OK", ui_highlight);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
         if (y >= 194 && y < 240) {
@@ -812,18 +859,18 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
         if (redraw) {
             Motor_Stop();
             ILI9341_FillScreen(BLACK);
-            ILI9341_DrawStringNoDMA(8, 2, motor_mode ? "MOTOR TEST" : "ENCODER TEST", WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(14, count_y, "COUNT", WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(14, rate_y, "cnt/s", WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(14, travel_y, "REL cm", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(8, 2, motor_mode ? "MOTOR TEST" : "ENCODER TEST", ui_text, BLACK);
+            ILI9341_DrawStringNoDMA(14, count_y, "COUNT", ui_text, BLACK);
+            ILI9341_DrawStringNoDMA(14, rate_y, "cnt/s", ui_text, BLACK);
+            ILI9341_DrawStringNoDMA(14, travel_y, "REL cm", ui_text, BLACK);
             if (motor_mode) {
-                text_button(4, 130, 150, 58, "RAISE", ui_colour);
-                text_button(166, 130, 150, 58, "LOWER", ui_colour);
+                text_button(4, 130, 150, 58, "RAISE", ui_box);
+                text_button(166, 130, 150, 58, "LOWER", ui_box);
                 old_raise = old_lower = old_zero = -1;
             }
-            text_button(4, 194, 100, 46, "ZERO", ui_colour);
-            text_button(110, 194, 100, 46, "SCALE", ui_colour);
-            text_button(216, 194, 100, 46, "BACK", ui_colour);
+            text_button(4, 194, 100, 46, "ZERO", ui_box);
+            text_button(110, 194, 100, 46, "SCALE", ui_box);
+            text_button(216, 194, 100, 46, "BACK", ui_box);
             old_count[0] = old_rate[0] = old_travel[0] = old_inputs[0] = old_direction[0] = '\0';
             redraw = false;
         }
@@ -865,19 +912,19 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
             travel[pos++] = '.'; travel[pos++] = '0' + (magnitude / 10) % 10;
             travel[pos++] = '0' + magnitude % 10; travel[pos] = '\0';
         }
-        if (strcmp(count, old_count)) { encoder_value(count_y, count, GREEN); strcpy(old_count, count); }
+        if (strcmp(count, old_count)) { encoder_value(count_y, count, ui_value); strcpy(old_count, count); }
         if (motor_mode) motor_test_poll(&touch);
-        if (strcmp(rate, old_rate)) { encoder_value(rate_y, rate, GREEN); strcpy(old_rate, rate); }
+        if (strcmp(rate, old_rate)) { encoder_value(rate_y, rate, ui_value); strcpy(old_rate, rate); }
         if (motor_mode) motor_test_poll(&touch);
         if (strcmp(travel, old_travel)) {
-            encoder_value(travel_y, travel, snapshot.ready && !snapshot.fault && draft->counts_configured ? GREEN : RED);
+            encoder_value(travel_y, travel, snapshot.ready && !snapshot.fault && draft->counts_configured ? ui_value : RED);
             strcpy(old_travel, travel);
         }
         if (motor_mode) motor_test_poll(&touch);
         if (strcmp(inputs, old_inputs)) {
             uint16_t input_x = motor_mode ? 187 : 8, input_y = motor_mode ? 2 : 28;
             ILI9341_FillRect(input_x, input_y, motor_mode ? 121 : 304, 23, BLACK);
-            ILI9341_DrawStringNoDMA(input_x, input_y, inputs, ui_colour, BLACK); strcpy(old_inputs, inputs);
+            ILI9341_DrawStringNoDMA(input_x, input_y, inputs, ui_text, BLACK); strcpy(old_inputs, inputs);
         }
         if (motor_mode) motor_test_poll(&touch);
         const char *direction = !snapshot.ready ? "NOT READY" : snapshot.fault ? "COUNT FAULT - ZERO" :
@@ -888,7 +935,7 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
         if (strcmp(direction, old_direction)) {
             uint16_t y = motor_mode ? 103 : 150;
             ILI9341_FillRect(8, y, 304, 23, BLACK);
-            ILI9341_DrawStringNoDMA(8, y, direction, snapshot.fault || motor.fault ? RED : ui_colour, BLACK);
+            ILI9341_DrawStringNoDMA(8, y, direction, snapshot.fault || motor.fault ? RED : ui_text, BLACK);
             strcpy(old_direction, direction);
         }
         if (motor_mode) {
@@ -896,16 +943,16 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
             bool raising = touch.candidate == TEST_RAISE && touch.stable >= 3;
             bool lowering = touch.candidate == TEST_LOWER && touch.stable >= 3;
             if ((int)raising != old_raise) {
-                text_button(4, 130, 150, 58, "RAISE", raising ? GREEN : ui_colour); old_raise = raising;
+                text_button(4, 130, 150, 58, "RAISE", raising ? ui_highlight : ui_box); old_raise = raising;
             }
             motor_test_poll(&touch);
             if ((int)lowering != old_lower) {
-                text_button(166, 130, 150, 58, "LOWER", lowering ? GREEN : ui_colour); old_lower = lowering;
+                text_button(166, 130, 150, 58, "LOWER", lowering ? ui_highlight : ui_box); old_lower = lowering;
             }
             motor_test_poll(&touch);
             bool zero = motor_test_stopped();
             if ((int)zero != old_zero) {
-                text_button(4, 194, 100, 46, "ZERO", zero ? ui_colour : (ui_colour & 0xf7deU) >> 1);
+                text_button(4, 194, 100, 46, "ZERO", zero ? ui_box : (ui_box & 0xf7deU) >> 1);
                 old_zero = zero;
             }
             motor_test_poll(&touch);
@@ -930,23 +977,23 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
     title[9] = (char)('1' + page);
     title[11] = (char)('0' + SETTINGS_PAGES);
     ILI9341_DrawStringNoDMA(8, 5, error ? error : title,
-                           error ? RED : WHITE, BLACK);
+                           error ? RED : ui_text, BLACK);
     unsigned first = page * SETTINGS_ROWS;
     for (unsigned row = 0; row < SETTINGS_ROWS && first + row < SETTINGS_OPTIONS; ++row) {
         unsigned option = first + row;
         uint16_t top = SETTINGS_TOP + row * SETTINGS_PITCH;
-        ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, ui_colour);
+        ILI9341_DrawRect(4, top, 312, SETTINGS_HEIGHT, 1, ui_box);
         SettingField field = menu_order[option];
         if (field == SET_COUNT) {
-            ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", ui_text, BLACK);
         } else if (field == MENU_MOTOR) {
-            ILI9341_DrawStringNoDMA(14, top + 20, "MOTOR TEST", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, top + 20, "MOTOR TEST", ui_text, BLACK);
         } else if (field == MENU_ENCODER) {
-            ILI9341_DrawStringNoDMA(14, top + 20, "ENCODER TEST", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, top + 20, "ENCODER TEST", ui_text, BLACK);
         } else if (field == MENU_SAVER) {
-            ILI9341_DrawStringNoDMA(14, top + 20, "SCREENSAVER", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, top + 20, "SCREENSAVER", ui_text, BLACK);
         } else if (field == MENU_COLOUR) {
-            ILI9341_DrawStringNoDMA(14, top + 20, "UI COLOUR", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, top + 20, "UI COLOURS", ui_text, BLACK);
             ILI9341_FillRect(SETTINGS_VALUE_RIGHT - 33, top + 20, 33, 23,
                              Settings_Colour(draft->colour_index));
         } else {
@@ -955,17 +1002,17 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
             /* Use the same right edge and unit spacing on every menu page. */
             bool encoder = field == SET_ENCODER_SCALE;
             if (encoder && !draft->counts_configured) strcpy(value, "NOT SET");
-            ILI9341_DrawStringNoDMA(14, top + 20, encoder ? "ENC SCALE" : field_names[field], WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, top + 20, encoder ? "ENC SCALE" : field_names[field], ui_text, BLACK);
             ILI9341_DrawStringNoDMA(SETTINGS_VALUE_RIGHT - CHARWIDTH * strlen(value),
-                                      top + 20, value, GREEN, BLACK);
+                                      top + 20, value, ui_value, BLACK);
             ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, encoder ? "cnt/cm" :
                 Settings_Decimals(field) == 1 ? "A" :
-                (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", ui_colour, BLACK);
+                (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", ui_text, BLACK);
         }
     }
-    text_button(4, SETTINGS_FOOTER, 100, 46, "CANCEL", ui_colour);
-    text_button(110, SETTINGS_FOOTER, 100, 46, "NEXT", ui_colour);
-    text_button(216, SETTINGS_FOOTER, 100, 46, "SAVE", GREEN);
+    text_button(4, SETTINGS_FOOTER, 100, 46, "CANCEL", ui_box);
+    text_button(110, SETTINGS_FOOTER, 100, 46, "NEXT", ui_box);
+    text_button(216, SETTINGS_FOOTER, 100, 46, "SAVE", ui_highlight);
 }
 
 static void settings_menu(void)
@@ -975,7 +1022,7 @@ static void settings_menu(void)
     unsigned page = 0;
     const char *error = NULL;
     while (1) {
-        ui_colour = Settings_Colour(draft.colour_index);
+        apply_theme(&draft);
         draw_settings(page, &draft, error);
         uint16_t x, y;
         if (!next_tap(&x, &y)) continue;
@@ -1007,7 +1054,7 @@ static void settings_menu(void)
         else if (menu_order[option] == MENU_ENCODER) encoder_test(&draft, false);
         else if (menu_order[option] == MENU_MOTOR) encoder_test(&draft, true);
         else if (menu_order[option] == MENU_SAVER) edit_saver(&draft);
-        else if (menu_order[option] == MENU_COLOUR) edit_colour(&draft);
+        else if (menu_order[option] == MENU_COLOUR) edit_theme(&draft);
         else edit_setting(&draft, menu_order[option]);
         error = NULL;
     }
@@ -1023,7 +1070,7 @@ void hmi_main(void)
     bool ready = TouchCal_Load(&cal);
     if (ready) { Touch_SetCalibration(&cal); ui_calibration = cal; }
     TouchCal_LoadSettings(&ui_settings);
-    ui_colour = Settings_Colour(ui_settings.colour_index);
+    apply_theme(&ui_settings);
 
     /* Raw contact at startup offers recovery even if an old mapping is wrong. */
     if (ready && Touch_IsPressed()) {
@@ -1063,19 +1110,19 @@ void hmi_main(void)
                 Motor_Request(hit == 4 ? MOTOR_RAISE : MOTOR_LOWER,
                               hit == 4 ? ui_settings.raise_pct : ui_settings.lower_pct);
             if (stable >= 3 && hit != highlighted) {
-                highlight_button(highlighted, ui_colour);
+                highlight_button(highlighted, ui_box);
                 highlighted = hit;
-                highlight_button(highlighted, GREEN);
+                highlight_button(highlighted, ui_highlight);
             }
         } else if (!Touch_IsPressed()) {
             Motor_Release();
             if (++released >= 4) {
                 int action = highlighted;
-                highlight_button(highlighted, ui_colour);
+                highlight_button(highlighted, ui_box);
                 highlighted = candidate = -1; stable = released = 0;
                 if (action == 0) {
                     settings_menu();
-                    ui_colour = Settings_Colour(ui_settings.colour_index);
+                    apply_theme(&ui_settings);
                     draw_ready_screen();
                     motor_fault_shown = false;
                 }

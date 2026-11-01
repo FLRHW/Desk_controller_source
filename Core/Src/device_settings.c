@@ -4,15 +4,40 @@
 uint16_t Settings_Colour(unsigned index)
 {
     static const uint16_t colours[SETTINGS_COLOUR_COUNT] = {
-        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFD20, 0xFC9F, 0x87F0, 0x7DFF
+        0xBDF7, 0xFFFF, 0xFFE0, 0x07FF, 0xFD20, 0xFC9F, 0x87F0, 0x7DFF, 0x07E0, 0xB3FF, 0xC618, 0xFEA0
     };
     return colours[index < SETTINGS_COLOUR_COUNT ? index : 0];
+}
+
+unsigned Settings_ThemeIndex(const DeviceSettings *s, ThemeRole role)
+{
+    switch (role) {
+    case THEME_BOXES: return s->colour_index;
+    case THEME_TEXT: return s->text_colour_index;
+    case THEME_HIGHLIGHT: return s->highlight_colour_index;
+    case THEME_VALUES: return s->value_colour_index;
+    default: return 0;
+    }
+}
+
+bool Settings_SetTheme(DeviceSettings *s, ThemeRole role, unsigned index)
+{
+    if (!s || index >= SETTINGS_COLOUR_COUNT) return false;
+    switch (role) {
+    case THEME_BOXES: s->colour_index = index; break;
+    case THEME_TEXT: s->text_colour_index = (uint8_t)index; break;
+    case THEME_HIGHLIGHT: s->highlight_colour_index = (uint8_t)index; break;
+    case THEME_VALUES: s->value_colour_index = (uint8_t)index; break;
+    default: return false;
+    }
+    return true;
 }
 
 void Settings_Default(DeviceSettings *s)
 {
     *s = (DeviceSettings){.counts_per_cm_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
-                         .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60};
+                         .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60, .text_colour_index = 1,
+                         .highlight_colour_index = 8, .value_colour_index = 8};
 }
 
 const char *Settings_Error(const DeviceSettings *s)
@@ -20,7 +45,8 @@ const char *Settings_Error(const DeviceSettings *s)
     if (s == NULL) return "INVALID SETTINGS";
     if (s->saver_seconds < 10 || s->saver_seconds > 300 || s->saver_type >= SETTINGS_SAVER_TYPES)
         return "INVALID SCREENSAVER";
-    if (s->colour_index >= SETTINGS_COLOUR_COUNT) return "INVALID UI COLOUR";
+    if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
+        s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->theme_reserved) return "INVALID UI COLOUR";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
         s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
     if (s->counts_configured > 1 || s->counts_per_cm_centi < SETTINGS_SCALE_MIN_CENTI ||

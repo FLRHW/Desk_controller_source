@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SETTINGS_COLOUR_COUNT 8U
+#define SETTINGS_COLOUR_COUNT 12U
 #define SETTINGS_SAVER_TYPES 4U
 #define SETTINGS_TEXT_CAPACITY 11U /* 1000000.00 plus terminator. */
 #define SETTINGS_SCALE_MIN_CENTI 10U
@@ -18,6 +18,7 @@ typedef struct {
     uint16_t saver_seconds; /* 10..300 seconds without touch. */
     uint8_t saver_type; /* Blank, bounce, rain, stars. */
     uint8_t counts_configured; /* Scale explicitly set in counts/cm. */
+    uint8_t text_colour_index, highlight_colour_index, value_colour_index, theme_reserved;
 } DeviceSettings;
 
 typedef enum {
@@ -25,6 +26,9 @@ typedef enum {
     SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_COUNT
 } SettingField;
 
+typedef enum { THEME_BOXES, THEME_TEXT, THEME_HIGHLIGHT, THEME_VALUES, THEME_ROLES } ThemeRole;
+unsigned Settings_ThemeIndex(const DeviceSettings *s, ThemeRole role);
+bool Settings_SetTheme(DeviceSettings *s, ThemeRole role, unsigned index);
 uint16_t Settings_Colour(unsigned index);
 void Settings_Default(DeviceSettings *s);
 const char *Settings_Error(const DeviceSettings *s);

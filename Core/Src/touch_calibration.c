@@ -98,22 +98,23 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 5U
+#define CONFIG_VERSION 6U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
     uint32_t magic, version, width, height, orientation, reserved;
     TouchCalibration cal;
     DeviceSettings settings;
-    uint8_t padding[36];
+    uint8_t padding[32];
     uint32_t crc, reserved2;
     uint64_t commit;
 } ConfigRecord;
-_Static_assert(sizeof(DeviceSettings) == 28, "Settings storage layout changed");
+_Static_assert(sizeof(DeviceSettings) == 32, "Settings storage layout changed");
 _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, colour_index) == 20 &&
                offsetof(DeviceSettings, saver_seconds) == 24 &&
-               offsetof(DeviceSettings, counts_configured) == 27, "Legacy settings prefix changed");
+               offsetof(DeviceSettings, counts_configured) == 27 &&
+               offsetof(DeviceSettings, text_colour_index) == 28, "Legacy settings prefix changed");
 _Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
 _Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
 
@@ -179,6 +180,14 @@ static bool latest_config(ConfigRecord *record)
         }
         /* Version 2 has the same first 20 settings bytes, but no colour. */
         if (record->version == 2U) record->settings.colour_index = 0;
+        /* Old records contain arbitrary padding where the new theme lives. */
+        if (record->version < 6U) {
+            if (record->settings.colour_index >= 8U) continue;
+            record->settings.text_colour_index = (uint8_t)record->settings.colour_index;
+            record->settings.highlight_colour_index = 8;
+            record->settings.value_colour_index = 8;
+            record->settings.theme_reserved = 0;
+        }
         if (Settings_Error(&record->settings) == NULL) return true;
     }
     return false;

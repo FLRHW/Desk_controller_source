@@ -59,13 +59,13 @@ effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, encoder scale, UI colour, screensaver, encoder test, then motor test.
+raise speed, encoder scale, UI colours, screensaver, encoder test, then motor test.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
 | Screensaver | Idle time 10–300 s; blank, bouncing box, drifting rain or stars | 60 s / blank |
-| UI colour | Grey, white, yellow, cyan, orange, pink, mint or blue | Grey |
+| UI colours | Independent boxes, text, highlights and values; 12-colour palette | Grey / white / green / green |
 | Encoder scale | 0.10–1,000,000.00 decoded counts/cm, steps of 0.01 | NOT SET |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
@@ -101,12 +101,17 @@ SCALE shows NOT SET. Enter and save the real counts/cm for relative diagnostic t
 future height-based control is enabled. The editor's initial 1.00 is only an editing placeholder and
 is not marked configured until accepted and saved. Manual hold-to-run is unchanged.
 
-UI COLOUR opens eight large colour swatches. Tap a swatch to preview the accent
-on palette labels and outlines; the selected swatch has a green border. OK keeps
-the selection in the menu draft; BACK restores the previous draft colour. Menu
-SAVE persists it; CANCEL restores the saved colour. The accent replaces the
-former UI_GREY on main-screen controls, outlines, units and hints. Green numeric
-values/pressed feedback, white headings and red errors keep their existing roles.
+UI COLOURS opens four independent roles: BOXES (outlines, arrows and gear),
+TEXT (labels, headings, hints and units), HIGHLIGHTS (pressed and selected states),
+and VALUES (numeric readings). Two large rows per page retain the existing touch
+area; NEXT switches pages. Each role offers 12 large swatches across two pages,
+including the original eight plus green, violet, silver and gold. Tap a swatch to
+preview that role; the sample number previews VALUES. Palette OK accepts that
+role into the theme draft; BACK restores it. Theme OK accepts all roles into the
+menu draft; BACK discards the theme edits. Menu SAVE persists it; CANCEL restores
+the saved theme. Background stays black, faults stay red and calibration crosses
+stay yellow. Screensaver animations use BOXES. Fresh defaults are grey outlines,
+white text and green highlights/values.
 
 SCREENSAVER opens timeout and type settings. Time uses the normal keypad (whole
 seconds, 10–300); type offers BLANK, BOUNCE, RAIN and STARS. Each picker uses
@@ -157,7 +162,10 @@ colour to grey, and versions 1–3 default the screensaver to 60 seconds / blank
 Version-4 records retain the screensaver configuration too. Versions 1–4 all
 load the new encoder scale as NOT SET; the old revolutions/cm value is never
 reinterpreted as counts/cm. Version 5 reuses the old reserved byte for the
-configured flag, without changing the record size. New saves use version 5 in
+configured flag, without changing the record size. Version 6 adds independent
+text, highlight and value colours in previously unused padding. Versions 1–5
+retain their old accent for boxes and text, with green highlights and values;
+version-5 counts/cm and its configured flag are preserved. New saves use version 6 in
 the same 128-byte slots. Normal boot only reads flash. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
