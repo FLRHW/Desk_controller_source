@@ -31,6 +31,8 @@ fixture = r'''
 #include "main.h"
 #include "touch.h"
 #include "motor_io.h"
+#include "encoder.h"
+#include "encoder_io.h"
 #include "ILI9341_driver.h"
 #include <assert.h>
 #include <stdio.h>
@@ -73,6 +75,15 @@ void MotorIO_PWM(unsigned p){
 uint32_t MotorIO_Millis(void){return HAL_GetTick();}
 uint32_t MotorIO_Lock(void){return 0;}
 void MotorIO_Unlock(uint32_t key){}
+static uint16_t encoder_counter;
+static uint8_t encoder_ab;
+static uint16_t (*encoder_counter_override)(void);
+void EncoderIO_Init(void){encoder_counter=0;encoder_ab=0;}
+uint16_t EncoderIO_Counter(void){return encoder_counter_override?encoder_counter_override():encoder_counter;}
+uint8_t EncoderIO_AB(void){return encoder_ab;}
+uint32_t EncoderIO_Millis(void){return HAL_GetTick();}
+uint32_t EncoderIO_Lock(void){return 0;}
+void EncoderIO_Unlock(uint32_t key){}
 static uint32_t tick,stage_start,ready_at;
 static int step=-1,targets,ready_count,goal,boot_hold,wrong_check,save_error,green;
 static int menu_test;
@@ -84,12 +95,12 @@ static TouchCalibration active;
 static const uint16_t target[5][2]={{24,24},{295,24},{24,215},{295,215},{159,119}};
 uint32_t HAL_GetTick(void){return tick;}
 void HAL_Delay(uint32_t ms){
-    for(uint32_t i=0;i<ms;++i){++tick;Motor_Tick1ms(tick);}
+    for(uint32_t i=0;i<ms;++i){++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);}
     if(step>=0)assert(!motor_output);
     if(step<0 && ready_count>=goal && tick-ready_at>350)longjmp(stop,1);
     assert(tick<120000);
 }
-void ILI9341_Init(void){Motor_Init();}
+void ILI9341_Init(void){Motor_Init();Encoder_Init();}
 void ILI9341_FillScreen(uint16_t c){}
 void ILI9341_FillRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t c){
     assert(x+w<=320 && y+h<=240);
@@ -201,7 +212,7 @@ def run_test(source=fixture):
                         '-Wno-pointer-to-int-cast', '-I'+tmp, '-I'+str(root/'Core/Inc'),
                         str(path/'fixture.c'), str(root/'Core/Src/touch_calibration.c'),
                         str(root/'Core/Src/hmi.c'), str(root/'Core/Src/device_settings.c'),
-                        str(root/'Core/Src/motor_control.c'),
+                        str(root/'Core/Src/motor_control.c'), str(root/'Core/Src/encoder.c'),
                         '-Wl,--defsym=_touch_calibration_start=0x0800f800',
                         '-o', str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=15)

@@ -19,8 +19,8 @@ pins = {
     'DISP_RST': ('PB0', 'GPIO_Output'), 'DISP_CS': ('PA8', 'GPIO_Output'),
     'BOT_filt': ('PA9', 'GPIO_Input'), 'TOP_filt': ('PA10', 'GPIO_Input'),
     'PWM': ('PA15', 'S_TIM2_CH1'), 'INb': ('PB4', 'GPIO_Output'),
-    'INa': ('PB5', 'GPIO_Output'), 'ENCa_filt': ('PB6', 'GPIO_Input'),
-    'ENCb_filt': ('PB7', 'GPIO_Input'),
+    'INa': ('PB5', 'GPIO_Output'), 'ENCa_filt': ('PB6', 'S_TIM4_CH1'),
+    'ENCb_filt': ('PB7', 'S_TIM4_CH2'),
 }
 for name, (pin, signal) in pins.items():
     assert re.search(rf'^#define {name}_Pin LL_GPIO_PIN_{pin[2:]}$', header, re.M)
@@ -43,7 +43,11 @@ assert interrupts.count('Motor_EmergencyStop();')==5
 assert 'Motor_EmergencyStop();' in source
 backend=(root/'Core/Src/motor_io.c').read_text()
 assert 'LL_GPIO_AF_1' in backend and 'LL_TIM_CHANNEL_CH1' in backend
-assert not any(k.startswith(('TIM3.', 'TIM4.', 'SH.S_TIM3', 'SH.S_TIM4')) for k in ioc)
+assert not any(k.startswith(('TIM3.', 'SH.S_TIM3')) for k in ioc)
+assert ioc['TIM4.EncoderMode']=='TIM_ENCODERMODE_TI12'
+assert ioc['TIM4.Period']=='65535' and ioc['TIM4.Prescaler']=='0'
+assert ioc['TIM4.IC1Filter']==ioc['TIM4.IC2Filter']=='12'
+assert 'Encoder_Init();' in source and 'Encoder_Tick1ms(HAL_GetTick());' in interrupts
 
 # Execute the actual startup function. Assert output latches are preloaded
 # before pins become outputs, and motor pins never receive a high level.
@@ -86,6 +90,7 @@ checks = '\nint main(void){ MX_GPIO_Init();\n'
 for name, (pin, signal) in pins.items():
     # PWM deliberately stays a preloaded low GPIO until a validated command.
     if name == 'PWM': signal = 'GPIO_Output'
+    if name in ['ENCa_filt','ENCb_filt']: signal = 'GPIO_Input'
     if signal.startswith('GPIO_'):
         mode = {'GPIO_Output': 1, 'GPIO_Input': 2, 'GPIO_Analog': 3}[signal]
         checks += f'assert(GPIO{pin[1]}->modes[{pin[2:]}]=={mode});\n'

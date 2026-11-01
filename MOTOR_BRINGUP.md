@@ -13,7 +13,7 @@ with the VNH7070 driver absent. It does not implement closed-loop motor control.
 | 2. Motor state machine | Stopped, starting, raising, lowering, reversing and fault; boot stopped |
 | 3. Manual operation | Hold LIFT/LOWER for configured raise/lower PWM duty; release, leave the button or lose a valid sample to stop |
 | 4. Signal verification | Host tests and probe procedure below; physical measurements remain to be done |
-| 5. Encoder and height conversion | Not implemented |
+| 5. Encoder acquisition / relative conversion | TIM4 hardware x4 counting and live diagnostics implemented; absolute height still pending |
 | 6. Limits, current protection and movement supervision | Not implemented; the independent command-expiry stop is present |
 | 7. Height reference and preset motion | Not implemented; M1/M2/M3 remain feedback-only |
 
@@ -21,10 +21,14 @@ The saved speed percentages now set PWM duty independently for raising and
 lowering. They are not measured or regulated motor speeds. The height remains
 the existing 90 cm preview. Current limits, height limits, encoder counts/cm and presets
 remain saved configuration; none is enforced against real motor movement yet.
+See [ENCODER_BRINGUP.md](ENCODER_BRINGUP.md) for testing the encoder using an
+external motor drive with this board's outputs stopped. The main height remains
+a preview and does not use encoder feedback yet.
+
 The encoder scale is now 0.10–1,000,000.00 decoded counts/cm in 0.01 steps,
 shown as ENC SCALE / cnt/cm. Existing rev/cm records become NOT SET while their
 other settings and calibration are retained. The new value must be explicitly
-entered and saved; encoder/height control is still pending.
+entered and saved for relative travel; closed-loop height control is still pending.
 Physical TOP/BOT inputs are not used for motor inhibition in this stage.
 Complete and verify those protections before operating a powered motor.
 
@@ -156,6 +160,8 @@ Debug make fragment/object list; CubeIDE managed builds can regenerate these.
 Run with Python 3 and host GCC:
 
 ```sh
+python3 tests/test_encoder.py
+python3 tests/test_encoder_hmi.py
 python3 tests/test_motor_control.py
 python3 tests/test_motor_hmi.py
 python3 tests/test_board_port.py

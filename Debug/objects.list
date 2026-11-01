@@ -46,3 +46,5 @@
 "./USB_Device/Target/usbd_conf.o"
 "./Core/Src/motor_control.o"
 "./Core/Src/motor_io.o"
+"./Core/Src/encoder.o"
+"./Core/Src/encoder_io.o"

@@ -24,6 +24,7 @@
 /* USER CODE BEGIN Includes */
 #include "hmi.h"
 #include "motor_control.h"
+#include "encoder.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -95,6 +96,7 @@ int main(void)
   MX_USB_Device_Init();
   /* USER CODE BEGIN 2 */
   Motor_Init();
+  Encoder_Init();
 
   /* USER CODE END 2 */
 

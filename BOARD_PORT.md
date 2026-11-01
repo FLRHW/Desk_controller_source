@@ -30,7 +30,7 @@ and APB2 at 150 MHz. SPI1 remains mode 0, 8-bit, MSB first, DIV16 (9.375 MHz).
 | PWM | PA15 | TIM2 CH1 AF1, 15 kHz; driven-low GPIO when stopped |
 | INa / INb | PB5 / PB4 | Direction outputs, both low when stopped |
 | BOT_filt / TOP_filt | PA9 / PA10 | Inputs |
-| ENCa_filt / ENCb_filt | PB6 / PB7 | Inputs, no timer counting |
+| ENCa_filt / ENCb_filt | PB6 / PB7 | TIM4 CH1/CH2 AF2, hardware quadrature x4 |
 | USB DM / DP | PA11 / PA12 | Existing USB CDC peripheral |
 | SWDIO / SWCLK / SWO | PA13 / PA14 / PB3 | Debug interface |
 
@@ -59,7 +59,7 @@ effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, encoder scale, UI colour, then screensaver.
+raise speed, encoder scale, UI colour, screensaver, then encoder test.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
@@ -90,14 +90,15 @@ For example, [this geared encoder](https://www.pololu.com/product/4756) yields
 8400 decoded counts per gearbox-output turn. With a hypothetical 4 mm lead
 screw, that would give 8400 / 0.4 = 21000 counts/cm. Compute
 counts/revolution using the actual decoding mode; do not multiply a specified
-x4 CPR figure by four a second time. Encoder acquisition is still a future stage.
+x4 CPR figure by four a second time. Hardware encoder acquisition and a live diagnostic are now available; see
+[ENCODER_BRINGUP.md](ENCODER_BRINGUP.md).
 Future count/height arithmetic must use 64-bit intermediates when applying the
 hundredths scale; maximum travel can represent 180 million decoded counts.
 
 Old revolutions/cm cannot be converted without encoder resolution and gearing.
 On upgrade, versions 1–4 retain calibration and their other settings, but ENC
-SCALE shows NOT SET. Enter and save the real counts/cm before future height-based
-control is enabled. The editor's initial 1.00 is only an editing placeholder and
+SCALE shows NOT SET. Enter and save the real counts/cm for relative diagnostic travel and before
+future height-based control is enabled. The editor's initial 1.00 is only an editing placeholder and
 is not marked configured until accepted and saved. Manual hold-to-run is unchanged.
 
 UI COLOUR opens eight large colour swatches. Tap a swatch to preview the accent
@@ -132,9 +133,9 @@ touch sample stops output. Direction reversal has a stopped interval and PWM
 starts after direction setup. A SysTick command lease also stops stale commands.
 See MOTOR_BRINGUP.md for timing, faults and probing the unsoldered driver pads.
 
-Current/height limits, encoder scale and presets remain configuration for later motor
-feedback/protection. Main-screen memory buttons do not move to positions; the
-displayed 90 cm remains a preview. Encoder counting, current sensing and physical
+Current/height limits and presets remain configuration for later motor control.
+Encoder scale is used by the relative-travel diagnostic. Main-screen memory buttons do not move to positions; the
+displayed 90 cm remains a preview. Absolute height, current sensing and physical
 limit-switch inhibition are not implemented. The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
 different functions on this board.
@@ -176,6 +177,8 @@ The display module's hardware jumpers must route its signals as drawn in
 Run the host checks with Python 3 and GCC:
 
 ```sh
+python3 tests/test_encoder.py
+python3 tests/test_encoder_hmi.py
 python3 tests/test_motor_control.py
 python3 tests/test_motor_hmi.py
 python3 tests/test_board_port.py
@@ -188,7 +191,8 @@ python3 tests/test_screensaver.py
 The host tests cover GPIO startup, SPI ordering/decoding, affine mappings,
 calibration screen flow, persistence, interrupted record writes, flash errors,
 button feedback, menu/keypad navigation, numeric constraints, Save/Cancel,
-legacy-record migration, idle timing and touch reset, all four screensavers,
+legacy-record migration, quadrature counting/rollover/rate, relative travel,
+live diagnostics with motor inhibition, idle timing and touch reset, all four screensavers,
 wake-contact suppression, editor/menu restoration, journal rollover and linker overflow protection.
 Syntax checks use the repository's STM32 headers. A full ARM build and physical
 settings-menu tests have not been run here. On the board, test editing and

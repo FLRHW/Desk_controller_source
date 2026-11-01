@@ -26,6 +26,7 @@
 #include "ILI9341_driver.h"
 #include "shared.h"
 #include "motor_control.h"
+#include "encoder.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -197,6 +198,7 @@ void SysTick_Handler(void)
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
   Motor_Tick1ms(HAL_GetTick());
+  Encoder_Tick1ms(HAL_GetTick());
 
   /* USER CODE END SysTick_IRQn 1 */
 }

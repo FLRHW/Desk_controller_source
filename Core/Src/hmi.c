@@ -6,6 +6,7 @@
 #include "device_settings.h"
 #include "fonts.h"
 #include "motor_control.h"
+#include "encoder.h"
 #include <string.h>
 
 
@@ -439,13 +440,15 @@ static bool idle_poll(void)
 }
 
 /* Each modal action consumes a complete, stable press/release. */
-static bool next_tap(uint16_t *x, uint16_t *y)
+static bool next_tap_timed(uint16_t *x, uint16_t *y, uint32_t timeout_ms)
 {
     if (idle_poll() || !wait_release(10000)) return false;
+    uint32_t wait_start = HAL_GetTick();
     unsigned stable = 0;
     uint16_t first_x = 0, first_y = 0;
     while (stable < 3) {
         if (idle_poll()) return false;
+        if (timeout_ms && stable == 0 && (uint32_t)(HAL_GetTick() - wait_start) >= timeout_ms) return false;
         uint16_t sx, sy;
         if (Touch_GetPoint(&sx, &sy)) {
             int dx = (int)sx - first_x, dy = (int)sy - first_y;
@@ -472,6 +475,11 @@ static bool next_tap(uint16_t *x, uint16_t *y)
     }
     *x = first_x; *y = first_y;
     return !moved;
+}
+
+static bool next_tap(uint16_t *x, uint16_t *y)
+{
+    return next_tap_timed(x, y, 0);
 }
 
 static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
@@ -596,6 +604,7 @@ static void edit_colour(DeviceSettings *draft)
 #define SETTINGS_ROWS 2U
 #define MENU_COLOUR (SET_COUNT + 1U)
 #define MENU_SAVER (SET_COUNT + 2U)
+#define MENU_ENCODER (SET_COUNT + 3U)
 #define SETTINGS_OPTIONS (sizeof(menu_order) / sizeof(menu_order[0]))
 #define SETTINGS_PAGES ((SETTINGS_OPTIONS + SETTINGS_ROWS - 1U) / SETTINGS_ROWS)
 #define SETTINGS_TOP 34U
@@ -611,7 +620,7 @@ static void edit_colour(DeviceSettings *draft)
 static const SettingField menu_order[] = {
     SET_M1, SET_M2, SET_M3, SET_COUNT, /* Screen calibration. */
     SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
-    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER
+    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER, MENU_ENCODER
 };
 
 static void edit_saver_type(DeviceSettings *draft)
@@ -671,6 +680,97 @@ static void edit_saver(DeviceSettings *draft)
     }
 }
 
+/* No printf/float dependency: even the full signed 64-bit count fits the
+   diagnostic's 220-pixel value area. */
+static void format_signed(int64_t value, char text[24])
+{
+    char reverse[20];
+    unsigned count = 0, pos = 0;
+    uint64_t magnitude = value < 0 ? (uint64_t)(-(value + 1)) + 1U : (uint64_t)value;
+    do { reverse[count++] = (char)('0' + magnitude % 10); magnitude /= 10; } while (magnitude);
+    if (value < 0) text[pos++] = '-';
+    while (count) text[pos++] = reverse[--count];
+    text[pos] = '\0';
+}
+
+static void encoder_value(uint16_t y, const char *text, uint16_t colour)
+{
+    ILI9341_FillRect(88, y, 220, 23, BLACK);
+    ILI9341_DrawStringNoDMA(308 - strlen(text) * CHARWIDTH, y, text, colour, BLACK);
+}
+
+static void encoder_test(DeviceSettings *draft)
+{
+    Motor_Stop();
+    /* A live external-motor test stays visible without periodic screen taps. */
+    bool old_idle = ui_idle_enabled;
+    ui_idle_enabled = false;
+    bool redraw = true;
+    char old_count[24] = "", old_rate[24] = "", old_travel[24] = "";
+    char old_inputs[24] = "", old_direction[24] = "";
+    while (1) {
+        if (redraw) {
+            ILI9341_FillScreen(BLACK);
+            ILI9341_DrawStringNoDMA(8, 2, "ENCODER TEST", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, 54, "COUNT", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, 86, "cnt/s", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, 118, "REL cm", WHITE, BLACK);
+            text_button(4, 194, 100, 46, "ZERO", ui_colour);
+            text_button(110, 194, 100, 46, "SCALE", ui_colour);
+            text_button(216, 194, 100, 46, "BACK", ui_colour);
+            old_count[0] = old_rate[0] = old_travel[0] = old_inputs[0] = old_direction[0] = '\0';
+            redraw = false;
+        }
+        EncoderSnapshot snapshot;
+        Encoder_Read(&snapshot);
+        char count[24], rate[24], travel[24], inputs[] = "A:0 B:0  X4";
+        format_signed(snapshot.counts, count);
+        format_signed(snapshot.counts_per_second, rate);
+        inputs[2] = (snapshot.ab & 1) ? '1' : '0';
+        inputs[6] = (snapshot.ab & 2) ? '1' : '0';
+        int32_t centi_cm;
+        if (!snapshot.ready) strcpy(travel, "NOT READY");
+        else if (snapshot.fault) strcpy(travel, "INVALID COUNT");
+        else if (!draft->counts_configured) strcpy(travel, "SET SCALE");
+        else if (!Encoder_TravelCentiCm(snapshot.counts, draft->counts_per_cm_centi, &centi_cm))
+            strcpy(travel, "OUT OF RANGE");
+        else {
+            uint32_t magnitude = centi_cm < 0 ? (uint32_t)-centi_cm : (uint32_t)centi_cm;
+            char whole[24]; format_signed(magnitude / 100, whole);
+            unsigned pos = 0;
+            if (centi_cm < 0) travel[pos++] = '-';
+            strcpy(travel + pos, whole); pos += strlen(whole);
+            travel[pos++] = '.'; travel[pos++] = '0' + (magnitude / 10) % 10;
+            travel[pos++] = '0' + magnitude % 10; travel[pos] = '\0';
+        }
+        if (strcmp(count, old_count)) { encoder_value(54, count, GREEN); strcpy(old_count, count); }
+        if (strcmp(rate, old_rate)) { encoder_value(86, rate, GREEN); strcpy(old_rate, rate); }
+        if (strcmp(travel, old_travel)) {
+            encoder_value(118, travel, snapshot.ready && !snapshot.fault && draft->counts_configured ? GREEN : RED);
+            strcpy(old_travel, travel);
+        }
+        if (strcmp(inputs, old_inputs)) {
+            ILI9341_FillRect(8, 28, 304, 23, BLACK);
+            ILI9341_DrawStringNoDMA(8, 28, inputs, ui_colour, BLACK); strcpy(old_inputs, inputs);
+        }
+        const char *direction = !snapshot.ready ? "NOT READY" : snapshot.fault ? "COUNT FAULT - ZERO" :
+            snapshot.direction > 0 ? "DIR: POSITIVE" : snapshot.direction < 0 ? "DIR: NEGATIVE" : "DIR: STOPPED";
+        if (strcmp(direction, old_direction)) {
+            ILI9341_FillRect(8, 150, 304, 23, BLACK);
+            ILI9341_DrawStringNoDMA(8, 150, direction, snapshot.fault ? RED : ui_colour, BLACK);
+            strcpy(old_direction, direction);
+        }
+        uint16_t x, y;
+        if (!next_tap_timed(&x, &y, 160)) continue;
+        if (y < 194 || y >= 240) continue;
+        if (x >= 4 && x < 104) Encoder_Zero();
+        else if (x >= 110 && x < 210) { edit_setting(draft, SET_ENCODER_SCALE); redraw = true; }
+        else if (x >= 216 && x < 316) {
+            ui_idle_enabled = old_idle; ui_last_touch = HAL_GetTick(); return;
+        }
+    }
+}
+
 static void draw_settings(unsigned page, const DeviceSettings *draft, const char *error)
 {
     ILI9341_FillScreen(BLACK);
@@ -687,6 +787,8 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
         SettingField field = menu_order[option];
         if (field == SET_COUNT) {
             ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", WHITE, BLACK);
+        } else if (field == MENU_ENCODER) {
+            ILI9341_DrawStringNoDMA(14, top + 20, "ENCODER TEST", WHITE, BLACK);
         } else if (field == MENU_SAVER) {
             ILI9341_DrawStringNoDMA(14, top + 20, "SCREENSAVER", WHITE, BLACK);
         } else if (field == MENU_COLOUR) {
@@ -748,6 +850,7 @@ static void settings_menu(void)
             ui_idle_enabled = true;
             ui_last_touch = HAL_GetTick();
         }
+        else if (menu_order[option] == MENU_ENCODER) encoder_test(&draft);
         else if (menu_order[option] == MENU_SAVER) edit_saver(&draft);
         else if (menu_order[option] == MENU_COLOUR) edit_colour(&draft);
         else edit_setting(&draft, menu_order[option]);
