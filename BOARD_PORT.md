@@ -47,19 +47,19 @@ targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
 After calibration, the normal UI appears and button borders turn green while
-touched. Tapping and releasing the gear opens a seven-page settings menu with
+touched. Tapping and releasing the gear opens a eight-page settings menu with
 two options per page. Each option is 312 x 64 pixels, with a 12-pixel gap between
 rows; the footer buttons are 100 x 46 pixels along the bottom edge. There
 is no permanent calibration hint on the main screen. Each numeric setting opens
 a touch keypad: the first key replaces the selected value, DEL removes a digit,
 CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
-NEXT cycles through the seven pages and returns to the first. SAVE validates and persists the complete draft;
+NEXT cycles through the eight pages and returns to the first. SAVE validates and persists the complete draft;
 CANCEL discards numeric and colour edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, encoder scale, UI colour, screensaver, then encoder test.
+raise speed, encoder scale, UI colour, screensaver, encoder test, then motor test.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
@@ -133,6 +133,9 @@ touch sample stops output. Direction reversal has a stopped interval and PWM
 starts after direction setup. A SysTick command lease also stops stale commands.
 See MOTOR_BRINGUP.md for timing, faults and probing the unsoldered driver pads.
 
+Page 8 MOTOR TEST combines manual output holds and live encoder values; the
+page-7 encoder-only test keeps its outputs off. See ENCODER_BRINGUP.md.
+
 Current/height limits and presets remain configuration for later motor control.
 Encoder scale is used by the relative-travel diagnostic. Main-screen memory buttons do not move to positions; the
 displayed 90 cm remains a preview. Absolute height, current sensing and physical
@@ -179,6 +182,7 @@ Run the host checks with Python 3 and GCC:
 ```sh
 python3 tests/test_encoder.py
 python3 tests/test_encoder_hmi.py
+python3 tests/test_motor_encoder_hmi.py
 python3 tests/test_motor_control.py
 python3 tests/test_motor_hmi.py
 python3 tests/test_board_port.py

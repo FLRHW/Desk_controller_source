@@ -605,6 +605,7 @@ static void edit_colour(DeviceSettings *draft)
 #define MENU_COLOUR (SET_COUNT + 1U)
 #define MENU_SAVER (SET_COUNT + 2U)
 #define MENU_ENCODER (SET_COUNT + 3U)
+#define MENU_MOTOR (SET_COUNT + 4U)
 #define SETTINGS_OPTIONS (sizeof(menu_order) / sizeof(menu_order[0]))
 #define SETTINGS_PAGES ((SETTINGS_OPTIONS + SETTINGS_ROWS - 1U) / SETTINGS_ROWS)
 #define SETTINGS_TOP 34U
@@ -620,7 +621,7 @@ static void edit_colour(DeviceSettings *draft)
 static const SettingField menu_order[] = {
     SET_M1, SET_M2, SET_M3, SET_COUNT, /* Screen calibration. */
     SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
-    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER, MENU_ENCODER
+    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER, MENU_ENCODER, MENU_MOTOR
 };
 
 static void edit_saver_type(DeviceSettings *draft)
@@ -699,7 +700,101 @@ static void encoder_value(uint16_t y, const char *text, uint16_t colour)
     ILI9341_DrawStringNoDMA(308 - strlen(text) * CHARWIDTH, y, text, colour, BLACK);
 }
 
-static void encoder_test(DeviceSettings *draft)
+enum { TEST_NONE = -1, TEST_ZERO, TEST_SCALE, TEST_BACK, TEST_RAISE, TEST_LOWER };
+typedef struct {
+    int candidate, origin, action;
+    unsigned stable;
+    uint32_t stable_at, release_at;
+    bool contact, tap, tap_ready, releasing;
+} MotorTestTouch;
+
+static int motor_test_button(uint16_t x, uint16_t y)
+{
+    if (y >= 130 && y < 188) {
+        if (x >= 4 && x < 154) return TEST_RAISE;
+        if (x >= 166 && x < 316) return TEST_LOWER;
+    }
+    if (y >= 194 && y < 240) {
+        if (x >= 4 && x < 104) return TEST_ZERO;
+        if (x >= 110 && x < 210) return TEST_SCALE;
+        if (x >= 216 && x < 316) return TEST_BACK;
+    }
+    return TEST_NONE;
+}
+
+static bool motor_test_stopped(void)
+{
+    MotorStatus status; Motor_ReadStatus(&status);
+    return status.state == MOTOR_STOPPED && status.command == MOTOR_STOP && status.duty_percent == 0;
+}
+
+/* Every renewal follows a fresh coordinate reading, including between LCD
+   regions. Never renew a motion command from a cached touch while rendering. */
+static void motor_test_poll(MotorTestTouch *touch)
+{
+    if (touch->action != TEST_NONE) { Motor_Stop(); return; }
+    uint16_t x, y;
+    bool valid = Touch_GetPoint(&x, &y);
+    uint32_t now = HAL_GetTick();
+    int hit = valid ? motor_test_button(x, y) : TEST_NONE;
+    bool movement = hit == TEST_RAISE || hit == TEST_LOWER;
+    bool was_stopped = motor_test_stopped();
+    if (!valid || !movement || hit != touch->candidate) Motor_Stop();
+    if (valid) {
+        if (!touch->contact) {
+            touch->contact = true; touch->origin = hit; touch->tap_ready = false;
+            touch->tap = hit >= TEST_ZERO && hit <= TEST_BACK &&
+                         (hit != TEST_ZERO || was_stopped);
+        }
+        touch->releasing = false;
+        if (movement || hit != touch->origin) touch->tap = false;
+        if (hit != touch->candidate) {
+            touch->candidate = hit; touch->stable = 1; touch->stable_at = now;
+        } else if ((uint32_t)(now - touch->stable_at) >= 10U) {
+            if (touch->stable < 3) ++touch->stable;
+            touch->stable_at = now;
+        }
+        if (touch->tap && touch->stable >= 3) touch->tap_ready = true;
+        if (movement && touch->stable >= 3)
+            Motor_Request(hit == TEST_RAISE ? MOTOR_RAISE : MOTOR_LOWER,
+                          hit == TEST_RAISE ? ui_settings.raise_pct : ui_settings.lower_pct);
+    } else {
+        touch->candidate = TEST_NONE; touch->stable = 0;
+        if (Touch_IsPressed()) {
+            /* An unstable coordinate or a drag never becomes a footer tap. */
+            touch->tap = false; touch->releasing = false;
+            touch->contact = true;
+        } else {
+            if (!touch->releasing) { touch->release_at = now; touch->releasing = true; }
+            if ((uint32_t)(now - touch->release_at) >= 30U) {
+                Motor_Release();
+                if (touch->contact && touch->tap && touch->tap_ready)
+                    touch->action = touch->origin;
+                touch->contact = touch->tap = touch->tap_ready = touch->releasing = false;
+            }
+        }
+    }
+}
+
+static void motor_test_status(const MotorStatus *motor, const EncoderSnapshot *encoder, char text[48])
+{
+    if (motor->fault != MOTOR_FAULT_NONE) {
+        strcpy(text, motor->fault == MOTOR_FAULT_TIMEOUT ? "FAULT: RELEASE TO RETRY" : "FAULT: RESET REQUIRED");
+        return;
+    }
+    if (motor->state == MOTOR_STARTING || motor->state == MOTOR_REVERSING) {
+        strcpy(text, motor->state == MOTOR_STARTING ? "START " : "WAIT ");
+        strcat(text, motor->command == MOTOR_RAISE ? "RAISE 0%" : "LOWER 0%");
+    } else if (motor->state == MOTOR_RAISING || motor->state == MOTOR_LOWERING) {
+        char duty[SETTINGS_TEXT_CAPACITY]; Settings_Format(SET_RAISE, motor->duty_percent, duty);
+        strcpy(text, motor->state == MOTOR_RAISING ? "PWM RAISE " : "PWM LOWER ");
+        strcat(text, duty); strcat(text, "%");
+    } else strcpy(text, "PWM OFF 0%");
+    strcat(text, encoder->fault ? " ENC FAULT" : encoder->direction > 0 ? " ENC POS" :
+                 encoder->direction < 0 ? " ENC NEG" : " ENC IDLE");
+}
+
+static void encoder_test(DeviceSettings *draft, bool motor_mode)
 {
     Motor_Stop();
     /* A live external-motor test stays visible without periodic screen taps. */
@@ -707,19 +802,46 @@ static void encoder_test(DeviceSettings *draft)
     ui_idle_enabled = false;
     bool redraw = true;
     char old_count[24] = "", old_rate[24] = "", old_travel[24] = "";
-    char old_inputs[24] = "", old_direction[24] = "";
+    char old_inputs[24] = "", old_direction[48] = "";
+    MotorTestTouch touch = {.candidate = TEST_NONE, .origin = TEST_NONE, .action = TEST_NONE};
+    int old_raise = -1, old_lower = -1, old_zero = -1;
+    uint16_t count_y = motor_mode ? 28 : 54, rate_y = motor_mode ? 53 : 86;
+    uint16_t travel_y = motor_mode ? 78 : 118;
+    uint32_t refreshed_at = HAL_GetTick() - 100U;
     while (1) {
         if (redraw) {
+            Motor_Stop();
             ILI9341_FillScreen(BLACK);
-            ILI9341_DrawStringNoDMA(8, 2, "ENCODER TEST", WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(14, 54, "COUNT", WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(14, 86, "cnt/s", WHITE, BLACK);
-            ILI9341_DrawStringNoDMA(14, 118, "REL cm", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(8, 2, motor_mode ? "MOTOR TEST" : "ENCODER TEST", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, count_y, "COUNT", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, rate_y, "cnt/s", WHITE, BLACK);
+            ILI9341_DrawStringNoDMA(14, travel_y, "REL cm", WHITE, BLACK);
+            if (motor_mode) {
+                text_button(4, 130, 150, 58, "RAISE", ui_colour);
+                text_button(166, 130, 150, 58, "LOWER", ui_colour);
+                old_raise = old_lower = old_zero = -1;
+            }
             text_button(4, 194, 100, 46, "ZERO", ui_colour);
             text_button(110, 194, 100, 46, "SCALE", ui_colour);
             text_button(216, 194, 100, 46, "BACK", ui_colour);
             old_count[0] = old_rate[0] = old_travel[0] = old_inputs[0] = old_direction[0] = '\0';
             redraw = false;
+        }
+        if (motor_mode) {
+            motor_test_poll(&touch);
+            if (touch.action != TEST_NONE) {
+                int action = touch.action; touch.action = TEST_NONE;
+                if (action == TEST_ZERO && motor_test_stopped()) Encoder_Zero();
+                else if (action == TEST_SCALE) {
+                    Motor_Stop(); edit_setting(draft, SET_ENCODER_SCALE); redraw = true;
+                    touch = (MotorTestTouch){.candidate = TEST_NONE, .origin = TEST_NONE, .action = TEST_NONE};
+                } else if (action == TEST_BACK) {
+                    Motor_Stop(); ui_idle_enabled = old_idle; ui_last_touch = HAL_GetTick(); return;
+                }
+                if (redraw) continue;
+            }
+            if ((uint32_t)(HAL_GetTick() - refreshed_at) < 100U) { HAL_Delay(10); continue; }
+            refreshed_at = HAL_GetTick();
         }
         EncoderSnapshot snapshot;
         Encoder_Read(&snapshot);
@@ -743,22 +865,52 @@ static void encoder_test(DeviceSettings *draft)
             travel[pos++] = '.'; travel[pos++] = '0' + (magnitude / 10) % 10;
             travel[pos++] = '0' + magnitude % 10; travel[pos] = '\0';
         }
-        if (strcmp(count, old_count)) { encoder_value(54, count, GREEN); strcpy(old_count, count); }
-        if (strcmp(rate, old_rate)) { encoder_value(86, rate, GREEN); strcpy(old_rate, rate); }
+        if (strcmp(count, old_count)) { encoder_value(count_y, count, GREEN); strcpy(old_count, count); }
+        if (motor_mode) motor_test_poll(&touch);
+        if (strcmp(rate, old_rate)) { encoder_value(rate_y, rate, GREEN); strcpy(old_rate, rate); }
+        if (motor_mode) motor_test_poll(&touch);
         if (strcmp(travel, old_travel)) {
-            encoder_value(118, travel, snapshot.ready && !snapshot.fault && draft->counts_configured ? GREEN : RED);
+            encoder_value(travel_y, travel, snapshot.ready && !snapshot.fault && draft->counts_configured ? GREEN : RED);
             strcpy(old_travel, travel);
         }
+        if (motor_mode) motor_test_poll(&touch);
         if (strcmp(inputs, old_inputs)) {
-            ILI9341_FillRect(8, 28, 304, 23, BLACK);
-            ILI9341_DrawStringNoDMA(8, 28, inputs, ui_colour, BLACK); strcpy(old_inputs, inputs);
+            uint16_t input_x = motor_mode ? 187 : 8, input_y = motor_mode ? 2 : 28;
+            ILI9341_FillRect(input_x, input_y, motor_mode ? 121 : 304, 23, BLACK);
+            ILI9341_DrawStringNoDMA(input_x, input_y, inputs, ui_colour, BLACK); strcpy(old_inputs, inputs);
         }
+        if (motor_mode) motor_test_poll(&touch);
         const char *direction = !snapshot.ready ? "NOT READY" : snapshot.fault ? "COUNT FAULT - ZERO" :
             snapshot.direction > 0 ? "DIR: POSITIVE" : snapshot.direction < 0 ? "DIR: NEGATIVE" : "DIR: STOPPED";
+        MotorStatus motor; Motor_ReadStatus(&motor);
+        char status[48];
+        if (motor_mode) { motor_test_status(&motor, &snapshot, status); direction = status; }
         if (strcmp(direction, old_direction)) {
-            ILI9341_FillRect(8, 150, 304, 23, BLACK);
-            ILI9341_DrawStringNoDMA(8, 150, direction, snapshot.fault ? RED : ui_colour, BLACK);
+            uint16_t y = motor_mode ? 103 : 150;
+            ILI9341_FillRect(8, y, 304, 23, BLACK);
+            ILI9341_DrawStringNoDMA(8, y, direction, snapshot.fault || motor.fault ? RED : ui_colour, BLACK);
             strcpy(old_direction, direction);
+        }
+        if (motor_mode) {
+            motor_test_poll(&touch);
+            bool raising = touch.candidate == TEST_RAISE && touch.stable >= 3;
+            bool lowering = touch.candidate == TEST_LOWER && touch.stable >= 3;
+            if ((int)raising != old_raise) {
+                text_button(4, 130, 150, 58, "RAISE", raising ? GREEN : ui_colour); old_raise = raising;
+            }
+            motor_test_poll(&touch);
+            if ((int)lowering != old_lower) {
+                text_button(166, 130, 150, 58, "LOWER", lowering ? GREEN : ui_colour); old_lower = lowering;
+            }
+            motor_test_poll(&touch);
+            bool zero = motor_test_stopped();
+            if ((int)zero != old_zero) {
+                text_button(4, 194, 100, 46, "ZERO", zero ? ui_colour : (ui_colour & 0xf7deU) >> 1);
+                old_zero = zero;
+            }
+            motor_test_poll(&touch);
+            HAL_Delay(10);
+            continue;
         }
         uint16_t x, y;
         if (!next_tap_timed(&x, &y, 160)) continue;
@@ -787,6 +939,8 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
         SettingField field = menu_order[option];
         if (field == SET_COUNT) {
             ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", WHITE, BLACK);
+        } else if (field == MENU_MOTOR) {
+            ILI9341_DrawStringNoDMA(14, top + 20, "MOTOR TEST", WHITE, BLACK);
         } else if (field == MENU_ENCODER) {
             ILI9341_DrawStringNoDMA(14, top + 20, "ENCODER TEST", WHITE, BLACK);
         } else if (field == MENU_SAVER) {
@@ -850,7 +1004,8 @@ static void settings_menu(void)
             ui_idle_enabled = true;
             ui_last_touch = HAL_GetTick();
         }
-        else if (menu_order[option] == MENU_ENCODER) encoder_test(&draft);
+        else if (menu_order[option] == MENU_ENCODER) encoder_test(&draft, false);
+        else if (menu_order[option] == MENU_MOTOR) encoder_test(&draft, true);
         else if (menu_order[option] == MENU_SAVER) edit_saver(&draft);
         else if (menu_order[option] == MENU_COLOUR) edit_colour(&draft);
         else edit_setting(&draft, menu_order[option]);

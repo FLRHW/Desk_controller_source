@@ -74,6 +74,40 @@ decimal places, without floating point.
 Values refresh without touch, around five times per second plus drawing time.
 Only changed value regions are redrawn; the whole panel is not repeatedly cleared.
 
+## Combined manual output test
+
+MOTOR TEST is the final menu entry, on page 8. It combines the encoder readouts
+with two 150 x 58 pixel RAISE/LOWER hold buttons. It uses the saved raise/lower
+speed percentages, as the main screen does. Save any speed edits before entering
+this test. The separate page-7 ENCODER TEST remains an output-inhibited observer.
+
+The compact combined screen shows COUNT, cnt/s and REL cm, with A/B/X4 in the
+header. The status line distinguishes applied output (for example PWM RAISE 25%)
+from observed encoder direction (ENC POS/NEG/IDLE). START/WAIT show zero applied
+PWM during direction setup or reversal. Motor faults show the release/reset
+instruction. The screen stays awake, and updates continue while a button is held.
+
+Commands require three valid same-button samples at least 10 ms apart. Release,
+drag-off, invalid samples and leaving the view stop output. A direct RAISE-to-LOWER
+slide uses the existing 250 ms reversal interval. The independent 50 ms command
+lease and release/fresh-press timeout recovery remain active. Large screen clears
+and SCALE editing happen stopped. During live drawing, the UI polls fresh touch
+coordinates between value regions; it never renews from a cached held position.
+
+ZERO is dimmed and cannot execute during a running, starting, reversing or faulted
+motor state. It requires a fresh stable tap begun while the MCU command is
+stopped; dragging from a movement button onto ZERO cannot reset the count. SCALE
+and BACK likewise require their own stable tap. They stop outputs before editing
+or returning. ZERO's guard refers to this MCU's command, not to an externally
+powered motor, whose actual movement remains independent.
+
+With the driver absent, holding RAISE/LOWER only generates signals to probe at
+PA15/PB5/PB4/PA1. The external drive still controls actual motor movement and may
+produce an encoder direction different from the MCU command. No automatic
+current/stall/no-progress or command-versus-encoder protection is enabled by this
+view. Follow the separate motor bring-up procedure to test 0/100% duty, reversal
+and stop signals. Stop the external motor before saving settings to flash.
+
 ## Test with the external on/off drive
 
 1. Flash a successful clean build, power the board/encoder using the existing
@@ -108,5 +142,8 @@ SysTick wrap and checked travel conversion.
 changing without touch. It checks live signed values, relative travel, ZERO,
 stay-awake behavior, SCALE editing/saving, large counts, drawing bounds, no
 unintended flash writes and motor inhibition. Existing motor/UI/SPI/flash tests
-remain applicable. Host checks cannot replace the target ARM build and real
+remain applicable. `tests/test_motor_encoder_hmi.py` checks the combined view's
+saved duty, applied-duty status, reversal/cancellation, invalid-sample stop,
+ZERO/BACK gesture guards, slow drawing with fresh renewals, blocked-draw lease
+expiry/recovery, external encoder independence and 0/100% duty. Host checks cannot replace the target ARM build and real
 encoder waveforms.

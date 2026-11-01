@@ -42,7 +42,7 @@ static void option(unsigned option){
     static const unsigned display_index[13]={3,7,4,5,8,9,0,1,2,6,10,11,12};
     option=display_index[option];
     unsigned page=option/2;
-    while(script_page!=page){tap(150,217);script_page=(script_page+1)%7;}
+    while(script_page!=page){tap(150,217);script_page=(script_page+1)%8;}
     /* Exercise the enlarged lower portion of each row, not just its text. */
     tap(30,34+(option%2)*76+60);
 }

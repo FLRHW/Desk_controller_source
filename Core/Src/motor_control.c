@@ -1,11 +1,12 @@
 #include "motor_control.h"
 #include "motor_io.h"
+#include <stddef.h>
 
 static volatile bool initialized;
 static volatile MotorState state;
 static volatile MotorFault fault;
 static MotorDirection requested, active, previous;
-static unsigned duty;
+static unsigned duty, applied_duty;
 static uint32_t renewed_at, stopped_at, prepared_at;
 
 /* Caller holds the foreground lock, or runs in SysTick. Keep the previous
@@ -13,6 +14,7 @@ static uint32_t renewed_at, stopped_at, prepared_at;
 static void stop_at(uint32_t now)
 {
     MotorIO_Off();
+    applied_duty = 0;
     if (active != MOTOR_STOP) stopped_at = now;
     active = MOTOR_STOP;
     if (fault == MOTOR_FAULT_NONE) state = MOTOR_STOPPED;
@@ -23,7 +25,7 @@ void Motor_Init(void)
     uint32_t key = MotorIO_Lock();
     initialized = false;
     requested = active = previous = MOTOR_STOP;
-    duty = 0;
+    duty = applied_duty = 0;
     renewed_at = stopped_at = prepared_at = MotorIO_Millis();
     fault = MotorIO_Init() ? MOTOR_FAULT_NONE : MOTOR_FAULT_CLOCK;
     MotorIO_Off();
@@ -102,9 +104,19 @@ void Motor_Tick1ms(uint32_t now)
     }
     if ((uint32_t)(now - prepared_at) >= MOTOR_SETUP_MS) {
         MotorIO_PWM(duty);
+        applied_duty = duty;
         state = active == MOTOR_RAISE ? MOTOR_RAISING : MOTOR_LOWERING;
     }
 }
 
 MotorState Motor_GetState(void) { return state; }
 MotorFault Motor_GetFault(void) { return fault; }
+
+void Motor_ReadStatus(MotorStatus *status)
+{
+    if (status == NULL) return;
+    uint32_t key = MotorIO_Lock();
+    *status = (MotorStatus){.state = state, .fault = fault, .command = requested,
+                           .direction = active, .duty_percent = applied_duty};
+    MotorIO_Unlock(key);
+}

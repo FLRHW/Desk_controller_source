@@ -11,7 +11,7 @@ with the VNH7070 driver absent. It does not implement closed-loop motor control.
 | --- | --- |
 | 1. Hardware interface | MCU pins and VNH7070 pin functions checked; TIM2 CH1 on PA15, 15 kHz active-high PWM |
 | 2. Motor state machine | Stopped, starting, raising, lowering, reversing and fault; boot stopped |
-| 3. Manual operation | Hold LIFT/LOWER for configured raise/lower PWM duty; release, leave the button or lose a valid sample to stop |
+| 3. Manual operation | Hold main LIFT/LOWER or combined-test RAISE/LOWER for saved duty; release, drag-off or invalid samples stop output |
 | 4. Signal verification | Host tests and probe procedure below; physical measurements remain to be done |
 | 5. Encoder acquisition / relative conversion | TIM4 hardware x4 counting and live diagnostics implemented; absolute height still pending |
 | 6. Limits, current protection and movement supervision | Not implemented; the independent command-expiry stop is present |
@@ -32,6 +32,38 @@ entered and saved for relative travel; closed-loop height control is still pendi
 Physical TOP/BOT inputs are not used for motor inhibition in this stage.
 Complete and verify those protections before operating a powered motor.
 
+## Combined test screen
+
+Page 8 MOTOR TEST adds held RAISE/LOWER controls beside live encoder information.
+The saved speeds set PWM duty; the displayed applied duty is zero throughout
+setup and reversal. Commanded output and observed encoder direction are shown
+separately because an external supply still determines physical movement during
+this driver-absent test. Page 7 ENCODER TEST remains read-only for outputs.
+
+The combined view renews commands only after fresh valid touch samples, polling
+between LCD value regions. It retains the command lease, release/drag-off stop,
+reversal interval and fault recovery. ZERO requires a fresh tap begun stopped and
+cannot be activated by dragging a motion contact onto it. SCALE/BACK stop outputs
+before their action. See ENCODER_BRINGUP.md for the screen controls.
+
+## Current protection design (not implemented yet)
+
+The existing raise/lower current settings remain stored configuration. Overload
+protection, a no-progress/stall detector and a fast severe-overcurrent cutoff
+serve different purposes. A higher stall-current threshold cannot be reached if
+current regulation already caps the current below it. A single current threshold
+can support several responses when combined with timing and encoder progress;
+separate thresholds are useful only with a defined priority/time response.
+
+The proposed next stage is independent overload and timed no-progress faults,
+with current helping classify the event. Startup allowance must be tuned for
+stall detection without masking severe overcurrent. A stall can indicate an end
+stop, an obstruction or another failure, so it should stop/latch a fault rather
+than establish a new height reference. No automatic reversal is proposed here.
+Actual thresholds need measured startup/loaded behavior and calibrated sensing
+once the driver is fitted. See [TI's stall-detection brief](https://www.ti.com/lit/ab/slvafq3/slvafq3.pdf)
+and [VNH7070AS current-sense specifications](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).
+
 ## Driver interface
 
 Hardware: Desk_controller rev 1.1.0. The MCU net assignments and U3 pin functions
@@ -51,7 +83,7 @@ alternate-function tables assign PA15 AF1 to TIM2 CH1. APB1 timer clock is
 
 | State | PA15 / PWM | PB5 / INa | PB4 / INb | PA1 / SEL0 |
 | --- | --- | --- | --- | --- |
-| Stopped, boot, menus, calibration, screensaver | Low | Low | Low | Low |
+| Stopped, boot, ordinary menus, calibration, screensaver | Low | Low | Low | Low |
 | Preparing raise | Low | High | Low | High |
 | Holding LIFT | Configured raise duty | High | Low | High |
 | Preparing lower | Low | Low | High | Low |
@@ -93,7 +125,8 @@ sections. PWM generation is hardware TIM2, not software bit-banging. Duty change
 use compare preload and do not restart each period. Stops disable the timer
 channel and restore PA15 as a driven-low GPIO, including from 100% duty.
 
-Menus, calibration, flash saves and screensavers start with the motor stopped.
+Ordinary menus, calibration, flash saves and screensavers start with the motor
+stopped. MOTOR TEST is an explicit manual-control exception inside settings.
 Screensavers can start only in the stopped state. Wake contact still cannot
 activate motion. Error_Handler, NMI and the Cortex fault handlers request an
 emergency stop before entering their existing loops. Reset starts again with
@@ -129,7 +162,8 @@ Expected logic levels at MCU pins are approximately 0/3.3 V.
    then the setup delay before PWM. Release during that interval: no later pulse
    should appear.
 6. Open settings, run calibration, let each screensaver start, and wake over a
-   movement button. All should leave motor outputs stopped. A second deliberate
+   movement button. All should leave motor outputs stopped except an explicit
+   RAISE/LOWER hold in MOTOR TEST. A second deliberate
    press after waking can command motion.
 
 To test the independent lease on hardware, temporarily block foreground code
@@ -162,6 +196,7 @@ Run with Python 3 and host GCC:
 ```sh
 python3 tests/test_encoder.py
 python3 tests/test_encoder_hmi.py
+python3 tests/test_motor_encoder_hmi.py
 python3 tests/test_motor_control.py
 python3 tests/test_motor_hmi.py
 python3 tests/test_board_port.py

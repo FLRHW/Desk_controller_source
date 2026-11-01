@@ -87,7 +87,7 @@ static void held(MotorDirection dir,unsigned percent,unsigned ms){
 }
 static void off(void){assert(!output() && !ga.latch && !gb.latch);}
 int main(void){
-    Motor_Tick1ms(0);Motor_Stop();Motor_EmergencyStop();assert(init_calls==0);
+    Motor_ReadStatus(NULL);Motor_Tick1ms(0);Motor_Stop();Motor_EmergencyStop();assert(init_calls==0);
     Motor_Init();off();assert(Motor_GetState()==MOTOR_STOPPED && !Motor_GetFault());
     assert(tim.ARR==9999 && tim.PSC==0 && tim.mode==6 && tim.preload);
     assert(SystemCoreClock/(tim.ARR+1)==MOTOR_PWM_HZ);
@@ -95,11 +95,15 @@ int main(void){
     assert(Motor_GetState()==MOTOR_STARTING && !output() && (gb.latch&INa_Pin));
     step(1);assert(!output());step(1);
     assert(output() && tim.CCR1==5000 && (ga.latch&SEL0_Pin));
+    MotorStatus status;Motor_ReadStatus(&status);
+    assert(status.state==MOTOR_RAISING && status.command==MOTOR_RAISE && status.direction==MOTOR_RAISE && status.duty_percent==50);
     unsigned old_updates=updates;held(MOTOR_RAISE,25,20);
     assert(output() && tim.CCR1==2500 && updates==old_updates); /* No PWM restart per poll. */
     held(MOTOR_RAISE,100,10);assert(tim.CCR1==10000);
     Motor_Stop();off();assert(Motor_GetState()==MOTOR_STOPPED);
+    Motor_ReadStatus(&status);assert(!status.duty_percent && status.command==MOTOR_STOP && status.direction==MOTOR_STOP);
     Motor_Request(MOTOR_LOWER,75);step(1);assert(Motor_GetState()==MOTOR_REVERSING);off();
+    Motor_ReadStatus(&status);assert(!status.duty_percent && status.direction==MOTOR_STOP && status.command==MOTOR_LOWER);
     held(MOTOR_LOWER,75,248);off();
     held(MOTOR_LOWER,75,1);assert(Motor_GetState()==MOTOR_STARTING && !output());
     held(MOTOR_LOWER,75,2);assert(output() && tim.CCR1==7500 && !(ga.latch&SEL0_Pin) && (gb.latch&INb_Pin));

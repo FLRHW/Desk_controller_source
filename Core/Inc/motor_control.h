@@ -18,9 +18,17 @@ typedef enum {
     MOTOR_FAULT_NONE, MOTOR_FAULT_TIMEOUT, MOTOR_FAULT_CLOCK, MOTOR_FAULT_EMERGENCY
 } MotorFault;
 
+typedef struct {
+    MotorState state;
+    MotorFault fault;
+    MotorDirection command, direction;
+    unsigned duty_percent; /* Applied PWM duty; zero during setup/reversal/stop. */
+} MotorStatus;
+
+void Motor_ReadStatus(MotorStatus *status);
 /* Initialize only after MX_GPIO_Init. No output is enabled by initialization. */
 void Motor_Init(void);
-/* Renew from a valid, held main-screen button. Zero percent means stop. */
+/* Renew only from a fresh validated reading of a held manual-control button. Zero percent means stop. */
 void Motor_Request(MotorDirection direction, unsigned percent);
 void Motor_Stop(void);
 /* A real release acknowledges a timeout; a fresh press is then required. */
