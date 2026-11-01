@@ -23,11 +23,10 @@ unsigned Settings_PaletteIndex(unsigned position)
 uint16_t Settings_ThemeColour(const DeviceSettings *s, ThemeRole role)
 {
     uint16_t colour = Settings_Colour(Settings_ThemeIndex(s, role));
-    /* Keep the hue in light mode, using darker ink on the white background.
-       Pure white/black adapt so neutral controls cannot disappear. Swatches
-       themselves always show the original palette colour. */
-    if (s->light_mode) return colour == 0xffffU ? 0 : (colour & 0xf7deU) >> 1;
-    return colour ? colour : 0xffffU;
+    /* Preserve the selected swatch exactly in either display mode. Only a
+       foreground equal to the background needs the opposite neutral ink. */
+    uint16_t background = s->light_mode ? 0xffffU : 0;
+    return colour == background ? (uint16_t)~background : colour;
 }
 
 unsigned Settings_ThemeIndex(const DeviceSettings *s, ThemeRole role)

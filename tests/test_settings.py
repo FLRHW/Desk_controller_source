@@ -58,7 +58,7 @@ static void option(unsigned option){
 }
 static void run_ui(void){
     tick=ready_at=0;step=-1;targets=ready_count=green=save_error=0;
-    boot_hold=wrong_check=menu_test=0;goal=2;
+    boot_hold=wrong_check=menu_test=0;goal=2;pressed_seen=0;
     point_override=scripted_point;pressed_override=scripted_pressed;label_override=labels;
     if(setjmp(stop)==0)hmi_main();
     assert(ready_count==2 && menus>0);
@@ -317,7 +317,7 @@ int main(void){
     clear_events();tap(20,20);option(11);tap(160,217);tap(160,217);tap(30,64);
     tap(260,217);tap(40,217);run_ui();
     assert(ready_background==BLACK && programs==writes_before && TouchCal_LoadSettings(&loaded) && !loaded.light_mode);
-    /* Save and reboot use white backgrounds, darker ink and independent roles. */
+    /* Save and reboot use white backgrounds, exact swatch colours and independent roles. */
     clear_events();tap(20,20);option(11);tap(160,217);tap(160,217);tap(30,64);
     tap(260,217);tap(260,217);run_ui();
     assert(TouchCal_LoadSettings(&loaded) && loaded.light_mode && ready_background==WHITE &&
@@ -334,6 +334,32 @@ int main(void){
            ready_background==BLACK && ready_colour==WHITE);
     loaded.light_mode=2;assert(Settings_Error(&loaded)!=NULL);loaded.light_mode=0;
     loaded.colour_index=0;assert(TouchCal_SaveSettings(&cal,&loaded));
+
+    /* Every role must render the selected full-strength RGB565 swatch in
+       both modes; compare actual HMI output against independent constants. */
+    static const uint16_t expected_ink[2][12]={
+        {0xbdf7,0xffff,0xffe0,0x07ff,0xfc00,0xf81f,0x630c,0x001f,0x07e0,0x801f,0xffff,0xf800},
+        {0xbdf7,0x0000,0xffe0,0x07ff,0xfc00,0xf81f,0x630c,0x001f,0x07e0,0x801f,0x0000,0xf800}
+    };
+    DeviceSettings theme_before=loaded;
+    for(unsigned mode=0;mode<2;++mode){
+        loaded=theme_before;loaded.light_mode=mode;assert(TouchCal_SaveSettings(&cal,&loaded));
+        for(unsigned role=0;role<THEME_ROLES;++role)for(unsigned index=0;index<12;++index){
+            clear_events();tap(20,20);option(11);
+            if(role>=2)tap(160,217);
+            tap(30,64+(role%2)*76);swatch(index);tap(260,217);tap(260,217);tap(260,217);
+            tap(30,180); /* Observe a real pressed M1 border after returning. */
+            run_ui();
+            assert(TouchCal_LoadSettings(&loaded) && loaded.light_mode==mode &&
+                   Settings_ThemeIndex(&loaded,(ThemeRole)role)==index);
+            assert(ready_background==(mode?WHITE:BLACK));
+            assert(ready_colour==expected_ink[mode][loaded.colour_index]);
+            assert(text_colour==expected_ink[mode][loaded.text_colour_index]);
+            assert(value_colour==expected_ink[mode][loaded.value_colour_index]);
+            assert(pressed_seen && pressed_colour==expected_ink[mode][loaded.highlight_colour_index]);
+        }
+    }
+    loaded=theme_before;assert(TouchCal_SaveSettings(&cal,&loaded));
 
     /* Tap gear, edit current to 5.0 A, Save, and reload from flash. */
     clear_events();tap(20,20);tap(30,103);option(1);type_value("5.0");tap(107,217);tap(260,239);run_ui();
@@ -441,13 +467,13 @@ if __name__ == '__main__':
         '{assert(x+w<=320 && y+h<=240);}',
         '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);if(w==66 && h==74)ready_colour=c;if(w==70 && h==44 && t==1)palette_colour=c;if(w==312 || (w==70 && h==44 && t==1))normal_box=c;if(w==100 && x==216)assert(c==normal_box);}')
     source = source.replace('if(strcmp(s,"90 cm")==0){', 'if(strcmp(s,"90 cm")==0){value_colour=c;ready_background=b;assert(b==screen_background);')
-    source = source.replace('void ILI9341_FillRect(', 'static unsigned custom_highlights;\nvoid ILI9341_FillRect(')
-    source = source.replace('if(step<0 && ready_count && c==GREEN)++green;', 'if(step<0 && ready_count && c==GREEN)++green;\n    if(c==Settings_Colour(9))++custom_highlights;')
+    source = source.replace('void ILI9341_FillRect(', 'static unsigned custom_highlights,pressed_seen;static uint16_t pressed_colour;\nvoid ILI9341_FillRect(')
+    source = source.replace('if(step<0 && ready_count && c==GREEN)++green;', 'if(step<0 && ready_count && c==GREEN)++green;\n    if(c==Settings_Colour(9))++custom_highlights;\n    if(w==66 && h==3 && x==10 && y==154 && ready_count>=2 && Touch_IsPressed()){pressed_colour=c;++pressed_seen;}')
     source = source.replace(
         '    assert(x+strlen(s)*11<=320 && y+23<=240);',
         '    assert(x+strlen(s)*11<=320 && y+23<=240);'
         'assert(b==screen_background);if(strcmp(s,"LIFT")==0)text_colour=c;'
-        'if(c==GREEN && (y==54 || y==130) && strcmp(s,"DARK") && strcmp(s,"LIGHT"))assert(x+strlen(s)*11==232);'
+        'if(c==GREEN && (y==54 || y==130) && x!=14 && x!=243 && strcmp(s,"DARK") && strcmp(s,"LIGHT"))assert(x+strlen(s)*11==232);'
         'if((strcmp(s,"cnt/cm")==0 || strcmp(s,"cm")==0 || strcmp(s,"A")==0 || strcmp(s,"%")==0) && (y==54 || y==130))'
         'assert(x==243 && x-232==11 && x+strlen(s)*11<=309);'
         'if(strcmp(s,"1000000.00")==0){if(y==27)assert(x==8 && x+strlen(s)*11+11<=132);else assert(x==122 && y==54 && c==GREEN);}'

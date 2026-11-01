@@ -114,7 +114,8 @@ preview that role; the sample number previews VALUES. Palette OK accepts that
 role into the theme draft; BACK restores it. Theme OK accepts all roles into the
 menu draft; BACK discards the theme edits. Menu SAVE persists it; CANCEL restores
 the saved theme. Dark mode uses a black background; light mode uses white with
-darker versions of the chosen hues. White text becomes black in light mode,
+the exact, full-strength selected colours. No colour channels are darkened or
+inverted. White text becomes black in light mode,
 and black foreground adapts to white in dark mode so neutral controls remain
 visible. Swatches always show their original colour. Faults stay red; calibration
 crosses are yellow on dark and blue on light. Blank/animated screensavers
