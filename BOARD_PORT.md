@@ -128,6 +128,8 @@ The greys are tuned lighter for the fitted panel: dark grey RGB565 0x8410
 (approximately RGB 132/130/132), light grey 0xD6BA (214/215/214). Orange 0xFD40
 (255/170/0) shifts toward yellow. The red swatch uses 0xF802 (255/0/16): a small
 blue bias to counter the reported orange appearance of pure red on this panel.
+Violet uses 0xC01F (197/0/255), increasing red relative to the previous
+132/0/255 so it separates more clearly from the adjacent pure blue.
 This is a palette adjustment; panel gamma, orientation and fault-red constants
 are unchanged. Existing colour selections keep the same saved palette IDs.
 
