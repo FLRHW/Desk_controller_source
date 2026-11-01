@@ -137,6 +137,16 @@ last row. Each entry has a colour name and row/column comment for manual edits.
 There is no separate display-order lookup. Older saved IDs are translated on
 load so existing colour selections retain their shades.
 
+Display initialization explicitly loads RGBSET (0x2D) with all 128 conversion
+entries after COLMOD=0x55: 32 red levels, 64 green levels and 32 blue levels.
+Red/blue expand five bits to six by replicating the MSB; green maps directly.
+The ILI9341 datasheet lists this LUT as random after power-on/hardware reset
+(section 8.2.23, page 115), so leaving it unprogrammed is an initialization gap.
+This removes reliance on those contents; whether it explains this panel's weak
+intermediate red still needs a hardware check. No palette entries are changed
+by this fix. Tests inspect the command, all data bytes and the following
+MADCTL/display-on sequence, including the near-full red levels in D81F–F81F.
+
 Rectangle outlines and arrows preserve the pixels behind them. Earlier driver
 routines overwrote rectangle interiors and arrow surroundings with black,
 which broke the white background despite correct theme/text arguments. Actual

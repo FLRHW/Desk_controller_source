@@ -191,9 +191,26 @@ static void rendering_checks(void){
 }
 int main(void) {
     ILI9341_Init();
-    assert(cs && sent==7);
-    assert(bytes[0]==0x01 && bytes[1]==0x11 && bytes[2]==0x3a);
-    assert(modes[2]==0 && modes[3]==1 && modes[4]==0 && modes[5]==1);
+    assert(cs && sent==136);
+    const uint8_t prefix[]={0x01,0x11,0x3a,0x55,0x2d};
+    for(unsigned i=0;i<sizeof(prefix);++i){
+        assert(bytes[i]==prefix[i]);assert(modes[i]==(i==3));
+    }
+    for(unsigned i=0;i<128;++i){
+        unsigned expected;
+        if(i<32)expected=i*2+(i>=16);
+        else if(i<96)expected=i-32;
+        else expected=(i-96)*2+(i>=112);
+        assert(modes[5+i] && bytes[5+i]==expected && bytes[5+i]<=63);
+    }
+    /* Near-full red must remain near full, rather than depend on random LUT
+       entries: D81F/E01F/E81F/F81F contain red codes 27/28/29/31. */
+    assert(bytes[5+27]==55 && bytes[5+28]==57 && bytes[5+29]==59 && bytes[5+31]==63);
+    assert(bytes[5+96+31]==63); /* Blue stays at full scale for all four. */
+    assert(bytes[133]==0x36 && !modes[133]);
+    assert(bytes[134]==0x28 && modes[134]);
+    assert(bytes[135]==0x29 && !modes[135]);
+    puts("PASS: complete 128-byte RGB565 conversion LUT before display-on, all channel ramps/endpoints and near-full red levels");
     reset_log();
     ILI9341_SetAddress(0x12,0x34,0x56,0x78);
     const uint8_t expected[]={0x2a,0,0x12,0,0x56,0x2b,0,0x34,0,0x78,0x2c};

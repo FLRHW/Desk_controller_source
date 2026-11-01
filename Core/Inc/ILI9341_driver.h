@@ -36,6 +36,7 @@
 #define ILI9341_CASET     0x2A
 #define ILI9341_PASET     0x2B
 #define ILI9341_RAMWR     0x2C
+#define ILI9341_RGBSET    0x2D
 #define ILI9341_MADCTL    0x36
 #define ILI9341_COLMOD    0x3A
 #define ILI9341_ORIENTATION 0x28U

@@ -202,6 +202,22 @@ void ILI9341_Init(void) {
     ILI9341_SPI_Send(ILI9341_COLMOD);
     DC_HIGH();
     ILI9341_SPI_Send(0x55); // 16-bit colour
+
+    /* RGB565 pixels expand into the controller's 18-bit frame memory.
+       Datasheet 7.4 / 8.2.23: RGBSET needs all 128 parameters, and the
+       lookup table has random contents after power-on or hardware reset.
+       Set linear ramps: 32 red, 64 green, then 32 blue entries. Replicate
+       the 5-bit channel's MSB into its sixth bit so endpoints are 0 and 63. */
+    DC_LOW();
+    ILI9341_SPI_Send(ILI9341_RGBSET);
+    DC_HIGH();
+    for (uint8_t i = 0; i < 32; ++i)
+        ILI9341_SPI_Send((uint8_t)((i << 1) | (i >> 4)));
+    for (uint8_t i = 0; i < 64; ++i)
+        ILI9341_SPI_Send(i);
+    for (uint8_t i = 0; i < 32; ++i)
+        ILI9341_SPI_Send((uint8_t)((i << 1) | (i >> 4)));
+
     DC_LOW();
     ILI9341_SPI_Send(ILI9341_MADCTL);
     DC_HIGH();
