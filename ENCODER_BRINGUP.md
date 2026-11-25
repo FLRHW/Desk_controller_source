@@ -110,8 +110,9 @@ and stop signals. Stop the external motor before saving settings to flash.
    `counts/cm = abs(change in COUNT) / measured travel in cm`, then enter it in
    SCALE and save. For example, 210000 decoded counts over 10 cm is 21000 counts/cm.
 
-The main screen now requires a measured reference (tap SET HEIGHT) after each
-boot before M1/M2/M3 can move. Current cutoff and referenced soft limits are active;
+The main screen requires a measured reference (tap SET HEIGHT) before first
+preset use. Clean stopped-height checkpoints survive reboot; an interrupted move
+requires confirmation instead of automatically trusting its last saved height. Current cutoff and referenced soft limits are active;
 see MOTOR_BRINGUP.md. ZERO/sign changes invalidate that absolute reference;
 relative diagnostics remain available without it. Automatic homing and physical
 limit switches remain planned.

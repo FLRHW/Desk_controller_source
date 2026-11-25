@@ -22,6 +22,9 @@ typedef struct {
     uint8_t light_mode; /* Zero: dark background. One: light background. */
     uint8_t motor_reversed, encoder_reversed; /* Independent logical directions. */
     uint8_t direction_reserved[2];
+    int32_t saved_height_centi_cm; /* Last stopped position, 0.01 cm units. */
+    uint8_t height_saved, height_dirty; /* Dirty means movement was not checkpointed. */
+    uint8_t height_reserved[2];
 } DeviceSettings;
 
 typedef enum {

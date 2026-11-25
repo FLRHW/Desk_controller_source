@@ -77,6 +77,19 @@ int main(void){
  setup();cfg.counts_per_cm_centi=100000000;Motor_Configure(&cfg);assert(Motor_SetHeight(0));moving(180);
  advance(MOTOR_PRESET_MAX_MS+1,1,true);assert(Motor_GetFault()==MOTOR_FAULT_RUN_TIME&&!motor_output);
  setup();
+ /* Small coasting outside either bound must permit a preset inward. */
+ setup();cfg.min_cm=70;cfg.max_cm=120;Motor_Configure(&cfg);assert(Motor_SetHeight(70));
+ encoder_counter=(uint16_t)(encoder_counter-2);++tick;Encoder_Tick1ms(tick);
+ assert(!Motor_MoveError(100));moving(100);advance(3300,4,true);assert(!Motor_MovingTo()&&!Motor_GetFault());
+ setup();cfg.min_cm=70;cfg.max_cm=120;Motor_Configure(&cfg);assert(Motor_SetHeight(120));
+ encoder_counter=(uint16_t)(encoder_counter+2);++tick;Encoder_Tick1ms(tick);
+ assert(!Motor_MoveError(100));moving(100);advance(2300,-4,true);assert(!Motor_MovingTo()&&!Motor_GetFault());
+ setup();cfg.raise_pct=0;Motor_Configure(&cfg);assert(Motor_SetHeight(90));
+ assert(!strcmp(Motor_MoveError(100),"RAISE SPEED IS ZERO"));
+ setup();current_adc_ok=false;Motor_CurrentInit();assert(Motor_SetHeight(90));
+ assert(!strcmp(Motor_MoveError(100),"ADC NOT READY"));
+ assert(Motor_MoveTo(90)&&!Motor_MovingTo()); /* Already there never needs ADC. */
+ setup();
  /* All unsigned deadlines survive millisecond wrap. */
  tick=UINT32_MAX-30;Motor_Configure(&cfg);cfg.raise_pct=50;Motor_Configure(&cfg);
  assert(Motor_SetHeight(90));moving(100);advance(1100,4,true);assert(!Motor_MovingTo()&&!Motor_GetFault());

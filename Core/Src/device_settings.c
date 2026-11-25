@@ -69,6 +69,8 @@ const char *Settings_Error(const DeviceSettings *s)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
         s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->light_mode > 1) return "INVALID UI COLOUR";
+    if (s->height_saved > 1 || s->height_dirty > 1 || s->height_reserved[0] || s->height_reserved[1] ||
+        s->saved_height_centi_cm < -18000 || s->saved_height_centi_cm > 36000) return "INVALID SAVED HEIGHT";
     if (s->motor_reversed > 1 || s->encoder_reversed > 1 ||
         s->direction_reserved[0] || s->direction_reserved[1]) return "INVALID DIRECTIONS";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||

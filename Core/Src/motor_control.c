@@ -235,20 +235,25 @@ void Motor_Configure(const DeviceSettings *settings)
     MotorIO_Unlock(key);
 }
 
-bool Motor_SetHeight(unsigned cm)
+bool Motor_RestoreHeight(int32_t centi_cm)
 {
     uint32_t key = MotorIO_Lock();
     EncoderSnapshot e; Encoder_Read(&e);
     bool valid = supervised && state == MOTOR_STOPPED && requested == MOTOR_STOP &&
-        config.counts_configured && cm >= config.min_cm && cm <= config.max_cm &&
+        config.counts_configured && centi_cm >= -18000 && centi_cm <= 36000 &&
         e.ready && !e.fault && e.counts > INT64_MIN + 2000000000LL && e.counts < INT64_MAX - 2000000000LL;
     if (valid) {
-        reference_count = e.counts; reference_epoch = e.epoch; reference_height = (int32_t)cm * 100;
-        low_count = e.counts + ((int64_t)config.min_cm - cm) * config.counts_per_cm_centi / 100;
-        high_count = e.counts + ((int64_t)config.max_cm - cm) * config.counts_per_cm_centi / 100;
+        reference_count = e.counts; reference_epoch = e.epoch; reference_height = centi_cm;
+        low_count = e.counts + ((int64_t)config.min_cm * 100 - centi_cm) * config.counts_per_cm_centi / 10000;
+        high_count = e.counts + ((int64_t)config.max_cm * 100 - centi_cm) * config.counts_per_cm_centi / 10000;
         height_valid = true;
     }
     MotorIO_Unlock(key); return valid;
+}
+
+bool Motor_SetHeight(unsigned cm)
+{
+    return cm >= config.min_cm && cm <= config.max_cm && Motor_RestoreHeight((int32_t)cm * 100);
 }
 
 bool Motor_GetHeight(int32_t *centi_cm)
@@ -267,23 +272,49 @@ bool Motor_GetHeight(int32_t *centi_cm)
     MotorIO_Unlock(key); return valid;
 }
 
+static const char *move_error(unsigned cm, EncoderSnapshot *e)
+{
+    if (!supervised) return "MOTOR NOT READY";
+    if (fault != MOTOR_FAULT_NONE) return Motor_FaultText();
+    if (state != MOTOR_STOPPED || requested != MOTOR_STOP) return "MOTOR IS BUSY";
+    if (!config.counts_configured) return "SET ENC SCALE";
+    if (!position_sample(e)) return "SET CURRENT HEIGHT";
+    if (cm < config.min_cm || cm > config.max_cm) return "TARGET OUTSIDE LIMITS";
+    int64_t target = reference_count + ((int64_t)cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
+    if (target == e->counts) return NULL; /* Already there: no ADC or PWM needed. */
+    /* A little coasting beyond a software bound must not prohibit returning
+       inward to a valid target. Outward commands remain stopped by SysTick. */
+    bool raising = target > e->counts;
+    if ((raising && e->counts >= high_count) || (!raising && e->counts <= low_count))
+        return "MOVE TOWARD LIMITS";
+    if (!current_ready) return "ADC NOT READY";
+    if (!(raising ? config.raise_pct : config.lower_pct))
+        return raising ? "RAISE SPEED IS ZERO" : "LOWER SPEED IS ZERO";
+    return NULL;
+}
+
+const char *Motor_MoveError(unsigned cm)
+{
+    uint32_t key = MotorIO_Lock();
+    EncoderSnapshot e;
+    const char *error = move_error(cm, &e);
+    MotorIO_Unlock(key); return error;
+}
+
 bool Motor_MoveTo(unsigned cm)
 {
     uint32_t key = MotorIO_Lock();
     EncoderSnapshot e;
-    bool valid = supervised && fault == MOTOR_FAULT_NONE && state == MOTOR_STOPPED &&
-        requested == MOTOR_STOP && current_ready && config.counts_configured &&
-        cm >= config.min_cm && cm <= config.max_cm && position_sample(&e) &&
-        e.counts >= low_count && e.counts <= high_count;
+    bool valid = move_error(cm, &e) == NULL;
     if (valid) {
         target_count = reference_count + ((int64_t)cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
         target_direction = target_count > e.counts ? MOTOR_RAISE : MOTOR_LOWER;
-        unsigned percent = target_direction == MOTOR_RAISE ? config.raise_pct : config.lower_pct;
-        if (target_count != e.counts && !percent) valid = false;
-        else if (target_count != e.counts) {
+        if (target_count != e.counts) {
             moving_to = true; progress_count = e.counts;
             move_at = progress_at = service_at = MotorIO_Millis();
-            requested = target_direction; duty = percent; renewed_at = move_at;
+            requested = target_direction;
+            duty = target_direction == MOTOR_RAISE ? config.raise_pct : config.lower_pct;
+            renewed_at = move_at;
         }
     }
     MotorIO_Unlock(key); return valid;

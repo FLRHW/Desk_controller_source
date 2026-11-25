@@ -15,9 +15,9 @@ still need board validation. PWM duty is not closed-loop speed regulation.
 | 2. Motor state machine | Stopped, starting, raising, lowering, reversing and fault; boot stopped |
 | 3. Manual operation | Hold main LIFT/LOWER or combined-test RAISE/LOWER for saved duty; release, drag-off or invalid samples stop output |
 | 4. Signal verification | User confirmed PWM/direction and later fitted-driver Lower/Raise operation |
-| 5. Encoder acquisition / relative conversion | TIM4 x4 counting, relative travel and RAM-only measured absolute reference implemented |
+| 5. Encoder acquisition / relative conversion | TIM4 x4 counting, relative travel and persistent measured absolute reference implemented |
 | 6. Limits, current protection and movement supervision | Implemented software current shutdown, referenced soft limits and preset progress/wrong-sign/run-time guards; physical limits pending |
-| 7. Height reference and preset motion | Implemented tap-to-run M1/M2/M3; tap anywhere stops; reference required each boot |
+| 7. Height reference and preset motion | Implemented tap-to-run M1/M2/M3; tap anywhere stops; clean stopped height restored on boot |
 
 The saved speed percentages set PWM duty independently for raising and lowering;
 they are not measured/regulated motor speeds. Current limits are shutdown
@@ -72,16 +72,19 @@ The saved 0.1-A default is preserved and may stop the motor immediately on start
    current limits, speeds, min/max heights and M1/M2/M3 target heights.
 2. With motion stopped, measure actual height and tap SET HEIGHT on the main
    screen. Enter the measured height in whole cm and OK; BACK cancels. The value
-   must be within configured min/max. This reference is RAM-only, not a setting
-   draft or a flash write. Automatic homing is not implemented.
+   must be within configured min/max. This reference is immediately saved in NVM;
+   after moves, a checkpoint is saved once outputs are off and encoder height has
+   not changed for 300 ms. Automatic homing is not implemented.
 3. The main readout shows encoder height to 0.1 cm; preset progress shows 0.01 cm.
    Tapping the readout again corrects a measured reference while stopped.
 4. Tap/release M1/M2/M3 to drive from the referenced current position to its saved
    target, using the logical direction's saved duty and current threshold. The
    move stops at the first target-count crossing. A target already reached does
    not drive. A missing reference, unconfigured scale, zero duty in the required
-   direction, out-of-limit current position/target, unavailable ADC or fault
-   prevents starting.
+   direction, out-of-limit target, unavailable ADC or fault prevents starting.
+   A slightly over-limit current position may return inward to a valid target;
+   the old blanket current-position rejection could strand M2/M3 after coasting.
+   Start errors now identify the failing check instead of CHECK SETTINGS/ADC.
 5. During a move, any raw screen touch stops it and consumes that contact through
    release. No touch coordinates are required for this stop. No preset renewal
    runs in SysTick: a stalled foreground still loses the 50-ms lease.
@@ -90,8 +93,17 @@ The saved 0.1-A default is preserved and may stop the motor immediately on start
    no new best count for 1 s, wrong-way retreat from best count by at least 0.1 cm
    (minimum four counts), or 120 s total run time. The 1-s progress guard may
    reject extremely slow/coarse encoders; tune only from measured behavior.
-7. Boot, encoder ZERO/sign change or changed scale invalidate height; no startup
-   assumption of 90 cm remains. Cosmetic settings preserve the reference.
+7. Clean stopped-height checkpoints restore on boot, with no 90-cm assumption.
+   Encoder ZERO/sign changes or changed scale invalidate height in RAM/NVM;
+   cosmetic settings preserve it. A marker saved before motion remains dirty
+   until checkpoint completion: power loss mid-move requires measured confirmation
+   (CHECK HEIGHT, prefilled with the last saved height). Movement while unpowered
+   is unobservable. Failed marker writes inhibit starting; flash writes never
+   happen with motor outputs active. Fresh touch is required after manual marker
+   writes. Periodic idle/soft-bound holds do not cause repeated writes.
+8. Height text/style is cached. Unchanged SET HEIGHT or numbers are not erased
+   and redrawn every 200 ms. Changed equal-width values overwrite glyphs with
+   their background, avoiding a full-area blank before every update.
 
 Stopping switches PWM and direction outputs off; there is no active position
 holding, stopping-distance compensation, slow approach or reverse correction.
@@ -109,7 +121,7 @@ both directions. Set low, appropriate thresholds and confirm each latches a stop
 confirm no restart while held. Then configure scale/directions, measure/reference
 height and try a short nearby preset with unobstructed travel and immediate power
 removal available. Confirm target stop/coasting, touch stop, changed direction,
-reboot reference loss and stopped encoder/disconnected-current responses. Tests
+clean reboot restoration / interrupted-move confirmation and stopped encoder/disconnected-current responses. Tests
 below are offline evidence, not confirmation of these new functions on hardware.
 
 See [VNH7070AS current-sense specifications](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).

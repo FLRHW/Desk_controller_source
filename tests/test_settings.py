@@ -274,6 +274,21 @@ int main(void){
     loaded=s;loaded.motor_reversed=2;assert(Settings_Error(&loaded));loaded=s;
     loaded.encoder_reversed=2;assert(Settings_Error(&loaded));
 
+    /* Version 10 has arbitrary padding where saved-height metadata now lives. */
+    uint8_t v10[128];memcpy(v10,v9,128);version=10;memcpy(v10+4,&version,4);
+    previous.motor_reversed=1;previous.encoder_reversed=1;
+    previous.direction_reserved[0]=previous.direction_reserved[1]=0;
+    memcpy(v10+48,&previous,36);memset(v10+84,0xa5,28);
+    crc=record_crc(v10,112);memcpy(v10+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v10,128);
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.motor_reversed&&loaded.encoder_reversed&&
+           !loaded.height_saved&&!loaded.height_dirty&&!loaded.saved_height_centi_cm&&
+           !loaded.height_reserved[0]&&!loaded.height_reserved[1]);
+    assert(TouchCal_SaveSettings(&cal,&s));
+    loaded=s;loaded.height_saved=2;assert(Settings_Error(&loaded));
+    loaded=s;loaded.height_dirty=2;assert(Settings_Error(&loaded));
+    loaded=s;loaded.height_reserved[1]=1;assert(Settings_Error(&loaded));
+    loaded=s;loaded.saved_height_centi_cm=36001;assert(Settings_Error(&loaded));
+
     /* Select a palette colour, confirm into the draft, save, and reboot. */
     clear_events();tap(20,20);option(11);tap(30,64);swatch(11);tap(260,217);tap(260,217);tap(260,217);run_ui();
     assert(errors==0 && palette_colour==Settings_Colour(11) && ready_colour==Settings_Colour(11));

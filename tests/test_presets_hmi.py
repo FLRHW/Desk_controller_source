@@ -50,7 +50,7 @@ int main(void){
  assert(!seen_presets&&!motor_runs);
  reset();reference();tap(190,180);stall_sim=true;run_ui(4500);
  assert(seen_presets==1&&Motor_GetFault()==MOTOR_FAULT_STALL&&!motor_output);
- puts("PASS: measured-height keypad, all M1/M2/M3 targets, reference requirement, raw-touch stop/consumption, drag cancellation and stalled-preset feedback without flash writes");
+ puts("PASS: measured-height keypad, all M1/M2/M3 targets, reference requirement, raw-touch stop/consumption, drag cancellation and stalled-preset feedback");
 }
 '''
 if __name__=='__main__':

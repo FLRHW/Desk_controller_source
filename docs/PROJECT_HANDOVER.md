@@ -47,21 +47,37 @@ parent Save applies/persists. Both default Normal on older configurations.
 
 ## Height reference, soft bounds and presets
 
-Incremental counts cannot establish absolute height at power-up. Tap SET HEIGHT
-on the main screen while stopped and enter a measured whole-cm height within
-limits; configured scale is required. This writes RAM only. Main height shows
-encoder-derived cm to one decimal; preset progress shows two decimals.
+Incremental counts alone cannot establish absolute height. Tap SET HEIGHT on the
+main screen while stopped and enter a measured whole-cm height within limits;
+configured scale is required. This reference is saved in NVM. After moves, save
+the encoder-derived position once stopped and unchanged for 300 ms; normal boot
+restores the last clean checkpoint at 0.01-cm precision. Main height shows one
+decimal, preset progress two. Rendering caches displayed text/style and writes
+only changed glyphs; do not reinstate a periodic full-area blank/repaint.
+
+Before any referenced movement, commit a dirty marker while outputs are off.
+Only a later stopped checkpoint clears it. Interrupted movement leaves CHECK
+HEIGHT at next boot, with the last saved value prefilled for measured confirmation.
+Missing/failed marker writes block starting. No flash operation runs while motor
+outputs are active; manual holds are freshly sampled after flash before enabling
+PWM. Repeated idle polling/holding at a soft bound does not cycle flash writes.
+Motion or back-driving while power is off cannot be tracked by this encoder.
+The former per-boot RAM-only policy was superseded by the user's NVM request.
 
 Reference count/height/encoder epoch define an absolute coordinate. Encoder ZERO,
-encoder-sign change, scale change/unconfiguration or reboot invalidate it.
-Cosmetic changes preserve it. Bounds changes recompute thresholds. Referenced
+encoder-sign change or scale change/unconfiguration invalidate it in RAM/NVM.
+A clean checkpoint survives reboot; a dirty one requires confirmation. Cosmetic
+changes preserve it. Bounds changes recompute thresholds. Referenced
 manual moves obey min/max; unreferenced manual holds remain available for setup.
 Losing a referenced encoder during movement faults instead of silently dropping
 soft limits. ZERO is separate from referencing and is guarded while stopped.
 
 M1/M2/M3 stable taps start automatic moves on release. Missing reference, invalid
-scale/target/position, unavailable ADC, zero required duty or motor fault prevents
-starting. Motion uses the logical saved duty and stops on the first target-count
+scale/target, unavailable ADC, zero required duty or motor fault prevents starting.
+Each rejection states its actual reason (ADC NOT READY, RAISE/LOWER SPEED IS ZERO,
+TARGET OUTSIDE LIMITS, SET CURRENT HEIGHT, etc.). An already reached target needs
+no ADC or PWM. Small overtravel beyond a software bound permits a preset inward
+so coasting does not trap the mechanism; targets remain restricted to min/max. Motion uses the logical saved duty and stops on the first target-count
 crossing; reaching the target requires no direction correction. Any raw touch
 stops a preset, even with invalid coordinates, and is consumed through release.
 Dragging away from a memory tap cancels it. Screensavers do not interrupt motion.
@@ -114,11 +130,14 @@ current differs from supply input current. See MOTOR_BRINGUP.md and ST datasheet
 
 ## Persistence and known limitations
 
-Version 10, 36-byte settings, two independent direction flags appended after the
-legacy 32-byte prefix. Record size 128, CRC offset 112, commit marker last. Older
-versions 1–9 default flips Normal and preserve settings/calibration through prior
-colour-index/count-scale migrations. No new persistent format for preset motion:
-references are intentionally lost on reboot; no periodic position flash writes.
+Version 11, 44-byte settings. The legacy 36-byte prefix including independent
+directions is unchanged; bytes 36–43 add signed stopped height (0.01 cm), saved/
+dirty flags and reserved zeros. Record size 128, CRC offset 112, commit marker
+last. Versions 1–10 default height metadata to unknown (never read old padding as
+position); calibration/settings/colours/directions are preserved through existing
+migrations. Position/checkpoint saves share the same append-only journal as
+settings. Pending settings drafts merge the latest position before Save; scale/
+encoder-sign changes clear its validity. No continuous flash writes during motion.
 
 Journal has 15 slots in a single reserved page. Rollover erase is not power-fail
 atomic. Normal boot reads without writing. Saves happen with MCU motor outputs
@@ -131,8 +150,11 @@ half-wrap/overflow faults do not detect all missed-edge/electrical failures.
 User confirmed touch/calibration/settings, manual signal outputs and encoder
 operation. On 2026-11-25 the fitted driver was reported to run from Lower/Raise;
 this predates current shutdown, referenced presets and the new direction/current
-readout changes. These new functions are implemented and offline-tested, not yet
-hardware-validated. No calibrated accuracy or loaded protection claim is made.
+readout changes. On 966abcb the user reported continuous height flicker and M2/M3
+refused with a generic settings/ADC message. Repeated redraw is confirmed in code;
+the exact bench rejection cause is not yet known. Inward overtravel recovery and
+specific start errors are regression-tested. NVM restore and these fixes remain
+offline-tested, not hardware-validated; no loaded protection/accuracy claim.
 
 Historical display issue: near-full-red violet sometimes appeared blue. Pure
 F81F looked magenta. RGBSET startup LUT programming was added before this work;

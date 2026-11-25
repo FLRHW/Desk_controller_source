@@ -48,7 +48,9 @@ typedef struct {
    It samples current every 20 ms. Configured limits trip; they do not regulate PWM. */
 void Motor_Configure(const DeviceSettings *settings);
 void Motor_Service(void);
-bool Motor_SetHeight(unsigned cm); /* Measured absolute reference; RAM only. */
+bool Motor_SetHeight(unsigned cm); /* Operator-measured reference within min/max. */
+bool Motor_RestoreHeight(int32_t centi_cm); /* Stopped NVM checkpoint, including small overtravel. */
+const char *Motor_MoveError(unsigned cm); /* NULL if start conditions are met. */
 bool Motor_GetHeight(int32_t *centi_cm);
 bool Motor_MoveTo(unsigned cm);
 bool Motor_MovingTo(void);

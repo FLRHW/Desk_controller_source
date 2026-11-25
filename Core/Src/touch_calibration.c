@@ -98,25 +98,26 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 10U
+#define CONFIG_VERSION 11U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
     uint32_t magic, version, width, height, orientation, reserved;
     TouchCalibration cal;
     DeviceSettings settings;
-    uint8_t padding[28];
+    uint8_t padding[20];
     uint32_t crc, reserved2;
     uint64_t commit;
 } ConfigRecord;
-_Static_assert(sizeof(DeviceSettings) == 36, "Settings storage layout changed");
+_Static_assert(sizeof(DeviceSettings) == 44, "Settings storage layout changed");
 _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, colour_index) == 20 &&
                offsetof(DeviceSettings, saver_seconds) == 24 &&
                offsetof(DeviceSettings, counts_configured) == 27 &&
                offsetof(DeviceSettings, text_colour_index) == 28 &&
                offsetof(DeviceSettings, light_mode) == 31 &&
-               offsetof(DeviceSettings, motor_reversed) == 32, "Legacy settings prefix changed");
+               offsetof(DeviceSettings, motor_reversed) == 32 &&
+               offsetof(DeviceSettings, saved_height_centi_cm) == 36, "Legacy settings prefix changed");
 _Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
 _Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
 
@@ -222,6 +223,11 @@ static bool latest_config(ConfigRecord *record)
         if (record->version < 10U) {
             record->settings.motor_reversed = record->settings.encoder_reversed = 0;
             record->settings.direction_reserved[0] = record->settings.direction_reserved[1] = 0;
+        }
+        if (record->version < 11U) {
+            record->settings.saved_height_centi_cm = 0;
+            record->settings.height_saved = record->settings.height_dirty = 0;
+            record->settings.height_reserved[0] = record->settings.height_reserved[1] = 0;
         }
         if (Settings_Error(&record->settings) == NULL) return true;
     }

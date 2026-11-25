@@ -166,7 +166,8 @@ used over time. Existing saved SWEEP selections automatically use RAIN. Touch an
 whole wake contact is consumed, including a long hold, before restoring the
 previous screen with pending edits intact. No control is triggered by waking.
 The timer uses wrap-safe tick differences; animations update at most every 80 ms,
-with touch polling every 10 ms. Idling and waking do not write flash.
+with touch polling every 10 ms. Idling/waking alone do not write flash; a pending
+stopped-height checkpoint can be committed once coasting has settled.
 
 When changing limits, adjust any presets that would fall outside them before
 pressing SAVE. Invalid combinations are reported without changing saved data.
@@ -185,8 +186,9 @@ Raise/lower current thresholds are now enforced in both manual views and preset
 moves. M1/M2/M3 drive to their saved heights after a measured absolute reference
 is entered by tapping SET HEIGHT on the main screen. The readout is live encoder
 height, not the former static preview. Soft height limits apply once referenced.
-The reference is RAM-only and must be set after every boot, encoder ZERO, scale
-change or encoder-sign change. Physical limit switches and automatic homing are
+The stopped height is saved to NVM and restored after normal power-up. Encoder
+ZERO/scale/sign changes require a new reference. A dirty marker records unfinished
+movement; interrupted moves require height confirmation after reboot. Physical limit switches and automatic homing are
 still not implemented. See MOTOR_BRINGUP.md for cutoff timing and limitations.
 The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
@@ -219,8 +221,10 @@ palette IDs to match swatch positions and the source array. Records from version
 1–8 translate all four colour roles into this order, preserving shades, mode,
 calibration and other settings. Version 10 appends independent motor/encoder
 reversal flags, defaulting all older versions to Normal while retaining all other
-configuration. New saves use version 10 in
-the same 128-byte slots. Normal boot only reads flash. Settings changes and
+configuration. Version 11 appends stopped height and saved/dirty metadata,
+defaulting older versions to unknown height while retaining all existing fields.
+New saves use version 11 in the same 128-byte slots. Normal boot only reads flash;
+referencing and stopped-height checkpoints now also append records. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
 
