@@ -1,95 +1,94 @@
 # Current session state
 
 Date: 2026-11-25. Repository: FLRHW/Touch. Active branch: `driver`.
-Implementation commit: 625f46fcad6dc1a8c3a1c1c37b474485d7078061.
-Base: 2bfc1cfb25139e8baad1f403af51c813a2c91975 (height NVM/flicker/preset fixes).
+Implementation commit: a63764f8a002327be2af754afeb1c22c09b6ee30.
+Base: 462aca03fa31dacaf26c1e8722b130471ea74318 (distance-based deceleration).
 Published tip is the documentation-only child of this implementation;
-`git log -1` identifies that final documentation commit. No source changes
-follow the implementation in this session's published update.
-
-## Hardware evidence
-
-The user now confirms M2/M3 moves and height persistence work after 2bfc1cf.
-Earlier manual Lower/Raise with the fitted driver, touch/calibration/settings
-and encoder counting were reported functional. This establishes basic preset/
-restore behavior, not precise final height, all interrupted-write/move cases or
-current cutoff accuracy. The exact earlier generic M2/M3 rejection cause was
-not isolated; inward-limit recovery and specific start diagnostics are retained.
-
-The newly added deceleration has no hardware results yet. Height flicker fixes
-are source/regression verified; the latest user did not explicitly confirm them.
+`git log -1` identifies that final documentation commit. Source matches the
+implementation above; no later source changes are part of this session update.
 
 ## Implemented this session
 
-- Added DECEL DISTANCE immediately after RAISE SPEED: page 6, first row. Range
-  0.0–180.0 cm, step 0.1; 0.0 disables. Numeric keypad bounds/unit cm, local Back,
-  parent Cancel and parent Save follow other settings. Default/migration is off,
-  preserving previously tested behavior until explicitly enabled.
-- Sixteen entries, still eight two-row pages: M1, M2, M3, Screensaver, Min height,
+- Added MIN PWM after DECEL DISTANCE: page 6, second row. Range 0–100%, step 1%.
+  Zero preserves the old zero-endpoint ramp, including whole-percent rounding.
+  Set the minimum from actual motor/load tests, then OK and parent Save.
+- Preset deceleration now ramps linearly from cruise to an effective minimum:
+  floor = min(saved MIN PWM, logical raise/lower cruise duty);
+  duty = floor + ceil((cruise - floor) * remaining_counts / ramp_counts).
+  Outside the zone keep cruise; stop PWM at target crossing. A floor at/above
+  cruise prevents slowdown but never boosts that programmed duty. A zero cruise
+  still prevents motion. Short moves ramp over their entire distance as before.
+- Example: 20 -> 50 cm, 5-cm deceleration, 50% cruise and 20% minimum: 50% through
+  45 cm, then 44/38/32/26% at 46/47/48/49 cm, and off at 50. Whole-percent ceiling
+  may leave 21% on the last decoded count before crossing, always >= the floor.
+- Minimum affects the preset approach only. Manual holds/Motor Test retain their
+  selected duty. Target/soft limits, touch stop, explicit Stop, current/sense,
+  encoder/progress/wrong-sign, lease and run-time faults always override the floor
+  and switch outputs off. No automatic torque boost or retry was added.
+- Seventeen entries / nine two-row pages: M1, M2, M3, Screensaver, Min height,
   Max height, Lower current, Raise current, Lower speed, Raise speed, Decel
-  distance, Screen calibration, UI colours, Directions, ENC scale, Motor test.
-  Directions is page 7 second row; ENC scale/Motor Test page 8 first/second rows.
-- M1/M2/M3 capture their logical direction's programmed cruise duty at start.
-  The ramp span is min(configured distance rounded up to encoder counts, total
-  initial move distance). Remain at cruise outside the span; inside use
-  ceil(cruise_duty * remaining_counts / span_counts) on every motor tick (1 ms).
-  Short moves therefore decelerate throughout their whole travel, starting at
-  programmed duty. Zero distance preserves constant duty. Manual holds and
-  Motor Test are unchanged. Motor/encoder reversal stays independent.
-- Example: 20 -> 50 cm, D=5 cm, programmed 50% PWM. Output stays 50% through
-  45 cm; at 46/47/48/49 cm it is 40/30/20/10%, then off at target crossing.
-  Lowering uses the same remaining-distance profile with the lower cruise duty.
-- Whole-percent rounding retains >=1% before the final edge, with no hidden
-  higher creep/torque floor or automatic boost. All target/soft-limit, touch,
-  encoder-validity/wrong-way, no-progress, current, lease and run-time guards
-  remain. Ramp math uses 64 bits; no flash, waits or drawing run in the tick.
-- Persistence version 12, 48-byte settings: prior 44-byte prefix, saved height,
-  flags, calibration, colours and independent directions are preserved. New
-  uint16 distance in mm + reserved zero occupies old padding. Versions 1–11
-  default deceleration to off; version-11 saved height remains valid. Record
-  size 128, CRC offset 112, same flash page/15 slots. Deceleration edits do not
-  invalidate height. No GPIO/clock/Touch.ioc changes.
+  distance, Min PWM, Screen calibration, UI colours, Directions, ENC scale,
+  Motor test. Directions/ENC scale are page 8 first/second rows; Motor Test is
+  page 9 first row. Menu/keypad units, bounds and cancellation match other fields.
+- Persistence version 13, settings still 48 bytes / records 128 / CRC offset 112.
+  Byte 46 (formerly reserved) stores uint8 minimum PWM; byte 47 remains reserved
+  zero. First 46 bytes including deceleration and stopped height are unchanged.
+  Versions 1–12 default the floor to zero, retaining all existing configuration,
+  saved height, calibration, palette and directions. Changing minimum does not
+  invalidate height. No GPIO/clock/Touch.ioc/flash-layout changes.
 
 ## Offline verification
 
-All 16 host suites pass with -Os. New test_deceleration.py exercises actual
-motor/encoder logic at the requested 20-to-50/5-cm points, lowering, short moves,
-zero/off, coarse resolution, independent physical flips, unchanged manual duty,
-64-bit products beyond 32-bit range and stall/lease/clipped-current guards inside
-the ramp. It also navigates the actual menu/keypad and tests units, range/input
-filtering, Save/reboot, both cancellation levels and height preservation.
+All 16 host suites pass (-Os). Expanded test_deceleration.py covers exact up/down
+linear-to-floor duties, short moves, zero/equal/above-cruise floors, zero speed,
+independent physical flips, disabled distance, explicit stop and current/lease/
+no-progress faults overriding the floor. Actual UI tests cover percent keypad,
+Save/reboot and local/parent cancellation while preserving height/deceleration.
+Version-12 migration tests retain distance/height/directions with floor zero;
+invalid floor ranges and fractional/extra-digit input are rejected. Existing
+NVM interruption/checkpoint, palette/settings, touch/calibration, display timing/
+pixels, motor/current/ADC, encoder and screensaver suites pass with navigation
+updated for the ninth page. STM32/CMSIS/LL-header syntax and diff checks pass.
+No ARM compiler is installed here: target build/link/62-KB image fit remain
+for local verification. Minimum/deceleration hardware behavior is unverified.
 
-Settings migration tests include version-11 nonzero padding defaulting the new
-field off while retaining saved height/directions. Existing settings/palette/
-calibration/NVM interruption, height persistence/flicker, manual motor, current/
-ADC LL, encoder, display pixel/timing and screensaver suites pass. Menu navigation
-fixtures were updated to the new row positions. STM32/CMSIS/LL-header syntax and
-git diff --check pass. No ARM compiler is installed here: target build/link and
-62-KB image fit remain for local verification.
+## Hardware evidence and remaining limits
 
-## Known limits / next bench steps
+User previously confirmed M2/M3 and height persistence work after 2bfc1cf; manual
+Lower/Raise with fitted driver, encoder and touch/calibration/settings also work.
+No hardware results yet for the 462aca0 deceleration or this minimum-PWM update.
+Basic success does not validate exact preset accuracy or current cutoff levels.
+The earlier generic preset rejection cause was not isolated; inward recovery and
+specific start diagnostics remain. Height flicker fixes are regression-tested,
+without a separate explicit hardware confirmation from the user.
 
-1. Pull `driver`, refresh CubeIDE, Clean/Build and verify image size before
-   programming. Confirm existing saved height/settings remain and D=0 retains
-   prior behavior. Set DECEL DISTANCE to 5.0 (OK, then parent Save) to try the
-   user's example with an appropriate current limit and controlled travel.
-2. Probe PA15 PWM or compare motion at known remaining distances. Verify cruise
-   until 5 cm remain, decreasing duty in the zone, target stop and both directions.
-   Try a shorter-than-D move and D=0; touch-to-stop must remain immediate.
-3. This is a position-linear PWM ramp, not feedback-controlled linear velocity.
-   Load/friction/encoder resolution/inertia determine physical speed and final
-   accuracy. Low duty may lack torque, causing the 1-s no-progress fault before
-   the final height. Do not bypass that guard; record bench results and decide
-   whether a configurable approach floor or velocity loop is needed.
-4. Current conversion still assumes VDDA 3.3 V/R11 820 ohm/K=1540; independent
-   current/threshold calibration remains pending. Default 0.1 A can trip startup;
-   a plausible stuck-zero sensor is not detected. Protection faults latch until
-   reset after investigation; command timeout alone clears on release/new press.
-5. Clean stopped positions save after 300 ms quiet and restore on normal boot.
-   Interrupted motion requires CHECK HEIGHT confirmation; unpowered/back-driven
-   motion cannot be tracked. Flash writes remain stopped-only. Single-page
-   journal rollover is not power-fail atomic; append safety does not remove this.
-6. No active holding/braking, stopping-distance compensation, automatic homing,
-   physical switch inhibition or calibrated anti-collision. Preset guards and
-   current accuracy need hardware evidence; basic M2/M3 success is not validation
-   of these safeguards. Update both handover documents with new bench findings.
+PWM is not regulated physical velocity. A selected floor can still lack torque;
+the existing 1-s no-progress guard then stops/latches. Mechanical coast, inertia,
+encoder resolution and reference/scale errors affect final height. There is no
+active holding/braking, stopping-distance compensation, physical switch inhibit,
+automatic homing or calibrated anti-collision. Current conversion is nominal;
+validate it independently (VDDA/R11/K/supply matter). A plausible stuck-zero
+sensor is not detected. Protection faults require reset after investigation;
+only command timeout recovers on release/new press.
+
+Height is checkpointed while stopped after 300 ms quiet; clean boot restores it.
+Interrupted moves require CHECK HEIGHT confirmation, with stopped-only dirty
+markers and fresh touch after flash. Unpowered/back-driven motion is unobservable.
+Flash journal page rollover is not power-fail atomic; normal append safety does
+not eliminate that existing limitation. Source palette F816/C81B is preserved.
+
+## Next bench steps
+
+1. Pull `driver`, refresh CubeIDE, Clean/Build and check the 62-KB firmware bound
+   before programming. Existing height/settings should remain; floor defaults
+   to zero so prior behavior stays until explicitly configured.
+2. Save a suitable MIN PWM for the actual motor/load, with a nonzero deceleration
+   distance. Try a nearby preset in both directions. Probe PA15 PWM to verify
+   cruise -> minimum approach, no drop below the effective minimum, and off at
+   target/touch stop. Check floor >= cruise never boosts duty and zero speed
+   stays disabled. Test guarded low-duty behavior, not an uncontrolled stall.
+3. Measure physical final height/coasting and independent current before loaded
+   use. Record results/selected minimum in both handover documents. A higher floor
+   may prevent a stall but can increase coast; don't treat it as a guarantee of
+   position accuracy or bypass existing stops. Approach/velocity regulation,
+   physical limits/homing and calibrated protection remain future development.
