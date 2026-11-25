@@ -1,112 +1,95 @@
 # Current session state
 
 Date: 2026-11-25. Repository: FLRHW/Touch. Active branch: `driver`.
-Implementation commit: ccc36e2f3b3052265177d2038f188feef2862701.
-Base: 966abcb4aab79f039c2a46e2a32fc0ed16321cc0 (current shutdown/preset update).
-Published tip is the documentation-only child of the implementation above;
-`git log -1` identifies that final documentation commit. Source matches this
-implementation; earlier motor/preset implementation was 93de110f.
+Implementation commit: 625f46fcad6dc1a8c3a1c1c37b474485d7078061.
+Base: 2bfc1cfb25139e8baad1f403af51c813a2c91975 (height NVM/flicker/preset fixes).
+Published tip is the documentation-only child of this implementation;
+`git log -1` identifies that final documentation commit. No source changes
+follow the implementation in this session's published update.
 
-## User hardware report and diagnosis
+## Hardware evidence
 
-On 966abcb the user reported flickering SET HEIGHT and referenced height values,
-and M2/M3 rejected with PRESET NOT STARTED / CHECK SETTINGS/ADC, including after
-editing M2. The 200-ms unconditional height blank/repaint is confirmed in source.
-The exact hardware start-rejection cause is not established: current height,
-bounds, speeds and M1 behavior were requested but not yet supplied. Source also
-had a blanket rejection of any current position outside min/max; coasting beyond
-a bound could strand the next inward move. That path is fixed and tested.
+The user now confirms M2/M3 moves and height persistence work after 2bfc1cf.
+Earlier manual Lower/Raise with the fitted driver, touch/calibration/settings
+and encoder counting were reported functional. This establishes basic preset/
+restore behavior, not precise final height, all interrupted-write/move cases or
+current cutoff accuracy. The exact earlier generic M2/M3 rejection cause was
+not isolated; inward-limit recovery and specific start diagnostics are retained.
 
-Earlier evidence: fitted driver operates from manual Lower/Raise; touch,
-calibration/settings and encoder counting were reported functional. This does
-not validate current accuracy/protection, preset accuracy or the changes below.
-No new hardware results for this update yet.
+The newly added deceleration has no hardware results yet. Height flicker fixes
+are source/regression verified; the latest user did not explicitly confirm them.
 
-## Implemented fixes
+## Implemented this session
 
-- Main height rendering caches formatted text, scale and colours. Unchanged
-  SET HEIGHT/CHECK HEIGHT/numbers cause no LCD writes. Equal-width new values
-  overwrite glyph backgrounds without first clearing the entire region. Preset
-  progress similarly avoids a full-region blank for every changed value.
-- Measured height is saved immediately to NVM; moved height is checkpointed once
-  outputs are stopped and the encoder-derived height is unchanged for 300 ms.
-  Normal boot restores the clean 0.01-cm checkpoint without asking every time.
-  After upgrading from older records, enter height once because it was not saved
-  by that firmware. Existing calibration/settings/colours/directions survive.
-- Before referenced movement, save a dirty marker with outputs stopped. A failed
-  marker inhibits motion. A later clean checkpoint clears it. Interrupted moves
-  show CHECK HEIGHT at next boot and prefill the last saved value for measured
-  confirmation; they never silently restore an uncertain exact position. Motion
-  while unpowered/back-driven is not observable by this incremental encoder.
-- Flash writes are stopped-only, not periodic during motion; manual touch is
-  freshly sampled after marker writes, and service freshness is renewed after
-  slow flash operations. Failed writes are throttled. Repeated idle polling,
-  an already-reached preset or a manual hold against a soft bound does not
-  repeatedly write dirty/clean records.
-- Settings opened before checkpoint completion merge current position metadata
-  before Save rather than restoring a stale draft. Encoder ZERO, scale changes
-  or encoder-sign changes invalidate the saved reference; cosmetic changes keep it.
-- Start errors now identify the actual condition: missing reference/scale, ADC
-  not ready, zero raise/lower speed, invalid target, busy motor or latched fault.
-  A position slightly outside a software bound can move inward to a valid target;
-  outward movement remains inhibited. An already-reached target needs no ADC/PWM.
-- Persistence version 11, 44-byte settings. Legacy 36-byte prefix retained;
-  height/valid/dirty/reserved fields occupy formerly unused padding. Records stay
-  128 bytes, CRC offset 112, commit marker last, same reserved flash page/15 slots.
-  Versions 1–10 migrate to unknown height; arbitrary legacy padding is never read
-  as a saved position. No pin/clock/Touch.ioc changes in this update.
+- Added DECEL DISTANCE immediately after RAISE SPEED: page 6, first row. Range
+  0.0–180.0 cm, step 0.1; 0.0 disables. Numeric keypad bounds/unit cm, local Back,
+  parent Cancel and parent Save follow other settings. Default/migration is off,
+  preserving previously tested behavior until explicitly enabled.
+- Sixteen entries, still eight two-row pages: M1, M2, M3, Screensaver, Min height,
+  Max height, Lower current, Raise current, Lower speed, Raise speed, Decel
+  distance, Screen calibration, UI colours, Directions, ENC scale, Motor test.
+  Directions is page 7 second row; ENC scale/Motor Test page 8 first/second rows.
+- M1/M2/M3 capture their logical direction's programmed cruise duty at start.
+  The ramp span is min(configured distance rounded up to encoder counts, total
+  initial move distance). Remain at cruise outside the span; inside use
+  ceil(cruise_duty * remaining_counts / span_counts) on every motor tick (1 ms).
+  Short moves therefore decelerate throughout their whole travel, starting at
+  programmed duty. Zero distance preserves constant duty. Manual holds and
+  Motor Test are unchanged. Motor/encoder reversal stays independent.
+- Example: 20 -> 50 cm, D=5 cm, programmed 50% PWM. Output stays 50% through
+  45 cm; at 46/47/48/49 cm it is 40/30/20/10%, then off at target crossing.
+  Lowering uses the same remaining-distance profile with the lower cruise duty.
+- Whole-percent rounding retains >=1% before the final edge, with no hidden
+  higher creep/torque floor or automatic boost. All target/soft-limit, touch,
+  encoder-validity/wrong-way, no-progress, current, lease and run-time guards
+  remain. Ramp math uses 64 bits; no flash, waits or drawing run in the tick.
+- Persistence version 12, 48-byte settings: prior 44-byte prefix, saved height,
+  flags, calibration, colours and independent directions are preserved. New
+  uint16 distance in mm + reserved zero occupies old padding. Versions 1–11
+  default deceleration to off; version-11 saved height remains valid. Record
+  size 128, CRC offset 112, same flash page/15 slots. Deceleration edits do not
+  invalidate height. No GPIO/clock/Touch.ioc changes.
 
 ## Offline verification
 
-All 15 host suites pass (-Os). New test_height_persistence.py exercises actual
-HMI, storage and motor code: stationary redraw counts, clean reboot restore,
-manual/preset checkpoints, interrupted moves, failed marker preventing PWM,
-flash-off guard, fresh release/hold across slow flash, soft-bound wear prevention,
-stale settings-draft merge, saved-scale invalidation and interrupted checkpoint
-appends at every flash word. Motion tests cover inward recovery beyond both
-bounds and exact ADC/zero-speed errors. Settings tests include version-10 padding
-migration and invalid height metadata. Existing motor/current/encoder/ADC,
-calibration, menu/palette/themes, display timing/pixels and screensavers pass.
+All 16 host suites pass with -Os. New test_deceleration.py exercises actual
+motor/encoder logic at the requested 20-to-50/5-cm points, lowering, short moves,
+zero/off, coarse resolution, independent physical flips, unchanged manual duty,
+64-bit products beyond 32-bit range and stall/lease/clipped-current guards inside
+the ramp. It also navigates the actual menu/keypad and tests units, range/input
+filtering, Save/reboot, both cancellation levels and height preservation.
 
-STM32/CMSIS/LL-header syntax checks and git diff --check pass. No ARM compiler
-is installed in this environment: target compile/link, 62-KB image fit and MCU
-execution timing remain for local verification. These fixes are offline-tested,
-not hardware-validated. Target protection/accuracy claims remain unverified.
+Settings migration tests include version-11 nonzero padding defaulting the new
+field off while retaining saved height/directions. Existing settings/palette/
+calibration/NVM interruption, height persistence/flicker, manual motor, current/
+ADC LL, encoder, display pixel/timing and screensaver suites pass. Menu navigation
+fixtures were updated to the new row positions. STM32/CMSIS/LL-header syntax and
+git diff --check pass. No ARM compiler is installed here: target build/link and
+62-KB image fit remain for local verification.
 
-## Remaining limitations
+## Known limits / next bench steps
 
-- Position journal shares a single reserved page with calibration/settings.
-  Appends are commit-last/CRC checked, but page-erase rollover is not power-fail
-  atomic. More stopped-height updates mean more journal use; stationary polling
-  does not consume records. External motion during flash/debug stalls can lose
-  counts; a 300-ms quiet period assumes the mechanism has finished coasting.
-- Current thresholds use nominal VDDA 3.3 V/R11 820 ohm/K=1540. Compare actual
-  motor current independently; low-current ratio and actual supply affect it.
-  Default 0.1 A may trip startup. A plausible stuck-zero sense signal is not
-  detected. Protection faults require reset after investigation; only command
-  timeout clears on release/new press.
-- No active holding/braking, approach deceleration, stopping-distance compensation,
-  automatic homing, physical switch inhibition or calibrated anti-collision.
-  Counts/scale/reference errors and mechanical coast affect preset accuracy.
-  Preset guards remain 1-s no-progress, 0.1-cm/minimum-four-count wrong retreat,
-  120-s total run and 50-ms foreground lease. These need bench validation/tuning.
-- Intermediate display colour perception remains unresolved historically; the
-  earlier RGBSET LUT addition was not conclusively validated. User's committed
-  F816/C81B palette values are preserved.
-
-## Next bench steps
-
-1. Pull `driver`, refresh CubeIDE, Clean/Build, verify the 62-KB firmware boundary
-   and program. Enter measured height once on this upgrade; wait at least 300 ms
-   after stopped motion before a normal power cycle. Confirm no stationary flicker
-   and restored height without SET HEIGHT after the next normal boot.
-2. Try nearby M1/M2/M3 targets with controlled travel. If rejected, record the
-   exact new error and current height/min/max/speeds. Confirm inward recovery
-   after small overtravel and touch-to-stop; measure coast/stopping distance.
-3. Confirm manual and preset final heights persist. Check scale/sign/encoder ZERO
-   invalidate the reference. Test interrupted-move handling in a controlled setup:
-   the next boot should request CHECK HEIGHT, not an assumed exact old position.
-4. Verify current readout and separate cutoff thresholds against independent
-   motor-current measurement. Record actual results in both handover documents.
-   Saved limits/speeds apply only after parent menu Save. Never infer home from
-   a current/progress fault; physical limits/homing remain future development.
+1. Pull `driver`, refresh CubeIDE, Clean/Build and verify image size before
+   programming. Confirm existing saved height/settings remain and D=0 retains
+   prior behavior. Set DECEL DISTANCE to 5.0 (OK, then parent Save) to try the
+   user's example with an appropriate current limit and controlled travel.
+2. Probe PA15 PWM or compare motion at known remaining distances. Verify cruise
+   until 5 cm remain, decreasing duty in the zone, target stop and both directions.
+   Try a shorter-than-D move and D=0; touch-to-stop must remain immediate.
+3. This is a position-linear PWM ramp, not feedback-controlled linear velocity.
+   Load/friction/encoder resolution/inertia determine physical speed and final
+   accuracy. Low duty may lack torque, causing the 1-s no-progress fault before
+   the final height. Do not bypass that guard; record bench results and decide
+   whether a configurable approach floor or velocity loop is needed.
+4. Current conversion still assumes VDDA 3.3 V/R11 820 ohm/K=1540; independent
+   current/threshold calibration remains pending. Default 0.1 A can trip startup;
+   a plausible stuck-zero sensor is not detected. Protection faults latch until
+   reset after investigation; command timeout alone clears on release/new press.
+5. Clean stopped positions save after 300 ms quiet and restore on normal boot.
+   Interrupted motion requires CHECK HEIGHT confirmation; unpowered/back-driven
+   motion cannot be tracked. Flash writes remain stopped-only. Single-page
+   journal rollover is not power-fail atomic; append safety does not remove this.
+6. No active holding/braking, stopping-distance compensation, automatic homing,
+   physical switch inhibition or calibrated anti-collision. Preset guards and
+   current accuracy need hardware evidence; basic M2/M3 success is not validation
+   of these safeguards. Update both handover documents with new bench findings.
