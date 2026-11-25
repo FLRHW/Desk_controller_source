@@ -3,9 +3,9 @@
 Branch `driver` starts from `port/desk-controller` commit
 `cc12a0b0bc6f38549d39aaaf9171c6d559daff7d`, retaining the UI, calibration,
 settings and screensavers. The user reports the fitted driver operates correctly
-from main Lower/Raise controls. The latest independent flips and ADC current
-readout, current shutdown and encoder-targeted presets are offline-tested and
-still need board validation. PWM duty is not closed-loop speed regulation.
+from main Lower/Raise controls, and now confirms M2/M3 movement and height
+persistence after 2bfc1cf. Current sensing/cutoff accuracy and the new deceleration
+ramp still need bench validation. PWM duty is not closed-loop speed regulation.
 
 ## Steps implemented
 
@@ -35,7 +35,7 @@ Page 8 MOTOR TEST adds held RAISE/LOWER controls beside live encoder information
 The saved speeds set PWM duty; the displayed applied duty is zero throughout
 setup and reversal. Commanded output and observed encoder direction are shown
 separately because an external supply still determines physical movement during
-the original driver-absent test. Page 7 now contains DIRECTIONS and ENC SCALE; the encoder-only
+the original driver-absent test. DIRECTIONS is on page 7; ENC SCALE and MOTOR TEST are on page 8; the encoder-only
 entry was replaced. Motor Test works with the fitted driver as well.
 
 The combined view renews commands only after fresh valid touch samples, polling
@@ -105,13 +105,41 @@ The saved 0.1-A default is preserved and may stop the motor immediately on start
    and redrawn every 200 ms. Changed equal-width values overwrite glyphs with
    their background, avoiding a full-area blank before every update.
 
-Stopping switches PWM and direction outputs off; there is no active position
-holding, stopping-distance compensation, slow approach or reverse correction.
+Stopping switches PWM and direction outputs off. Presets now have a configurable
+position-linear deceleration ramp; active position holding, stopping-distance
+compensation and reverse correction remain unimplemented.
 Encoder quantization and mechanical coasting determine actual final accuracy.
 Set limits inside physical travel with measured stopping margin. User-entered
 height/scale/sign and a missed encoder edge can make software height wrong;
 physical end switches and calibrated obstruction supervision remain future work.
 An overcurrent/stall event does not establish an end-stop reference.
+
+### Configurable distance-based deceleration
+
+DECEL DISTANCE is after RAISE SPEED; enter 0.0–180.0 cm in 0.1-cm steps, then
+OK and parent Save. Default/migration is 0.0 (off), retaining the hardware-tested
+constant-duty behavior until explicitly enabled. This does not invalidate height.
+
+At preset start, capture the logical direction's cruise duty and compute
+ramp_counts = min(ceil(distance_mm * counts_per_cm_centi / 1000), initial_remaining_counts).
+Zero configured distance disables the ramp. At each 1-ms motor tick, after target
+and bound stop checks, duty is cruise outside the zone and
+ceil(cruise * remaining_counts / ramp_counts) inside it. Target crossing stops PWM
+before the ratio can underflow/reverse. Short moves therefore ramp across their
+entire travel, starting at cruise. Conversions/products use 64 bits; no flash
+writes, ADC waits or LCD work run in this tick path.
+
+For 20 -> 50 cm with 5-cm deceleration and 50% cruise duty, output is 50% through
+45 cm, 40% at 46 cm, 30% at 47 cm, 20% at 48 cm, 10% at 49 cm and off at 50 cm.
+The lower direction uses the same remaining-distance calculation with its own
+saved cruise duty. Manual holds and Motor Test keep their original constant duty.
+
+Rounding retains at least 1% before the final encoder edge, with no hidden larger
+creep duty. This scales PWM, not measured velocity: load, friction and motor torque
+can prevent reaching the target at very low duty. The existing no-progress fault
+then stops/latches rather than forcing a boost/retry. Current protection, lease,
+wrong-sign, soft limits, touch stop and run-time guards stay active. Hardware
+validation of ramp shape and final approach torque is still pending.
 
 ### Bench validation before loaded operation
 
@@ -120,7 +148,9 @@ Compare Motor Test current against an independent motor-current measurement in
 both directions. Set low, appropriate thresholds and confirm each latches a stop;
 confirm no restart while held. Then configure scale/directions, measure/reference
 height and try a short nearby preset with unobstructed travel and immediate power
-removal available. Confirm target stop/coasting, touch stop, changed direction,
+removal available. After baseline movement, save DECEL DISTANCE and probe PA15
+PWM at known remaining distances; verify both directions, target stop and whether
+low-duty torque is sufficient. Confirm target stop/coasting, touch stop, changed direction,
 clean reboot restoration / interrupted-move confirmation and stopped encoder/disconnected-current responses. Tests
 below are offline evidence, not confirmation of these new functions on hardware.
 

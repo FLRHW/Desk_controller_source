@@ -69,6 +69,7 @@ const char *Settings_Error(const DeviceSettings *s)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
         s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->light_mode > 1) return "INVALID UI COLOUR";
+    if (s->decel_distance_mm > 1800 || s->decel_reserved) return "DECEL: 0-180 cm";
     if (s->height_saved > 1 || s->height_dirty > 1 || s->height_reserved[0] || s->height_reserved[1] ||
         s->saved_height_centi_cm < -18000 || s->saved_height_centi_cm > 36000) return "INVALID SAVED HEIGHT";
     if (s->motor_reversed > 1 || s->encoder_reversed > 1 ||
@@ -93,6 +94,7 @@ uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
     case SET_LOWER_CURRENT: return s->lower_current_da;
     case SET_ENCODER_SCALE: return s->counts_per_cm_centi;
     case SET_SAVER_TIME: return s->saver_seconds;
+    case SET_DECEL_DISTANCE: return s->decel_distance_mm;
     case SET_MIN: return s->min_cm;
     case SET_MAX: return s->max_cm;
     case SET_LOWER: return s->lower_pct;
@@ -107,13 +109,14 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
     if (f >= SET_COUNT || f < 0) return false;
     bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
     uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? 50 :
-                   (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
+                   f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
     if (v > max || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v < 10)) return false;
     switch (f) {
     case SET_RAISE_CURRENT: s->raise_current_da = (uint16_t)v; break;
     case SET_LOWER_CURRENT: s->lower_current_da = (uint16_t)v; break;
     case SET_ENCODER_SCALE: s->counts_per_cm_centi = v; s->counts_configured = 1; break;
     case SET_SAVER_TIME: s->saver_seconds = (uint16_t)v; break;
+    case SET_DECEL_DISTANCE: s->decel_distance_mm = (uint16_t)v; break;
     case SET_MIN: s->min_cm = v; break;
     case SET_MAX: s->max_cm = v; break;
     case SET_LOWER: s->lower_pct = (uint8_t)v; break;
@@ -125,7 +128,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 
 unsigned Settings_Decimals(SettingField f)
 {
-    return f == SET_ENCODER_SCALE ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
+    return f == SET_ENCODER_SCALE ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT || f == SET_DECEL_DISTANCE) ? 1 : 0;
 }
 
 /* Parse partial decimals without floating point. Bound each digit before the
@@ -136,8 +139,9 @@ static bool read_number(SettingField f, const char *text, uint32_t *value,
     if (text == NULL || f < 0 || f >= SET_COUNT) return false;
     unsigned precision = Settings_Decimals(f), count = 0;
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
-    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : precision ? 50 :
-                   (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
+    uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
+                   (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 50 :
+                   f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
     uint32_t whole = 0, fraction = 0;
     bool dot = false;
     *digit = false;
@@ -181,7 +185,8 @@ bool Settings_InputAllowed(SettingField f, const char *text)
     if (!read_number(f, text, &v, &fractional, &digit)) return false;
     if (text[0] == '0' && text[1] && text[1] != '.') return false;
     unsigned precision = Settings_Decimals(f);
-    uint32_t min = f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MIN_CENTI : precision ? 1 : 0;
+    uint32_t min = f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MIN_CENTI :
+                   (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
     /* Incomplete fractions (e.g. 0.0) may still become 0.10. */
     return fractional < precision || v >= min;
 }

@@ -59,7 +59,7 @@ effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screensaver, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, screen calibration, UI colours, directions, encoder scale, motor test.
+raise speed, decel distance, screen calibration, UI colours, directions, encoder scale, motor test.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
@@ -69,6 +69,7 @@ raise speed, screen calibration, UI colours, directions, encoder scale, motor te
 | Encoder scale | 0.10–1,000,000.00 decoded counts/cm, steps of 0.01 | NOT SET |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
+| Decel distance (presets only) | 0.0–180.0 cm, steps of 0.1 cm; 0 disables | 0.0 cm (off) |
 | M1 / M2 / M3 height | Whole centimetres within the configured height limits | 70 / 100 / 120 cm |
 
 Keystrokes that would exceed a field's numeric limit or exceed its decimal
@@ -223,7 +224,9 @@ calibration and other settings. Version 10 appends independent motor/encoder
 reversal flags, defaulting all older versions to Normal while retaining all other
 configuration. Version 11 appends stopped height and saved/dirty metadata,
 defaulting older versions to unknown height while retaining all existing fields.
-New saves use version 11 in the same 128-byte slots. Normal boot only reads flash;
+Version 12 adds deceleration distance, defaulting versions 1–11 to off without
+changing their saved height, directions or other settings. New saves use version
+12 in the same 128-byte slots. Normal boot only reads flash;
 referencing and stopped-height checkpoints now also append records. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
@@ -308,3 +311,19 @@ as latching shutdown thresholds using this same nominal estimate, not calibrated
 current regulation. Clipping or missing/stale sensing also stops the motor.
 The nominal 0.1-A default may trip at startup; deliberately set each threshold
 for the measured motor/load rather than silently raising defaults.
+
+
+## Preset deceleration
+
+DECEL DISTANCE follows RAISE SPEED (page 6, first row). It affects M1/M2/M3 in
+both directions, not manual holds or Motor Test. With D=5 cm, a 20-to-50-cm move
+holds the configured duty through 45 cm, then scales it by remaining/5: at
+46/47/48/49 cm use 80/60/40/20 percent of the configured duty; at 50 cm stop.
+Moves shorter than D start decelerating immediately over their whole distance.
+D=0 preserves the previous constant-duty behavior. Accept with OK, then menu SAVE.
+
+This is a position-linear PWM ramp, not feedback-regulated physical speed.
+Whole-percent duty rounds upward (minimum 1% while still short of the target),
+then target crossing stops outputs. Encoder resolution limits spatial smoothness.
+Too little torque near the end can trigger the existing 1-s no-progress fault;
+no minimum-torque floor/automatic boost is silently added. Verify at the bench.

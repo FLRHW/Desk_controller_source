@@ -61,10 +61,12 @@ Relative travel is still not an absolute desk height or a homing reference.
 
 ## Combined manual output test
 
-MOTOR TEST is the final menu entry, on page 8. It combines the encoder readouts
+MOTOR TEST is the final menu entry, on page 8, second row. It combines the encoder readouts
 with two 150 x 58 pixel RAISE/LOWER hold buttons. It uses the saved raise/lower
 speed percentages, as the main screen does. Save any speed edits before entering
-this test. Page 7 now contains the independent MOTOR/ENCODER direction settings.
+this test. The independent MOTOR/ENCODER direction settings are on page 7,
+second row; ENC SCALE is on page 8, first row. DECEL DISTANCE affects only preset
+moves; the manual test retains its selected constant PWM duty.
 
 The compact combined screen shows COUNT, CURRENT and REL cm, with A/B/X4 in the
 header. The status line distinguishes applied output (for example PWM RAISE 25%)

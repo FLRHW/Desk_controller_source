@@ -18,7 +18,7 @@ static void contact(unsigned start,unsigned end,unsigned x,unsigned y,bool valid
 static void tap(unsigned at,unsigned x,unsigned y){contact(at,at+90,x,y,true);}
 static void open_test(void){
     tap(100,20,20);for(unsigned i=0;i<7;++i)tap(400+i*300,150,217);
-    tap(2500,30,90); /* MOTOR TEST, page 8, first row. */
+    tap(2500,30,170); /* MOTOR TEST, page 8, second row. */
 }
 static bool raw_touch(void){
     for(unsigned i=0;i<n;++i)if(tick>=contacts[i].start && tick<contacts[i].end)return true;

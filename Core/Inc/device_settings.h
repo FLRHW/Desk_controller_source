@@ -25,11 +25,13 @@ typedef struct {
     int32_t saved_height_centi_cm; /* Last stopped position, 0.01 cm units. */
     uint8_t height_saved, height_dirty; /* Dirty means movement was not checkpointed. */
     uint8_t height_reserved[2];
+    uint16_t decel_distance_mm; /* 0..1800 mm (0.0..180.0 cm); zero disables. */
+    uint16_t decel_reserved;
 } DeviceSettings;
 
 typedef enum {
     SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_ENCODER_SCALE, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
-    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_COUNT
+    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_COUNT
 } SettingField;
 
 typedef enum { THEME_BOXES, THEME_TEXT, THEME_HIGHLIGHT, THEME_VALUES, THEME_ROLES } ThemeRole;

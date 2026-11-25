@@ -19,6 +19,26 @@ static int64_t reference_count, low_count, high_count, target_count, progress_co
 static int32_t reference_height;
 static uint32_t move_at, progress_at;
 static MotorDirection target_direction;
+static uint64_t decel_counts;
+static unsigned preset_cruise_duty;
+
+static uint64_t remaining_counts(int64_t count)
+{
+    /* Called only before target crossing. Unsigned subtraction also avoids
+       signed overflow if an abnormal count is far outside the reference. */
+    return target_direction == MOTOR_RAISE ?
+        (uint64_t)target_count - (uint64_t)count : (uint64_t)count - (uint64_t)target_count;
+}
+
+static unsigned preset_duty(int64_t count)
+{
+    uint64_t remaining = remaining_counts(count);
+    if (!decel_counts || remaining >= decel_counts) return preset_cruise_duty;
+    /* Position-linear PWM ramp. Round upward to whole percent, retaining at
+       least 1% before the final edge; the target crossing switches PWM off.
+       No hidden high-duty creep floor or automatic stall restart is applied. */
+    return (unsigned)((remaining * preset_cruise_duty + decel_counts - 1U) / decel_counts);
+}
 static void trip(MotorFault reason, uint32_t now);
 static bool position_sample(EncoderSnapshot *e);
 static void supervise_tick(uint32_t now);
@@ -313,7 +333,14 @@ bool Motor_MoveTo(unsigned cm)
             moving_to = true; progress_count = e.counts;
             move_at = progress_at = service_at = MotorIO_Millis();
             requested = target_direction;
-            duty = target_direction == MOTOR_RAISE ? config.raise_pct : config.lower_pct;
+            preset_cruise_duty = target_direction == MOTOR_RAISE ? config.raise_pct : config.lower_pct;
+            /* Convert mm to decoded counts: counts/cm is stored in hundredths.
+               Round outward to one encoder count; a short move ramps over its
+               whole distance and starts at its configured cruise duty. */
+            decel_counts = ((uint64_t)config.decel_distance_mm * config.counts_per_cm_centi + 999U) / 1000U;
+            uint64_t distance = remaining_counts(e.counts);
+            if (decel_counts > distance) decel_counts = distance;
+            duty = preset_duty(e.counts);
             renewed_at = move_at;
         }
     }
@@ -344,6 +371,7 @@ static void supervise_tick(uint32_t now)
         (target_direction == MOTOR_LOWER && e.counts <= target_count)) {
         requested = MOTOR_STOP; moving_to = false; stop_at(now); return;
     }
+    duty = preset_duty(e.counts); /* Tick-level updates also cover LCD delays. */
     if ((uint32_t)(now - move_at) >= MOTOR_PRESET_MAX_MS) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
     /* Require at least one decoded count per second. Track the best count so
        noise/oscillation cannot renew progress by returning to an old position. */

@@ -23,12 +23,14 @@ conversation history is not the sole project record.
   Palette RGB565 values directly match a 3-row/4-column grid. The user's tuned
   magenta F816/violet C81B were pushed in 2aa8f662 and are retained.
 - Menu: M1, M2, M3, Screensaver, Min height, Max height, Lower current, Raise
-  current, Lower speed, Raise speed, Screen calibration, UI colours, Directions,
-  ENC scale, Motor test. Two large entries per page (eight pages).
+  current, Lower speed, Raise speed, Decel distance, Screen calibration, UI colours,
+  Directions, ENC scale, Motor test. Two large entries per page (eight pages).
 - Currents: independent logical raise/lower 0.1–5.0 A in 0.1-A steps. Heights and
   targets: whole cm, 0–180, max > min, each preset within min/max. Duty 0–100% is
   not regulated speed. Scale 0.10–1,000,000.00 decoded counts/cm, step 0.01,
   explicitly marked configured; do not multiply an already x4 scale by four.
+- Decel distance: 0.0–180.0 cm, step 0.1, default/migration 0.0 disables. Save
+  applies to both preset directions while retaining the current height reference.
 
 ## Manual motor and independent directions
 
@@ -82,6 +84,22 @@ crossing; reaching the target requires no direction correction. Any raw touch
 stops a preset, even with invalid coordinates, and is consumed through release.
 Dragging away from a memory tap cancels it. Screensavers do not interrupt motion.
 
+Preset deceleration is position-linear PWM. Capture the logical configured
+cruise duty at start. Ramp span is the smaller of the configured distance (rounded
+up to an encoder count) and the entire initial move. Outside the span retain
+cruise; inside use ceil(cruise * remaining / span) at each 1-ms tick. Target/limit
+crossing stops before computing the ramp; no direction reversal is inferred.
+With 20 -> 50 cm, D=5 cm and 50% cruise, output is 50% through 45 cm, then
+40/30/20/10% at 46/47/48/49 cm and off at 50. Short moves ramp over the whole trip.
+Zero disables; manual holds/Motor Test are unchanged. Conversion and ratio
+products use 64 bits. No flash, waiting or drawing runs in the ramp tick.
+
+This is not closed-loop speed control. Whole-percent rounding retains at least
+1% until the final encoder edge; no arbitrary larger creep/torque floor is added.
+Low-duty friction/torque may stall before the target, triggering the existing
+no-progress fault. Encoder resolution, inertia and load affect physical results.
+Verify/tune on hardware before claiming smooth velocity or stopping accuracy.
+
 Preset renewal runs only in Motor_Service foreground calls. SysTick independently
 checks target/soft bounds, the 50-ms service/command lease, encoder validity,
 no new best count for 1000 ms, wrong-direction retreat from best count by at least
@@ -89,8 +107,8 @@ no new best count for 1000 ms, wrong-direction retreat from best count by at lea
 latch; they never infer an end-stop height or automatically reverse. The progress
 timeout may reject unusually slow/coarse encoder systems and needs bench tuning.
 
-Stopping de-energizes outputs; there is no active holding, slow approach,
-stopping-distance compensation or reverse correction. Actual accuracy includes
+Stopping de-energizes outputs; there is no active holding, stopping-distance
+compensation or reverse correction. A configurable PWM approach ramp is present. Actual accuracy includes
 encoder quantization and mechanical coasting. Reserve measured stopping margin
 inside physical travel; a wrong reference/scale/sign or missed edge can invalidate
 software height. Physical end switches, automatic homing and calibrated collision
@@ -130,11 +148,12 @@ current differs from supply input current. See MOTOR_BRINGUP.md and ST datasheet
 
 ## Persistence and known limitations
 
-Version 11, 44-byte settings. The legacy 36-byte prefix including independent
-directions is unchanged; bytes 36–43 add signed stopped height (0.01 cm), saved/
-dirty flags and reserved zeros. Record size 128, CRC offset 112, commit marker
-last. Versions 1–10 default height metadata to unknown (never read old padding as
-position); calibration/settings/colours/directions are preserved through existing
+Version 12, 48-byte settings. The legacy 44-byte prefix including directions
+and saved height is unchanged; bytes 36–43 hold signed stopped height (0.01 cm),
+saved/dirty flags and reserved zeros. Bytes 44–47 add uint16 distance in mm and reserved
+zeros. Versions 1–11 default deceleration off, preserving existing data/height.
+Record size 128, CRC offset 112, commit marker last. Versions 1–10 default height
+metadata to unknown (never read old padding as position); calibration/settings/colours/directions are preserved through existing
 migrations. Position/checkpoint saves share the same append-only journal as
 settings. Pending settings drafts merge the latest position before Save; scale/
 encoder-sign changes clear its validity. No continuous flash writes during motion.
@@ -152,9 +171,11 @@ operation. On 2026-11-25 the fitted driver was reported to run from Lower/Raise;
 this predates current shutdown, referenced presets and the new direction/current
 readout changes. On 966abcb the user reported continuous height flicker and M2/M3
 refused with a generic settings/ADC message. Repeated redraw is confirmed in code;
-the exact bench rejection cause is not yet known. Inward overtravel recovery and
-specific start errors are regression-tested. NVM restore and these fixes remain
-offline-tested, not hardware-validated; no loaded protection/accuracy claim.
+the exact earlier rejection cause was not isolated. After 2bfc1cf the user
+confirmed M2/M3 operation and height persistence now work. This confirms basic
+preset/restore functionality, not exact accuracy, power-failure corner cases or
+calibrated current cutoff. Deceleration is implemented/offline-tested only; no
+hardware validation or loaded protection/accuracy claim is made.
 
 Historical display issue: near-full-red violet sometimes appeared blue. Pure
 F81F looked magenta. RGBSET startup LUT programming was added before this work;
