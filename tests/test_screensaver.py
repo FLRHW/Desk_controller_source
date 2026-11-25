@@ -54,7 +54,7 @@ if __name__ == '__main__':
     source = source.replace('void ILI9341_FillScreen(uint16_t c){}',
         'static uint16_t wake_background;static uint32_t saver_started;static unsigned animation_draws;static uint64_t rain_coverage;'
         'void ILI9341_FillScreen(uint16_t c){if(ready_count==1 && !saver_started && tick>=10000){assert(c==BLACK);saver_started=tick;}}')
-    source = source.replace('if(strcmp(s,"90 cm")==0){', 'if(strcmp(s,"90 cm")==0){wake_background=b;')
+    source = source.replace('void ILI9341_FillScreen(uint16_t c){', 'void ILI9341_FillScreen(uint16_t c){wake_background=c;')
     source = source.replace('    assert(x+w<=320 && y+h<=240);',
         '    assert(x+w<=320 && y+h<=240);if(w==3 && (h==16 || h==4 || h==3))++animation_draws;'
         'if(w==3 && h==16 && c!=BLACK)for(unsigned row=y/40;row<=(y+h-1)/40;++row)'
@@ -63,3 +63,4 @@ if __name__ == '__main__':
         '{assert(x+w<=320 && y+h<=240);if(w==36 && h==24)++animation_draws;}')
     # Counters are declared before the drawing stubs so they can record real calls.
     run_test(source + extra)
+

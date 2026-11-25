@@ -1,11 +1,11 @@
-# Motor driver: manual operation, direction setup and current diagnostics
+# Motor control: manual holds, referenced presets and current shutdown
 
 Branch `driver` starts from `port/desk-controller` commit
 `cc12a0b0bc6f38549d39aaaf9171c6d559daff7d`, retaining the UI, calibration,
 settings and screensavers. The user reports the fitted driver operates correctly
 from main Lower/Raise controls. The latest independent flips and ADC current
-readout are offline-tested and still need board validation. Closed-loop motion
-control is not implemented.
+readout, current shutdown and encoder-targeted presets are offline-tested and
+still need board validation. PWM duty is not closed-loop speed regulation.
 
 ## Steps implemented
 
@@ -15,25 +15,19 @@ control is not implemented.
 | 2. Motor state machine | Stopped, starting, raising, lowering, reversing and fault; boot stopped |
 | 3. Manual operation | Hold main LIFT/LOWER or combined-test RAISE/LOWER for saved duty; release, drag-off or invalid samples stop output |
 | 4. Signal verification | User confirmed PWM/direction and later fitted-driver Lower/Raise operation |
-| 5. Encoder acquisition / relative conversion | TIM4 hardware x4 counting and live diagnostics implemented; absolute height still pending |
-| 6. Limits, current protection and movement supervision | Not implemented; the independent command-expiry stop is present |
-| 7. Height reference and preset motion | Not implemented; M1/M2/M3 remain feedback-only |
+| 5. Encoder acquisition / relative conversion | TIM4 x4 counting, relative travel and RAM-only measured absolute reference implemented |
+| 6. Limits, current protection and movement supervision | Implemented software current shutdown, referenced soft limits and preset progress/wrong-sign/run-time guards; physical limits pending |
+| 7. Height reference and preset motion | Implemented tap-to-run M1/M2/M3; tap anywhere stops; reference required each boot |
 
-The saved speed percentages now set PWM duty independently for raising and
-lowering. They are not measured or regulated motor speeds. The height remains
-the existing 90 cm preview. Current limits, height limits, encoder counts/cm and presets
-remain saved configuration; none is enforced against real motor movement yet.
-See [ENCODER_BRINGUP.md](ENCODER_BRINGUP.md) for testing the encoder using an
-external encoder testing and the combined Motor Test. The main height remains
-a preview and does not use encoder feedback yet.
+The saved speed percentages set PWM duty independently for raising and lowering;
+they are not measured/regulated motor speeds. Current limits are shutdown
+thresholds, not current regulation. The main height now follows encoder counts
+once referenced. See the setup procedure below before testing preset motion.
 
-The encoder scale is now 0.10–1,000,000.00 decoded counts/cm in 0.01 steps,
-shown as ENC SCALE / cnt/cm. Existing rev/cm records become NOT SET while their
-other settings and calibration are retained. The new value must be explicitly
-entered and saved for relative travel; closed-loop height control is still pending.
-Physical TOP/BOT inputs are not used for motor inhibition in this stage.
-Manual motion still requires operator supervision; these firmware protections
-are pending.
+Encoder scale is 0.10–1,000,000.00 decoded counts/cm in 0.01 steps. Legacy rev/cm
+records become NOT SET; enter/save the measured decoded scale before referencing.
+Physical TOP/BOT inputs are not used for inhibition. There is no automatic homing,
+obstruction classification, automatic reversal or safety-certified collision stop.
 
 ## Combined test screen
 
@@ -41,7 +35,7 @@ Page 8 MOTOR TEST adds held RAISE/LOWER controls beside live encoder information
 The saved speeds set PWM duty; the displayed applied duty is zero throughout
 setup and reversal. Commanded output and observed encoder direction are shown
 separately because an external supply still determines physical movement during
-the original driver-absent test. Page 7 now contains DIRECTIONS; the encoder-only
+the original driver-absent test. Page 7 now contains DIRECTIONS and ENC SCALE; the encoder-only
 entry was replaced. Motor Test works with the fitted driver as well.
 
 The combined view renews commands only after fresh valid touch samples, polling
@@ -50,23 +44,75 @@ reversal interval and fault recovery. ZERO requires a fresh tap begun stopped an
 cannot be activated by dragging a motion contact onto it. SCALE/BACK stop outputs
 before their action. See ENCODER_BRINGUP.md for the screen controls.
 
-## Current protection design (not implemented yet)
+## Current shutdown and preset supervision (implemented, bench validation pending)
 
-The existing raise/lower current settings remain stored configuration. Overload
-protection, a no-progress/stall detector and a fast severe-overcurrent cutoff
-serve different purposes. A higher stall-current threshold cannot be reached if
-current regulation already caps the current below it. A single current threshold
-can support several responses when combined with timing and encoder progress;
-separate thresholds are useful only with a defined priority/time response.
+Both main manual controls and Motor Test call the foreground Motor_Service;
+preset progress uses the same service. Software samples current every 20 ms
+using the existing nominal ADC conversion. Above the logical direction's saved
+threshold for 40 ms latches OVERCURRENT; at least twice the threshold trips on
+the first valid sample. The existing 10-ms direction/CS settling interval remains;
+there is no long startup blanking. Any clipped ADC burst latches CURRENT SENSE;
+no valid measurement for 100 ms of active drive likewise stops/latches a fault.
+Failed reads do not refresh the measurement age. Missing service or commands for
+50 ms trips the independent SysTick lease. Threshold selection remains logical
+when motor polarity is flipped. Cutoff timing constants are in motor_control.h.
 
-The proposed next stage is independent overload and timed no-progress faults,
-with current helping classify the event. Startup allowance must be tuned for
-stall detection without masking severe overcurrent. A stall can indicate an end
-stop, an obstruction or another failure, so it should stop/latch a fault rather
-than establish a new height reference. No automatic reversal is proposed here.
-Actual thresholds need measured startup/loaded behavior and calibrated sensing
-against the fitted driver and actual mechanical load. See [TI's stall-detection brief](https://www.ti.com/lit/ab/slvafq3/slvafq3.pdf)
-and [VNH7070AS current-sense specifications](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).
+These are stop-and-latch responses, not constant-current PWM regulation. Protection
+faults require MCU reset after investigation; a held touch cannot restart. Only
+the command-timeout fault is acknowledged by a real release and new press.
+Current sensing still uses nominal K=1540, VDDA=3.3 V and 820-ohm R11; validate
+actual current first. The VNH7070AS sense ratio varies, particularly at low current,
+and the sense table covers 7–18 V whereas the board rail is labelled S19V5. A
+failed sensor stuck at a plausible zero is not detected by software freshness.
+The saved 0.1-A default is preserved and may stop the motor immediately on startup.
+
+### Referencing height and using M1/M2/M3
+
+1. Enter/save measured ENC SCALE, independent directions, suitable raise/lower
+   current limits, speeds, min/max heights and M1/M2/M3 target heights.
+2. With motion stopped, measure actual height and tap SET HEIGHT on the main
+   screen. Enter the measured height in whole cm and OK; BACK cancels. The value
+   must be within configured min/max. This reference is RAM-only, not a setting
+   draft or a flash write. Automatic homing is not implemented.
+3. The main readout shows encoder height to 0.1 cm; preset progress shows 0.01 cm.
+   Tapping the readout again corrects a measured reference while stopped.
+4. Tap/release M1/M2/M3 to drive from the referenced current position to its saved
+   target, using the logical direction's saved duty and current threshold. The
+   move stops at the first target-count crossing. A target already reached does
+   not drive. A missing reference, unconfigured scale, zero duty in the required
+   direction, out-of-limit current position/target, unavailable ADC or fault
+   prevents starting.
+5. During a move, any raw screen touch stops it and consumes that contact through
+   release. No touch coordinates are required for this stop. No preset renewal
+   runs in SysTick: a stalled foreground still loses the 50-ms lease.
+6. Referenced manual and automatic commands stop at configured soft bounds.
+   Losing a valid referenced encoder during motion faults. Presets also stop for
+   no new best count for 1 s, wrong-way retreat from best count by at least 0.1 cm
+   (minimum four counts), or 120 s total run time. The 1-s progress guard may
+   reject extremely slow/coarse encoders; tune only from measured behavior.
+7. Boot, encoder ZERO/sign change or changed scale invalidate height; no startup
+   assumption of 90 cm remains. Cosmetic settings preserve the reference.
+
+Stopping switches PWM and direction outputs off; there is no active position
+holding, stopping-distance compensation, slow approach or reverse correction.
+Encoder quantization and mechanical coasting determine actual final accuracy.
+Set limits inside physical travel with measured stopping margin. User-entered
+height/scale/sign and a missed encoder edge can make software height wrong;
+physical end switches and calibrated obstruction supervision remain future work.
+An overcurrent/stall event does not establish an end-stop reference.
+
+### Bench validation before loaded operation
+
+First build/link with the target ARM toolchain and verify the 62-KB firmware limit.
+Compare Motor Test current against an independent motor-current measurement in
+both directions. Set low, appropriate thresholds and confirm each latches a stop;
+confirm no restart while held. Then configure scale/directions, measure/reference
+height and try a short nearby preset with unobstructed travel and immediate power
+removal available. Confirm target stop/coasting, touch stop, changed direction,
+reboot reference loss and stopped encoder/disconnected-current responses. Tests
+below are offline evidence, not confirmation of these new functions on hardware.
+
+See [VNH7070AS current-sense specifications](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).
 
 ## Driver interface
 
@@ -225,8 +271,8 @@ A full ARM build and physical waveform tests have not been run here.
 See [BOARD_PORT.md](BOARD_PORT.md#direction-setup-and-measured-current-driver-branch)
 for the two independent flip flags, save/cancel semantics and ADC scaling.
 Motor Test replaces the cnt/s row with current in amps, retaining counts and
-relative travel. Current is diagnostic only; it does not implement overload,
-stall/end-stop detection or software current limiting. Compare readings with a
+relative travel. The same nominal current now feeds software shutdown; it still
+needs independent accuracy/threshold validation. Compare readings with a
 meter/bench supply before using the estimate as a protection input.
 
 Hardware check for this change: set low suitable duty, confirm actual Raise,

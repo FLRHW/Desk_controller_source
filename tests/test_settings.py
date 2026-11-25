@@ -47,7 +47,7 @@ static void type_value(const char *text){
 }
 static void option(unsigned option){
     /* Test actions use original logical IDs; expect the requested display order. */
-    static const unsigned display_index[13]={3,7,4,5,8,9,0,1,2,6,10,11,12};
+    static const unsigned display_index[13]={10,7,4,5,8,9,0,1,2,6,13,11,3};
     option=display_index[option];
     unsigned page=option/2;
     while(script_page!=page){tap(150,217);script_page=(script_page+1)%8;}
@@ -329,7 +329,7 @@ int main(void){
 
     /* The source array and physical swatch positions use the same sequence. */
     static const uint16_t expected_swatches[12]={
-        0xf81f,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc01f,0x0000,0x8410,0xd6ba,0xffff
+        0xf816,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc81b,0x0000,0x8410,0xd6ba,0xffff
     };
     for(unsigned i=0;i<12;++i)assert(Settings_Colour(i)==expected_swatches[i]);
     /* Light-mode preview/BACK and menu Cancel never persist the mode. */
@@ -362,8 +362,8 @@ int main(void){
     /* Every role must render the selected full-strength RGB565 swatch in
        both modes; compare actual HMI output against independent constants. */
     static const uint16_t expected_ink[2][12]={
-        {0xf81f,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc01f,0xffff,0x8410,0xd6ba,0xffff},
-        {0xf81f,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc01f,0x0000,0x8410,0xd6ba,0x0000}
+        {0xf816,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc81b,0xffff,0x8410,0xd6ba,0xffff},
+        {0xf816,0xf802,0xfd40,0xffe0,0x07e0,0x07ff,0x001f,0xc81b,0x0000,0x8410,0xd6ba,0x0000}
     };
     DeviceSettings theme_before=loaded;
     for(unsigned mode=0;mode<2;++mode){
@@ -492,7 +492,7 @@ if __name__ == '__main__':
     source = source.replace(
         '{assert(x+w<=320 && y+h<=240);}',
         '{assert(x+w<=320 && y+h<=240);if(w==312)assert(h>=58);if(w==100)assert(h>=40);if(w==66 && h==74)ready_colour=c;if(w==70 && h==44 && t==1)palette_colour=c;if(w==312 || (w==70 && h==44 && t==1))normal_box=c;if(w==100 && x==216)assert(c==normal_box);}')
-    source = source.replace('if(strcmp(s,"90 cm")==0){', 'if(strcmp(s,"90 cm")==0){value_colour=c;ready_background=b;assert(b==screen_background);')
+    source = source.replace('    assert(x+strlen(s)*11<=320 && y+23<=240);', '    assert(x+strlen(s)*11<=320 && y+23<=240);if(x==68 && y==80){value_colour=c;ready_background=b;assert(b==screen_background);}')
     source = source.replace('void ILI9341_FillRect(', 'static unsigned custom_highlights,pressed_seen;static uint16_t pressed_colour;\nvoid ILI9341_FillRect(')
     source = source.replace('if(step<0 && ready_count && c==GREEN)++green;', 'if(step<0 && ready_count && c==GREEN)++green;\n    if(c==Settings_Colour(7))++custom_highlights;\n    if(w==66 && h==3 && x==10 && y==154 && ready_count>=2 && Touch_IsPressed()){pressed_colour=c;++pressed_seen;}')
     source = source.replace(
@@ -502,7 +502,7 @@ if __name__ == '__main__':
         'if(c==GREEN && (y==54 || y==130) && x!=14 && x!=243 && strcmp(s,"DARK") && strcmp(s,"LIGHT"))assert(x+strlen(s)*11==232);'
         'if((strcmp(s,"cnt/cm")==0 || strcmp(s,"cm")==0 || strcmp(s,"A")==0 || strcmp(s,"%")==0) && (y==54 || y==130))'
         'assert(x==243 && x-232==11 && x+strlen(s)*11<=309);'
-        'if(strcmp(s,"1000000.00")==0){if(y==27)assert(x==8 && x+strlen(s)*11+11<=132);else assert(x==122 && y==54 && c==GREEN);}'
-        'if(strcmp(s,"ENC SCALE")==0)assert(x==14 && y==54);')
+        'if(strcmp(s,"1000000.00")==0){if(y==27)assert(x==8 && x+strlen(s)*11+11<=132);else assert(x==122 && y==130 && c==GREEN);}'
+        'if(strcmp(s,"ENC SCALE")==0)assert(x==14 && y==130);')
     run_test(source + extra)
 

@@ -1,5 +1,6 @@
 #include "motor_control.h"
 #include "motor_io.h"
+#include "encoder.h"
 #include <stddef.h>
 
 static volatile bool initialized;
@@ -9,6 +10,18 @@ static volatile MotorFault fault;
 static MotorDirection requested, active, previous;
 static unsigned duty, applied_duty;
 static uint32_t renewed_at, stopped_at, prepared_at;
+static bool supervised, over_current;
+static volatile bool height_valid, moving_to;
+static DeviceSettings config;
+static volatile uint32_t service_at, current_at;
+static uint32_t sampled_at, over_at, reference_epoch;
+static int64_t reference_count, low_count, high_count, target_count, progress_count;
+static int32_t reference_height;
+static uint32_t move_at, progress_at;
+static MotorDirection target_direction;
+static void trip(MotorFault reason, uint32_t now);
+static bool position_sample(EncoderSnapshot *e);
+static void supervise_tick(uint32_t now);
 
 /* Caller holds the foreground lock, or runs in SysTick. Keep the previous
    direction and original stop time across repeated stop requests. */
@@ -26,6 +39,7 @@ void Motor_Init(void)
     uint32_t key = MotorIO_Lock();
     initialized = false;
     direction_reversed = false; current_ready = false;
+    supervised = height_valid = moving_to = over_current = false;
     requested = active = previous = MOTOR_STOP;
     duty = applied_duty = 0;
     renewed_at = stopped_at = prepared_at = MotorIO_Millis();
@@ -40,6 +54,7 @@ void Motor_SetReversed(bool reversed)
 {
     uint32_t key = MotorIO_Lock();
     if (direction_reversed != reversed) {
+        moving_to = false;
         requested = MOTOR_STOP;
         if (initialized) stop_at(MotorIO_Millis());
         /* Re-express the previous physical polarity in the new logical frame,
@@ -54,6 +69,7 @@ void Motor_SetReversed(bool reversed)
 void Motor_Stop(void)
 {
     uint32_t key = MotorIO_Lock();
+    moving_to = false;
     requested = MOTOR_STOP;
     if (initialized) stop_at(MotorIO_Millis());
     MotorIO_Unlock(key);
@@ -62,6 +78,7 @@ void Motor_Stop(void)
 void Motor_Release(void)
 {
     uint32_t key = MotorIO_Lock();
+    moving_to = false;
     requested = MOTOR_STOP;
     if (initialized) {
         stop_at(MotorIO_Millis());
@@ -73,6 +90,7 @@ void Motor_Release(void)
 void Motor_EmergencyStop(void)
 {
     uint32_t key = MotorIO_Lock();
+    moving_to = false;
     requested = MOTOR_STOP;
     if (initialized) {
         stop_at(MotorIO_Millis());
@@ -103,6 +121,10 @@ void Motor_Tick1ms(uint32_t now)
 {
     if (!initialized || fault != MOTOR_FAULT_NONE) return;
     if (requested == MOTOR_STOP) { if (active != MOTOR_STOP) stop_at(now); return; }
+    if (supervised) {
+        supervise_tick(now);
+        if (fault != MOTOR_FAULT_NONE || requested == MOTOR_STOP) return;
+    }
     if ((uint32_t)(now - renewed_at) >= MOTOR_COMMAND_LEASE_MS) {
         stop_at(now);
         requested = MOTOR_STOP; fault = MOTOR_FAULT_TIMEOUT; state = MOTOR_FAULT;
@@ -119,6 +141,7 @@ void Motor_Tick1ms(uint32_t now)
             (requested == MOTOR_RAISE ? MOTOR_LOWER : MOTOR_RAISE) : requested;
         MotorIO_Direction(physical); /* PWM remains low throughout setup. */
         active = previous = requested; prepared_at = now; state = MOTOR_STARTING;
+        current_at = now; over_current = false;
         return;
     }
     if ((uint32_t)(now - prepared_at) >= MOTOR_SETUP_MS) {
@@ -170,4 +193,188 @@ void Motor_ReadCurrent(MotorCurrent *current)
     const uint32_t divisor = 4095U * MOTOR_CURRENT_SENSE_OHMS;
     current->milliamps = (uint32_t)(((uint64_t)raw * MOTOR_CURRENT_VDDA_MV * MOTOR_CURRENT_RATIO + divisor / 2U) / divisor);
     current->state = MOTOR_CURRENT_VALID;
+}
+
+
+/* All shared changes use the same interrupt lock as the low-level controller.
+   ADC acquisition stays in foreground; SysTick independently enforces freshness,
+   target/limit stopping, progress and run time even during LCD/foreground stalls. */
+static void trip(MotorFault reason, uint32_t now)
+{
+    requested = MOTOR_STOP; moving_to = false;
+    stop_at(now); fault = reason; state = MOTOR_FAULT;
+}
+
+static bool position_sample(EncoderSnapshot *e)
+{
+    Encoder_Read(e);
+    if (!height_valid || !e->ready || e->fault || e->epoch != reference_epoch) {
+        height_valid = false; return false;
+    }
+    return true;
+}
+
+void Motor_Configure(const DeviceSettings *settings)
+{
+    Motor_Stop();
+    uint32_t key = MotorIO_Lock();
+    if (!settings || Settings_Error(settings)) {
+        supervised = true; height_valid = false;
+        trip(MOTOR_FAULT_EMERGENCY, MotorIO_Millis());
+    } else {
+        if (!supervised || config.counts_per_cm_centi != settings->counts_per_cm_centi ||
+            config.encoder_reversed != settings->encoder_reversed ||
+            config.counts_configured != settings->counts_configured) height_valid = false;
+        config = *settings; supervised = true;
+        service_at = sampled_at = current_at = MotorIO_Millis();
+        if (height_valid) {
+            low_count = reference_count + ((int64_t)config.min_cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
+            high_count = reference_count + ((int64_t)config.max_cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
+        }
+    }
+    MotorIO_Unlock(key);
+}
+
+bool Motor_SetHeight(unsigned cm)
+{
+    uint32_t key = MotorIO_Lock();
+    EncoderSnapshot e; Encoder_Read(&e);
+    bool valid = supervised && state == MOTOR_STOPPED && requested == MOTOR_STOP &&
+        config.counts_configured && cm >= config.min_cm && cm <= config.max_cm &&
+        e.ready && !e.fault && e.counts > INT64_MIN + 2000000000LL && e.counts < INT64_MAX - 2000000000LL;
+    if (valid) {
+        reference_count = e.counts; reference_epoch = e.epoch; reference_height = (int32_t)cm * 100;
+        low_count = e.counts + ((int64_t)config.min_cm - cm) * config.counts_per_cm_centi / 100;
+        high_count = e.counts + ((int64_t)config.max_cm - cm) * config.counts_per_cm_centi / 100;
+        height_valid = true;
+    }
+    MotorIO_Unlock(key); return valid;
+}
+
+bool Motor_GetHeight(int32_t *centi_cm)
+{
+    if (!centi_cm) return false;
+    uint32_t key = MotorIO_Lock();
+    EncoderSnapshot e; int32_t travel;
+    bool valid = position_sample(&e);
+    if (valid) {
+        /* Bound before subtraction/multiplication, including abnormal counts. */
+        valid = e.counts >= reference_count - 2000000000LL && e.counts <= reference_count + 2000000000LL &&
+            Encoder_TravelCentiCm(e.counts - reference_count, config.counts_per_cm_centi, &travel);
+        if (valid) *centi_cm = reference_height + travel;
+        else height_valid = false;
+    }
+    MotorIO_Unlock(key); return valid;
+}
+
+bool Motor_MoveTo(unsigned cm)
+{
+    uint32_t key = MotorIO_Lock();
+    EncoderSnapshot e;
+    bool valid = supervised && fault == MOTOR_FAULT_NONE && state == MOTOR_STOPPED &&
+        requested == MOTOR_STOP && current_ready && config.counts_configured &&
+        cm >= config.min_cm && cm <= config.max_cm && position_sample(&e) &&
+        e.counts >= low_count && e.counts <= high_count;
+    if (valid) {
+        target_count = reference_count + ((int64_t)cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
+        target_direction = target_count > e.counts ? MOTOR_RAISE : MOTOR_LOWER;
+        unsigned percent = target_direction == MOTOR_RAISE ? config.raise_pct : config.lower_pct;
+        if (target_count != e.counts && !percent) valid = false;
+        else if (target_count != e.counts) {
+            moving_to = true; progress_count = e.counts;
+            move_at = progress_at = service_at = MotorIO_Millis();
+            requested = target_direction; duty = percent; renewed_at = move_at;
+        }
+    }
+    MotorIO_Unlock(key); return valid;
+}
+
+bool Motor_MovingTo(void) { return moving_to; }
+
+static void supervise_tick(uint32_t now)
+{
+    if ((uint32_t)(now - service_at) >= MOTOR_COMMAND_LEASE_MS) {
+        trip(MOTOR_FAULT_TIMEOUT, now); return;
+    }
+    if ((state == MOTOR_RAISING || state == MOTOR_LOWERING) &&
+        (uint32_t)(now - current_at) >= MOTOR_CURRENT_STALE_MS) {
+        trip(MOTOR_FAULT_SENSE, now); return;
+    }
+    EncoderSnapshot e;
+    bool had_reference = height_valid;
+    bool position = position_sample(&e);
+    if ((moving_to || had_reference) && !position) { trip(MOTOR_FAULT_ENCODER, now); return; }
+    if (position && ((requested == MOTOR_RAISE && e.counts >= high_count) ||
+                     (requested == MOTOR_LOWER && e.counts <= low_count))) {
+        requested = MOTOR_STOP; moving_to = false; stop_at(now); return;
+    }
+    if (!moving_to) return;
+    if ((target_direction == MOTOR_RAISE && e.counts >= target_count) ||
+        (target_direction == MOTOR_LOWER && e.counts <= target_count)) {
+        requested = MOTOR_STOP; moving_to = false; stop_at(now); return;
+    }
+    if ((uint32_t)(now - move_at) >= MOTOR_PRESET_MAX_MS) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
+    /* Require at least one decoded count per second. Track the best count so
+       noise/oscillation cannot renew progress by returning to an old position. */
+    if ((target_direction == MOTOR_RAISE && e.counts > progress_count) ||
+        (target_direction == MOTOR_LOWER && e.counts < progress_count)) {
+        progress_count = e.counts; progress_at = now;
+    }
+    int64_t wrong = (int64_t)config.counts_per_cm_centi / 1000; /* 0.1 cm. */
+    if (wrong < 4) wrong = 4;
+    if ((target_direction == MOTOR_RAISE && e.counts < progress_count - wrong) ||
+        (target_direction == MOTOR_LOWER && e.counts > progress_count + wrong)) {
+        height_valid = false; trip(MOTOR_FAULT_WRONG_DIRECTION, now); return;
+    }
+    if ((state == MOTOR_RAISING || state == MOTOR_LOWERING) && (uint32_t)(now - progress_at) >= MOTOR_NO_PROGRESS_MS)
+        trip(MOTOR_FAULT_STALL, now);
+}
+
+void Motor_Service(void)
+{
+    if (!supervised) return;
+    uint32_t now = MotorIO_Millis();
+    /* Do not resurrect an expired lease: SysTick owns timeout detection. */
+    uint32_t key = MotorIO_Lock();
+    if (requested != MOTOR_STOP && (uint32_t)(now - service_at) >= MOTOR_COMMAND_LEASE_MS)
+        trip(MOTOR_FAULT_TIMEOUT, now);
+    service_at = now;
+    if (moving_to && fault == MOTOR_FAULT_NONE) renewed_at = now;
+    bool running = state == MOTOR_RAISING || state == MOTOR_LOWERING;
+    MotorDirection direction = active;
+    MotorIO_Unlock(key);
+    if (!running || (uint32_t)(now - sampled_at) < MOTOR_CURRENT_SAMPLE_MS) return;
+    sampled_at = now;
+    MotorCurrent current; Motor_ReadCurrent(&current);
+    key = MotorIO_Lock();
+    if (active == direction && (state == MOTOR_RAISING || state == MOTOR_LOWERING)) {
+        if (current.state == MOTOR_CURRENT_CLIPPED) trip(MOTOR_FAULT_SENSE, now);
+        else if (current.state == MOTOR_CURRENT_VALID) {
+            current_at = now;
+            unsigned limit = (direction == MOTOR_RAISE ? config.raise_current_da : config.lower_current_da) * 100U;
+            if (current.milliamps > limit) {
+                if (!over_current) { over_current = true; over_at = now; }
+                /* Twofold overload trips at the first valid sample; modest
+                   excess must remain present for 40 ms. No long inrush bypass. */
+                if (current.milliamps >= limit * 2U || (uint32_t)(now - over_at) >= MOTOR_OVERCURRENT_MS)
+                    trip(MOTOR_FAULT_CURRENT, now);
+            } else over_current = false;
+        }
+    }
+    MotorIO_Unlock(key);
+}
+
+const char *Motor_FaultText(void)
+{
+    switch (fault) {
+    case MOTOR_FAULT_NONE: return "";
+    case MOTOR_FAULT_TIMEOUT: return "RELEASE TO RETRY";
+    case MOTOR_FAULT_CURRENT: return "OVERCURRENT: RESET";
+    case MOTOR_FAULT_SENSE: return "CURRENT SENSE: RESET";
+    case MOTOR_FAULT_ENCODER: return "ENCODER: RESET";
+    case MOTOR_FAULT_STALL: return "NO PROGRESS: RESET";
+    case MOTOR_FAULT_WRONG_DIRECTION: return "WRONG DIR: RESET";
+    case MOTOR_FAULT_RUN_TIME: return "RUN TIME: RESET";
+    default: return "MOTOR FAULT: RESET";
+    }
 }

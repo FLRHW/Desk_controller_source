@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 typedef struct {
+    uint32_t epoch; /* Changes when zero/sign invalidates a height reference. */
     int64_t counts;
     int32_t counts_per_second;
     int8_t direction; /* +1 / -1 = last observed count direction; 0 = idle. */

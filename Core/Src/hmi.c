@@ -55,6 +55,8 @@ static void apply_theme(const DeviceSettings *s)
 }
 static uint32_t ui_last_touch;
 static bool ui_idle_enabled;
+static bool editing_height;
+static void draw_height(void);
 
 static void draw_memory_button(uint16_t x,
                                const char *text)
@@ -206,23 +208,7 @@ static void draw_screen(void)
     draw_menu_icon();
 
 
-    /*
-     * Height readout.
-     *
-     * Existing 11x23 font enlarged 2x:
-     *
-     * "90 cm" = 5 chars
-     * width  = 5 * 11 * 2 = 110 pixels
-     * height = 23 * 2      = 46 pixels
-     */
-    ILI9341_DrawStringScale(
-        53,
-        60,
-        "90 cm",
-        3,
-        ui_value,
-        ui_background
-    );
+    draw_height();
 
 
     /*
@@ -355,7 +341,8 @@ static const TouchButton buttons[] = {
     {MENU_X, MENU_Y, MENU_W, MENU_H},
     {M1_X, MEM_Y, MEM_W, MEM_H}, {M2_X, MEM_Y, MEM_W, MEM_H},
     {M3_X, MEM_Y, MEM_W, MEM_H},
-    {RIGHT_X, LIFT_Y, RIGHT_W, RIGHT_H}, {RIGHT_X, LOWER_Y, RIGHT_W, RIGHT_H}
+    {RIGHT_X, LIFT_Y, RIGHT_W, RIGHT_H}, {RIGHT_X, LOWER_Y, RIGHT_W, RIGHT_H},
+    {53, 62, 180, 64} /* Tap the height to establish a measured reference. */
 };
 
 static int button_at(uint16_t x, uint16_t y)
@@ -512,7 +499,7 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
     static const char *keys[16] = {"1","2","3","DEL","4","5","6","CLR",
                                     "7","8","9","OK","BACK","0",".",""};
     ILI9341_FillScreen(ui_background);
-    ILI9341_DrawStringNoDMA(8, 2, field_names[field], ui_text, ui_background);
+    ILI9341_DrawStringNoDMA(8, 2, editing_height ? "SET CURRENT HEIGHT" : field_names[field], ui_text, ui_background);
     ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? ui_highlight : ui_value, ui_background);
     const char *unit = field == SET_SAVER_TIME ? "s" : field == SET_ENCODER_SCALE ? "cnt/cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
     ILI9341_DrawStringNoDMA(field == SET_ENCODER_SCALE ? 132 : 110, 27, unit, ui_text, ui_background);
@@ -525,7 +512,7 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
     }
 }
 
-static void edit_setting(DeviceSettings *draft, SettingField field)
+static bool edit_setting(DeviceSettings *draft, SettingField field)
 {
     char value[SETTINGS_TEXT_CAPACITY];
     Settings_Format(field, Settings_Get(draft, field), value);
@@ -539,10 +526,10 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
         unsigned col = (x - 8) / 78, row = (y - 78) / 39;
         if (col >= 4 || row >= 4 || (x - 8) % 78 >= 70 || (y - 78) % 39 >= 35) continue;
         unsigned key = row * 4 + col;
-        if (key == 12) return; /* BACK cancels this field only. */
+        if (key == 12) return false; /* BACK cancels this field only. */
         if (key == 11) {
             uint32_t parsed;
-            if (Settings_Parse(field, value, &parsed) && Settings_Set(draft, field, parsed)) return;
+            if (Settings_Parse(field, value, &parsed) && Settings_Set(draft, field, parsed)) return true;
             error = "VALUE OUT OF RANGE";
             continue;
         }
@@ -572,6 +559,92 @@ static void edit_setting(DeviceSettings *draft, SettingField field)
             strcpy(value, next); selected = false; error = NULL;
         } else error = "VALUE LIMIT REACHED";
     }
+}
+
+/* An incremental encoder cannot restore absolute height after power loss.
+   The operator measures the current height once each boot; no position is saved
+   to flash, and changing encoder scale/sign or ZERO invalidates this reference. */
+static void height_text(char text[24])
+{
+    int32_t height;
+    if (!Motor_GetHeight(&height) || height < 0 || height > 18000) {
+        strcpy(text, "SET HEIGHT"); return;
+    }
+    char number[SETTINGS_TEXT_CAPACITY];
+    Settings_Format(SET_ENCODER_SCALE, (uint32_t)height, number);
+    strcpy(text, number); strcat(text, " cm");
+}
+
+static void draw_height(void)
+{
+    int32_t height;
+    ILI9341_FillRect(53, 62, 180, 64, ui_background);
+    if (!Motor_GetHeight(&height) || height < 0 || height > 18000) {
+        ILI9341_DrawStringNoDMA(68, 80, "SET HEIGHT", ui_value, ui_background);
+    } else {
+        char text[24], number[SETTINGS_TEXT_CAPACITY];
+        Settings_Format(SET_RAISE_CURRENT, (unsigned)(height + 5) / 10, number);
+        strcpy(text, number); strcat(text, " cm");
+        /* 180.0 cm is eight 22-pixel cells, clear of the motor buttons. */
+        ILI9341_DrawStringScale(53, 68, text, 2, ui_value, ui_background);
+    }
+}
+
+static void set_current_height(void)
+{
+    Motor_Stop();
+    if (!ui_settings.counts_configured) {
+        message("SET ENC SCALE FIRST", "IN SETTINGS"); HAL_Delay(1500); return;
+    }
+    DeviceSettings input = ui_settings;
+    int32_t height;
+    input.memory_cm[0] = Motor_GetHeight(&height) && height >= 0 ? (unsigned)(height + 50) / 100 : ui_settings.min_cm;
+    editing_height = true;
+    while (edit_setting(&input, SET_M1)) {
+        if (Motor_SetHeight(input.memory_cm[0])) break;
+        message("HEIGHT OUTSIDE LIMITS", "CHECK MIN/MAX OR FAULT"); HAL_Delay(1500);
+    }
+    editing_height = false;
+}
+
+static void run_preset(unsigned index)
+{
+    Motor_Stop();
+    int32_t height;
+    if (!Motor_GetHeight(&height) || Motor_GetFault()) {
+        const char *reason = Motor_GetFault() ? Motor_FaultText() : "CHECK HEIGHT/SCALE";
+        message("PRESET NOT STARTED", reason); HAL_Delay(1500); return;
+    }
+    /* The full-screen initial draw runs with PWM off. Movement starts only
+       after drawing and a fresh foreground service; the lease protects stalls. */
+    Motor_Stop();
+    ILI9341_FillScreen(ui_background);
+    char title[] = "MOVING TO M1"; title[11] = '1' + index;
+    ILI9341_DrawStringNoDMA(8, 8, title, ui_text, ui_background);
+    ILI9341_DrawStringNoDMA(8, 190, "TOUCH ANYWHERE TO STOP", ui_text, ui_background);
+    Motor_Service();
+    if (!Motor_MoveTo(ui_settings.memory_cm[index])) {
+        message("PRESET NOT STARTED", Motor_GetFault() ? Motor_FaultText() : "CHECK SETTINGS/ADC");
+        HAL_Delay(1500); return;
+    }
+    char old[24] = "";
+    while (Motor_MovingTo()) {
+        if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) HAL_Delay(10); break; }
+        Motor_Service();
+        char height[24]; height_text(height);
+        if (strcmp(old, height)) {
+            ILI9341_FillRect(8, 75, 220, 23, ui_background);
+            /* Never extend a command lease on the basis of an old touch. */
+            if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) HAL_Delay(10); break; }
+            Motor_Service();
+            ILI9341_DrawStringNoDMA(8, 75, height, ui_value, ui_background);
+            strcpy(old, height);
+        }
+        HAL_Delay(10);
+    }
+    Motor_Stop();
+    if (Motor_GetFault()) { message(Motor_FaultText(), "CHECK BEFORE RESET"); HAL_Delay(2000); }
+    ui_last_touch = HAL_GetTick();
 }
 
 /* Preview is reversible at each level; only the parent menu SAVE writes flash. */
@@ -671,9 +744,9 @@ static void edit_theme(DeviceSettings *draft)
 
 /* Presentation order is independent of the persisted settings field IDs. */
 static const SettingField menu_order[] = {
-    SET_M1, SET_M2, SET_M3, SET_COUNT, /* Screen calibration. */
+    SET_M1, SET_M2, SET_M3, MENU_SAVER,
     SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
-    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER, MENU_DIRECTION, MENU_MOTOR
+    SET_LOWER, SET_RAISE, SET_COUNT, MENU_COLOUR, MENU_DIRECTION, SET_ENCODER_SCALE, MENU_MOTOR
 };
 
 static void edit_saver_type(DeviceSettings *draft)
@@ -784,6 +857,7 @@ static bool motor_test_stopped(void)
    regions. Never renew a motion command from a cached touch while rendering. */
 static void motor_test_poll(MotorTestTouch *touch)
 {
+    Motor_Service();
     if (touch->action != TEST_NONE) { Motor_Stop(); return; }
     uint16_t x, y;
     bool valid = Touch_GetPoint(&x, &y);
@@ -831,7 +905,7 @@ static void motor_test_poll(MotorTestTouch *touch)
 static void motor_test_status(const MotorStatus *motor, const EncoderSnapshot *encoder, char text[48])
 {
     if (motor->fault != MOTOR_FAULT_NONE) {
-        strcpy(text, motor->fault == MOTOR_FAULT_TIMEOUT ? "FAULT: RELEASE TO RETRY" : "FAULT: RESET REQUIRED");
+        strcpy(text, Motor_FaultText());
         return;
     }
     if (motor->state == MOTOR_STARTING || motor->state == MOTOR_REVERSING) {
@@ -1089,6 +1163,7 @@ static void settings_menu(void)
                 ui_settings = draft;
                 Motor_SetReversed(ui_settings.motor_reversed != 0);
                 Encoder_SetReversed(ui_settings.encoder_reversed != 0);
+                Motor_Configure(&ui_settings);
                 return;
             }
         }
@@ -1124,6 +1199,7 @@ void hmi_main(void)
     TouchCal_LoadSettings(&ui_settings);
     Motor_SetReversed(ui_settings.motor_reversed != 0);
     Encoder_SetReversed(ui_settings.encoder_reversed != 0);
+    Motor_Configure(&ui_settings);
     apply_theme(&ui_settings);
 
     /* Raw contact at startup offers recovery even if an old mapping is wrong. */
@@ -1141,8 +1217,12 @@ void hmi_main(void)
 
     int highlighted = -1, candidate = -1;
     unsigned stable = 0, released = 0;
+    int tap_origin = -1, tap_action = -1;
+    bool contact_active = false, tap_cancelled = false;
     bool motor_fault_shown = false;
+    uint32_t height_at = HAL_GetTick();
     while (1) {
+        Motor_Service();
         if (idle_poll()) {
             Motor_Stop();
             highlighted = candidate = -1; stable = released = 0;
@@ -1155,11 +1235,14 @@ void hmi_main(void)
         int hit = touching ? button_at(x, y) : -1;
         /* Stop before any potentially blocking drawing. Invalid coordinates,
            leaving a movement button or releasing contact all cancel motion. */
-        if (!touching || hit < 4 || hit != candidate) Motor_Stop();
+        if (!touching || (hit != 4 && hit != 5) || hit != candidate) Motor_Stop();
         if (touching) {
+            if (!contact_active) { contact_active = true; tap_origin = hit; tap_cancelled = false; }
+            if (hit != tap_origin) { tap_cancelled = true; tap_action = -1; }
             released = 0;
             stable = hit == candidate ? stable + (stable < 3) : 1;
             candidate = hit;
+            if (stable >= 3 && !tap_cancelled) tap_action = hit;
             if (stable >= 3 && (hit == 4 || hit == 5))
                 Motor_Request(hit == 4 ? MOTOR_RAISE : MOTOR_LOWER,
                               hit == 4 ? ui_settings.raise_pct : ui_settings.lower_pct);
@@ -1171,7 +1254,8 @@ void hmi_main(void)
         } else if (!Touch_IsPressed()) {
             Motor_Release();
             if (++released >= 4) {
-                int action = highlighted;
+                int action = tap_action;
+                contact_active = tap_cancelled = false; tap_origin = tap_action = -1;
                 highlight_button(highlighted, ui_box);
                 highlighted = candidate = -1; stable = released = 0;
                 if (action == 0) {
@@ -1179,15 +1263,24 @@ void hmi_main(void)
                     apply_theme(&ui_settings);
                     draw_ready_screen();
                     motor_fault_shown = false;
+                } else if (action >= 1 && action <= 3) {
+                    run_preset((unsigned)action - 1); draw_ready_screen(); motor_fault_shown = false;
+                } else if (action == 6) {
+                    set_current_height(); draw_ready_screen(); motor_fault_shown = false;
                 }
             }
-        } else { candidate = -1; stable = 0; }
+        } else { candidate = -1; stable = 0; contact_active = tap_cancelled = true; tap_action = -1; }
+        /* Only redraw live height while stopped; drawing never delays a
+           manual hold renewal. Preset progress has its own serviced view. */
+        if (Motor_GetState() == MOTOR_STOPPED && (uint32_t)(HAL_GetTick() - height_at) >= 200U) {
+            draw_height(); height_at = HAL_GetTick();
+        }
         bool has_fault = Motor_GetFault() != MOTOR_FAULT_NONE;
         if (has_fault != motor_fault_shown) {
             /* Above the memory buttons, clear of the height and motor buttons. */
             ILI9341_FillRect(8, 130, 220, 23, ui_background);
             if (has_fault) ILI9341_DrawStringNoDMA(8, 130,
-                Motor_GetFault() == MOTOR_FAULT_TIMEOUT ? "RELEASE TO RETRY" : "MOTOR FAULT: RESET",
+                Motor_FaultText(),
                 RED, ui_background);
             motor_fault_shown = has_fault;
         }

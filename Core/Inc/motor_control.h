@@ -2,12 +2,18 @@
 #define MOTOR_CONTROL_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "device_settings.h"
 
 #define MOTOR_PWM_HZ 15000U
 #define MOTOR_PWM_COUNTS 10000U
 #define MOTOR_SETUP_MS 2U
 #define MOTOR_REVERSE_MS 250U
 #define MOTOR_COMMAND_LEASE_MS 50U
+#define MOTOR_CURRENT_SAMPLE_MS 20U
+#define MOTOR_CURRENT_STALE_MS 100U
+#define MOTOR_OVERCURRENT_MS 40U
+#define MOTOR_NO_PROGRESS_MS 1000U
+#define MOTOR_PRESET_MAX_MS 120000U
 
 typedef enum { MOTOR_STOP, MOTOR_RAISE, MOTOR_LOWER } MotorDirection;
 typedef enum {
@@ -15,7 +21,9 @@ typedef enum {
     MOTOR_REVERSING, MOTOR_FAULT
 } MotorState;
 typedef enum {
-    MOTOR_FAULT_NONE, MOTOR_FAULT_TIMEOUT, MOTOR_FAULT_CLOCK, MOTOR_FAULT_EMERGENCY
+    MOTOR_FAULT_NONE, MOTOR_FAULT_TIMEOUT, MOTOR_FAULT_CLOCK, MOTOR_FAULT_EMERGENCY,
+    MOTOR_FAULT_CURRENT, MOTOR_FAULT_SENSE, MOTOR_FAULT_ENCODER,
+    MOTOR_FAULT_STALL, MOTOR_FAULT_WRONG_DIRECTION, MOTOR_FAULT_RUN_TIME
 } MotorFault;
 
 typedef struct {
@@ -32,16 +40,26 @@ typedef struct {
     uint32_t milliamps;
     uint16_t adc_raw;
 } MotorCurrent;
-/* Diagnostic estimate: 820-ohm R11, nominal VNH7070 K=1540 and VDDA=3300 mV. */
+/* Nominal estimate used by the display and software cutoff: 820-ohm R11, nominal VNH7070 K=1540 and VDDA=3300 mV. */
 #define MOTOR_CURRENT_SENSE_OHMS 820U
 #define MOTOR_CURRENT_RATIO 1540U
 #define MOTOR_CURRENT_VDDA_MV 3300U
+/* Foreground supervision must run at least every 50 ms during any movement.
+   It samples current every 20 ms. Configured limits trip; they do not regulate PWM. */
+void Motor_Configure(const DeviceSettings *settings);
+void Motor_Service(void);
+bool Motor_SetHeight(unsigned cm); /* Measured absolute reference; RAM only. */
+bool Motor_GetHeight(int32_t *centi_cm);
+bool Motor_MoveTo(unsigned cm);
+bool Motor_MovingTo(void);
+const char *Motor_FaultText(void);
 void Motor_CurrentInit(void);
 void Motor_ReadCurrent(MotorCurrent *current);
 void Motor_ReadStatus(MotorStatus *status);
 /* Initialize only after MX_GPIO_Init. No output is enabled by initialization. */
 void Motor_Init(void);
-/* Renew only from a fresh validated reading of a held manual-control button. Zero percent means stop. */
+/* Manual renewals need fresh validated held-button readings. Presets renew only
+   through Motor_Service. Zero percent means stop. */
 void Motor_Request(MotorDirection direction, unsigned percent);
 /* Stop before changing physical polarity; logical speeds/directions stay the same. */
 void Motor_SetReversed(bool reversed);

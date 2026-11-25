@@ -114,7 +114,7 @@ void ILI9341_FillRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t c){
 }
 void ILI9341_DrawRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t t,uint16_t c){assert(x+w<=320 && y+h<=240);}
 void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(strcmp(s,"90 cm")==0){step=-1;ready_at=tick;++ready_count;}}
-void ILI9341_DrawUpArrow(uint16_t x,uint16_t y,uint16_t c){}
+void ILI9341_DrawUpArrow(uint16_t x,uint16_t y,uint16_t c){step=-1;ready_at=tick;++ready_count;}
 void ILI9341_DrawDownArrow(uint16_t x,uint16_t y,uint16_t c){}
 void ILI9341_DrawStringNoDMA(uint16_t x,uint16_t y,const char *s,uint16_t c,uint16_t b){
     assert(x+strlen(s)*11<=320 && y+23<=240);

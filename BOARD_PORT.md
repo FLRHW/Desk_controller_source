@@ -57,9 +57,9 @@ NEXT cycles through the eight pages and returns to the first. SAVE validates and
 CANCEL discards numeric and colour edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
-Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
+Menu order: M1 height, M2 height, M3 height, screensaver, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, encoder scale, UI colours, screensaver, directions, then motor test.
+raise speed, screen calibration, UI colours, directions, encoder scale, motor test.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
@@ -181,11 +181,14 @@ See MOTOR_BRINGUP.md for timing, faults, current sensing and direction setup.
 Page 8 MOTOR TEST combines manual output holds and live encoder values; the
 page-7 DIRECTIONS replaces the encoder-only entry. See ENCODER_BRINGUP.md.
 
-Current/height limits and presets remain configuration for later motor control.
-Encoder scale is used by the relative-travel diagnostic. Main-screen memory buttons do not move to positions; the
-displayed 90 cm remains a preview. Absolute height, software current limiting and
-physical limit-switch inhibition are not implemented. Current sensing is displayed
-in Motor Test. The former ADC setup on PA1–PA3,
+Raise/lower current thresholds are now enforced in both manual views and preset
+moves. M1/M2/M3 drive to their saved heights after a measured absolute reference
+is entered by tapping SET HEIGHT on the main screen. The readout is live encoder
+height, not the former static preview. Soft height limits apply once referenced.
+The reference is RAM-only and must be set after every boot, encoder ZERO, scale
+change or encoder-sign change. Physical limit switches and automatic homing are
+still not implemented. See MOTOR_BRINGUP.md for cutoff timing and limitations.
+The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
 different functions on this board.
 
@@ -296,5 +299,8 @@ Conversion uses nominal VDDA=3.3 V and VNH7070AS Iout/Isense K=1540. This is not
 calibrated meter: K varies with current, device, temperature and supply; the ST
 sense table is specified at 7–18 V whereas this board's rail is labelled S19V5.
 Compare against an independent current measurement at the actual supply/load
-before using readings for protection. Software raise/lower current limits are
-still stored settings, not enforced limits.
+before relying on protection thresholds. Software raise/lower settings now act
+as latching shutdown thresholds using this same nominal estimate, not calibrated
+current regulation. Clipping or missing/stale sensing also stops the motor.
+The nominal 0.1-A default may trip at startup; deliberately set each threshold
+for the measured motor/load rather than silently raising defaults.

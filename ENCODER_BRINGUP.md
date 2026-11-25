@@ -88,9 +88,9 @@ powered motor, whose actual movement remains independent.
 
 With the driver absent, holding RAISE/LOWER only generates signals to probe at
 PA15/PB5/PB4/PA1. The external drive still controls actual motor movement and may
-produce an encoder direction different from the MCU command. No automatic
-current/stall/no-progress or command-versus-encoder protection is enabled by this
-view. Follow the separate motor bring-up procedure to test 0/100% duty, reversal
+produce an encoder direction different from the MCU command. Current shutdown is now active for MCU-driven manual commands. Preset-only
+progress/wrong-sign guards are not applied to an independently powered motor.
+External motion still needs separate control. Follow the separate motor bring-up procedure to test 0/100% duty, reversal
 and stop signals. Stop the external motor before saving settings to flash.
 
 ## Test with the external on/off drive
@@ -110,9 +110,11 @@ and stop signals. Stop the external motor before saving settings to flash.
    `counts/cm = abs(change in COUNT) / measured travel in cm`, then enter it in
    SCALE and save. For example, 210000 decoded counts over 10 cm is 21000 counts/cm.
 
-The main screen still shows its existing 90 cm preview, and manual hold-to-run
-retains its prior behavior. Actual height, reference/homing, limits, stall/current
-protection and preset moves remain later stages.
+The main screen now requires a measured reference (tap SET HEIGHT) after each
+boot before M1/M2/M3 can move. Current cutoff and referenced soft limits are active;
+see MOTOR_BRINGUP.md. ZERO/sign changes invalidate that absolute reference;
+relative diagnostics remain available without it. Automatic homing and physical
+limit switches remain planned.
 
 ## Validation
 

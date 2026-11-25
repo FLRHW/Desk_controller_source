@@ -10,6 +10,7 @@ mock = r'''
 #include <stdint.h>
 #include <stdio.h>
 #include "motor_control.h"
+#include "encoder.h"
 typedef struct {unsigned id, latch, mode, af, speed;} GPIO_TypeDef;
 typedef struct {unsigned CCR1,ARR,PSC,CNT,mode,polarity;bool enabled,channel,preload;} TIM_TypeDef;
 extern GPIO_TypeDef ga,gb;
@@ -77,6 +78,9 @@ static inline void LL_TIM_CC_DisableChannel(TIM_TypeDef *t,unsigned ch){t->chann
 static inline void LL_TIM_CC_EnableChannel(TIM_TypeDef *t,unsigned ch){t->channel=true;}
 '''
 tests = r'''
+void Encoder_Read(EncoderSnapshot *e){*e=(EncoderSnapshot){0};}
+bool Encoder_TravelCentiCm(int64_t c,uint32_t s,int32_t *p){return false;}
+const char *Settings_Error(const DeviceSettings *s){return 0;}
 bool MotorIO_CurrentInit(void){return false;}
 bool MotorIO_ReadCurrent(uint16_t *r,bool *c){return false;}
 

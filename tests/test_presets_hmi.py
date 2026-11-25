@@ -1,0 +1,62 @@
+"""Navigate real height keypad and M1/M2/M3, including cancel and invalid contacts."""
+from test_touch_calibration import fixture, run_test
+extra=r'''
+typedef struct {unsigned at,end,x,y;bool valid;} Event;
+static Event ev[80];static unsigned n,next_at,end_at,seen_presets,seen_reference,denied;
+static bool stall_sim;
+static void tap(unsigned x,unsigned y){ev[n++]=(Event){next_at,next_at+90,x,y,true};next_at+=300;}
+static bool point(uint16_t *x,uint16_t *y){
+ for(unsigned i=0;i<n;++i)if(tick>=ev[i].at&&tick<ev[i].end){*x=ev[i].x;*y=ev[i].y;return ev[i].valid;}
+ return false;
+}
+static bool pressed(void){
+ for(unsigned i=0;i<n;++i)if(tick>=ev[i].at&&tick<ev[i].end)return true;
+ return false;
+}
+static void labels(const char *s){
+ if(!strncmp(s,"MOVING TO M",11))++seen_presets;
+ if(!strcmp(s,"SET CURRENT HEIGHT"))++seen_reference;
+ if(!strcmp(s,"PRESET NOT STARTED"))++denied;
+}
+static void reset(void){
+ n=seen_presets=seen_reference=denied=0;next_at=100;
+ motor_runs=motor_raises=motor_lowers=0;stall_sim=false;
+}
+static void reference(void){tap(100,85);tap(199,173);tap(121,212);tap(277,173);} /* 90 cm. */
+static void run_ui(unsigned end){
+ tick=ready_at=0;step=-1;ready_count=0;goal=100;boot_hold=menu_test=0;end_at=end;
+ point_override=point;pressed_override=pressed;label_override=labels;
+ if(setjmp(stop)==0)hmi_main();
+ assert(!motor_output);
+}
+int main(void){
+ flash=mmap((void *)0x0800f000,4096,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
+ assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
+ uint16_t raw[3][2];TouchCalibration cal;
+ for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);
+ assert(TouchCal_Build(&cal,raw,target));DeviceSettings s;Settings_Default(&s);
+ assert(Settings_Set(&s,SET_ENCODER_SCALE,10000));s.raise_current_da=s.lower_current_da=50;
+ assert(TouchCal_SaveSettings(&cal,&s));unsigned writes=programs;int32_t height;
+ reset();tap(40,180);run_ui(2000);assert(denied==1&&!motor_runs&&!Motor_GetHeight(&height));
+ reset();reference();tap(40,180);next_at=4400;tap(115,180);next_at=8300;tap(190,180);run_ui(11500);
+ assert(seen_reference&&seen_presets==3&&motor_raises&&motor_lowers&&!Motor_GetFault());
+ assert(Motor_GetHeight(&height)&&height==12000&&programs==writes);
+ /* Any raw touch cancels, even with invalid coordinates; held stop contact is consumed. */
+ reset();reference();tap(190,180);next_at=2000;tap(270,40);ev[n-1].end=2600;ev[n-1].valid=false;
+ run_ui(3500);assert(seen_presets==1&&motor_runs==1&&Motor_GetHeight(&height)&&height<12000);
+ assert(motor_last_off>=2000&&motor_last_off<=2010&&!Motor_GetFault());
+ /* Dragging away from a memory contact must not start a preset on release. */
+ reset();reference();tap(40,180);ev[n-1].end=1400;next_at=1400;tap(200,20);run_ui(2500);
+ assert(!seen_presets&&!motor_runs);
+ reset();reference();tap(190,180);stall_sim=true;run_ui(4500);
+ assert(seen_presets==1&&Motor_GetFault()==MOTOR_FAULT_STALL&&!motor_output);
+ puts("PASS: measured-height keypad, all M1/M2/M3 targets, reference requirement, raw-touch stop/consumption, drag cancellation and stalled-preset feedback without flash writes");
+}
+'''
+if __name__=='__main__':
+ source=fixture.replace('int main(void){','int calibration_suite_main(void){')
+ source=source.replace('void HAL_Delay(uint32_t ms){','static unsigned end_at;static bool stall_sim;\nvoid HAL_Delay(uint32_t ms){')
+ source=source.replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&!stall_sim)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
+ source=source.replace('    assert(tick<120000);','    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
+ extra=extra.replace(',end_at,seen_presets',',seen_presets').replace('static bool stall_sim;','')
+ run_test(source+extra)

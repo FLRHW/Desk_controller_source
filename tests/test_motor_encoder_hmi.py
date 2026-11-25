@@ -3,7 +3,7 @@ from test_touch_calibration import fixture,run_test
 extra=r'''
 typedef struct {unsigned start,end,x,y;bool valid;} Contact;
 static Contact contacts[80];static unsigned n;
-static bool saw_current,saw_clipped,saw_unavailable;
+static bool saw_current,saw_clipped,saw_unavailable,saw_sense_fault;
 static bool view,saw_raise,saw_lower,saw_wait,saw_fault,saw_negative,blocked;
 static unsigned zero_drops,frames,draw_cost,first_exit;
 static bool force_block,freeze_encoder,reverse_encoder;
@@ -34,6 +34,7 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
     if(y==2 && strcmp(s,"MOTOR TEST")==0){view=true;++frames;assert(!motor_output);}
     if(y==5 && strncmp(s,"SETTINGS ",9)==0 && view){view=false;first_exit=tick;assert(!motor_output);}
     if(!view)return;
+    if(!strcmp(s,"CURRENT SENSE: RESET"))saw_sense_fault=true;
     if(y==53 && !strcmp(s,"1.51 A"))saw_current=true;
     if(y==53 && !strcmp(s,"CS LIMIT"))saw_clipped=true;
     if(y==53 && !strcmp(s,"NO DATA"))saw_unavailable=true;
@@ -41,7 +42,7 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
     if(strncmp(s,"PWM LOWER ",10)==0)saw_lower=true;
     if(strncmp(s,"WAIT LOWER 0%",13)==0)saw_wait=true;
     if(strstr(s,"ENC NEG"))saw_negative=true;
-    if(strstr(s,"FAULT: RELEASE"))saw_fault=true;
+    if(strstr(s,"RELEASE TO RETRY"))saw_fault=true;
     if(y==28 && c==GREEN){
         int64_t value=strtoll(s,NULL,10);
         if(!reverse_encoder && value<shown_count)++zero_drops;
@@ -57,7 +58,7 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
 static void delay_draw(void){if(view && draw_cost)HAL_Delay(draw_cost);}
 static void reset(void){
     n=zero_drops=frames=draw_cost=first_exit=0;shown_count=0;
-    saw_current=saw_clipped=saw_unavailable=false;
+    saw_current=saw_clipped=saw_unavailable=saw_sense_fault=false;
     view=saw_raise=saw_lower=saw_wait=saw_fault=saw_negative=blocked=false;
     force_block=freeze_encoder=reverse_encoder=false;
 }
@@ -67,7 +68,7 @@ static void run_ui(void){
     point_override=point;pressed_override=raw_touch;
     encoder_counter_override=counter_source;combined_draw_override=draw;combined_delay_override=delay_draw;
     if(setjmp(stop)==0)hmi_main();
-    assert(ready_count==2 && !motor_output && !Motor_GetFault());
+    assert(ready_count==2 && !motor_output);
 }
 int main(void){
     flash=mmap((void *)0x0800f000,4096,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
@@ -75,7 +76,7 @@ int main(void){
     uint16_t raw[3][2];TouchCalibration cal;
     for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);
     assert(TouchCal_Build(&cal,raw,target));
-    DeviceSettings s;Settings_Default(&s);s.raise_pct=25;s.lower_pct=75;s.saver_seconds=10;
+    DeviceSettings s;Settings_Default(&s);s.raise_pct=25;s.lower_pct=75;s.raise_current_da=s.lower_current_da=50;s.saver_seconds=10;
     assert(Settings_Set(&s,SET_ENCODER_SCALE,40000));assert(TouchCal_SaveSettings(&cal,&s));
     uint8_t saved_page[2048];memcpy(saved_page,flash,2048);
     /* Direct reversal has no release gap. A fresh stopped ZERO is allowed,
@@ -116,18 +117,18 @@ int main(void){
     reset();open_test();contact(3000,3600,60,155,true);contact(4000,4700,240,155,true);
     tap(5000,260,217);tap(5300,40,217);run_ui();
     assert(motor_runs==1 && !motor_raises && motor_lowers && motor_duty==100);
-    s.raise_pct=25;s.lower_pct=75;assert(TouchCal_SaveSettings(&cal,&s));
+    s.raise_pct=25;s.lower_pct=75;s.raise_current_da=s.lower_current_da=50;assert(TouchCal_SaveSettings(&cal,&s));
     /* External encoder direction is independent of the MCU test command. */
     reset();reverse_encoder=true;open_test();contact(3000,3800,60,155,true);
     tap(4100,260,217);tap(4400,40,217);run_ui();assert(saw_negative && saw_raise && motor_runs==1);
-    /* Driver-absent output probing still works with no encoder movement. No
-       current/stall protection is silently enabled at this development stage. */
+    /* Manual output testing does not require encoder movement; current
+       supervision remains active, while preset progress needs counts. */
     reset();freeze_encoder=true;open_test();contact(3000,3800,60,155,true);
     tap(4100,260,217);tap(4400,40,217);run_ui();assert(saw_raise && motor_runs==1);
     reset();current_adc_raw=1000;open_test();contact(3000,3800,60,155,true);
     tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_current);
     reset();current_adc_clipped=true;open_test();contact(3000,3800,60,155,true);
-    tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_clipped);
+    tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_sense_fault && Motor_GetFault()==MOTOR_FAULT_SENSE);
     reset();current_adc_clipped=false;current_adc_ok=false;open_test();contact(3000,3800,60,155,true);
     tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_unavailable);
     puts("PASS: combined PWM/counts, saved duty, reversal, release/invalid/drag stop, guarded zero/back, slow LCD renewal, lease fault recovery and independent external encoder");

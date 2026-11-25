@@ -4,6 +4,7 @@
 
 static volatile bool initialized, fault;
 static bool direction_reversed;
+static uint32_t epoch;
 static volatile uint16_t previous;
 static volatile int64_t total, window_delta;
 static volatile int32_t rate;
@@ -36,7 +37,7 @@ static void sample(uint32_t now)
 void Encoder_Init(void)
 {
     uint32_t key = EncoderIO_Lock();
-    initialized = false; direction_reversed = false;
+    initialized = false; direction_reversed = false; ++epoch;
     EncoderIO_Init();
     previous = EncoderIO_Counter(); total = window_delta = 0;
     rate = last_direction = 0; fault = false;
@@ -56,7 +57,7 @@ void Encoder_Read(EncoderSnapshot *snapshot)
     uint32_t key = EncoderIO_Lock(), now = EncoderIO_Millis();
     if (initialized) sample(now);
     *snapshot = (EncoderSnapshot){
-        .counts = total, .counts_per_second = rate, .fault = fault,
+        .epoch = epoch, .counts = total, .counts_per_second = rate, .fault = fault,
         .ready = initialized, .ab = initialized ? EncoderIO_AB() : 0,
         .direction = initialized && (uint32_t)(now - last_edge) < 250U ? last_direction : 0
     };
@@ -68,7 +69,7 @@ void Encoder_SetReversed(bool reversed)
     uint32_t key = EncoderIO_Lock(), now = EncoderIO_Millis();
     if (direction_reversed != reversed) {
         if (initialized) sample(now); /* Account for existing edges using the old sign. */
-        direction_reversed = reversed;
+        direction_reversed = reversed; ++epoch;
         window_delta = 0; rate = last_direction = 0;
         window_at = last_edge = now;
     }
@@ -79,6 +80,7 @@ void Encoder_Zero(void)
 {
     uint32_t key = EncoderIO_Lock();
     if (initialized) {
+        ++epoch;
         previous = EncoderIO_Counter(); total = window_delta = 0;
         rate = last_direction = 0; fault = false;
         last_edge = window_at = EncoderIO_Millis();
