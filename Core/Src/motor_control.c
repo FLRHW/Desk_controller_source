@@ -34,10 +34,11 @@ static unsigned preset_duty(int64_t count)
 {
     uint64_t remaining = remaining_counts(count);
     if (!decel_counts || remaining >= decel_counts) return preset_cruise_duty;
-    /* Position-linear PWM ramp. Round upward to whole percent, retaining at
-       least 1% before the final edge; the target crossing switches PWM off.
-       No hidden high-duty creep floor or automatic stall restart is applied. */
-    return (unsigned)((remaining * preset_cruise_duty + decel_counts - 1U) / decel_counts);
+    /* Linear from cruise to the chosen approach floor. Never raise a lower
+       configured cruise duty, and never apply the floor to target/stop/fault.
+       Ceiling retains the former 1% last-edge behavior when the floor is zero. */
+    unsigned floor = config.min_pwm_pct < preset_cruise_duty ? config.min_pwm_pct : preset_cruise_duty;
+    return floor + (unsigned)((remaining * (preset_cruise_duty - floor) + decel_counts - 1U) / decel_counts);
 }
 static void trip(MotorFault reason, uint32_t now);
 static bool position_sample(EncoderSnapshot *e);

@@ -47,19 +47,19 @@ targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
 After calibration, the normal UI appears and button borders use the chosen highlight colour while
-touched. Tapping and releasing the gear opens a eight-page settings menu with
+touched. Tapping and releasing the gear opens a nine-page settings menu with
 two options per page. Each option is 312 x 64 pixels, with a 12-pixel gap between
 rows; the footer buttons are 100 x 46 pixels along the bottom edge. There
 is no permanent calibration hint on the main screen. Each numeric setting opens
 a touch keypad: the first key replaces the selected value, DEL removes a digit,
 CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
-NEXT cycles through the eight pages and returns to the first. SAVE validates and persists the complete draft;
+NEXT cycles through the nine pages and returns to the first. SAVE validates and persists the complete draft;
 CANCEL discards numeric and colour edits. Calibration is a separate action that takes
 effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screensaver, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, decel distance, screen calibration, UI colours, directions, encoder scale, motor test.
+raise speed, decel distance, min PWM, screen calibration, UI colours, directions, encoder scale, motor test.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
@@ -70,6 +70,7 @@ raise speed, decel distance, screen calibration, UI colours, directions, encoder
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
 | Decel distance (presets only) | 0.0–180.0 cm, steps of 0.1 cm; 0 disables | 0.0 cm (off) |
+| Min PWM (approach floor) | 0–100%, steps of 1%; capped at the selected cruise duty | 0% (off) |
 | M1 / M2 / M3 height | Whole centimetres within the configured height limits | 70 / 100 / 120 cm |
 
 Keystrokes that would exceed a field's numeric limit or exceed its decimal
@@ -180,8 +181,8 @@ touch sample stops output. Direction reversal has a stopped interval and PWM
 starts after direction setup. A SysTick command lease also stops stale commands.
 See MOTOR_BRINGUP.md for timing, faults, current sensing and direction setup.
 
-Page 8 MOTOR TEST combines manual output holds and live encoder values; the
-page-7 DIRECTIONS replaces the encoder-only entry. See ENCODER_BRINGUP.md.
+Page 9 MOTOR TEST combines manual output holds and live encoder values; the
+page-8 DIRECTIONS replaces the encoder-only entry. See ENCODER_BRINGUP.md.
 
 Raise/lower current thresholds are now enforced in both manual views and preset
 moves. M1/M2/M3 drive to their saved heights after a measured absolute reference
@@ -226,7 +227,8 @@ configuration. Version 11 appends stopped height and saved/dirty metadata,
 defaulting older versions to unknown height while retaining all existing fields.
 Version 12 adds deceleration distance, defaulting versions 1–11 to off without
 changing their saved height, directions or other settings. New saves use version
-12 in the same 128-byte slots. Normal boot only reads flash;
+13 in the same 128-byte slots. Version 13 uses a former reserved byte for Min PWM;
+versions 1–12 default it to zero while retaining height, deceleration and settings. Normal boot only reads flash;
 referencing and stopped-height checkpoints now also append records. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
@@ -317,13 +319,18 @@ for the measured motor/load rather than silently raising defaults.
 
 DECEL DISTANCE follows RAISE SPEED (page 6, first row). It affects M1/M2/M3 in
 both directions, not manual holds or Motor Test. With D=5 cm, a 20-to-50-cm move
-holds the configured duty through 45 cm, then scales it by remaining/5: at
-46/47/48/49 cm use 80/60/40/20 percent of the configured duty; at 50 cm stop.
+holds the configured duty through 45 cm, then ramps linearly toward MIN PWM; at 50 cm stop. With 50% programmed PWM
+and a 20% minimum, duty is 50% through 45 cm, then 44/38/32/26% at
+46/47/48/49 cm, and zero at the target.
 Moves shorter than D start decelerating immediately over their whole distance.
 D=0 preserves the previous constant-duty behavior. Accept with OK, then menu SAVE.
 
 This is a position-linear PWM ramp, not feedback-regulated physical speed.
-Whole-percent duty rounds upward (minimum 1% while still short of the target),
-then target crossing stops outputs. Encoder resolution limits spatial smoothness.
-Too little torque near the end can trigger the existing 1-s no-progress fault;
-no minimum-torque floor/automatic boost is silently added. Verify at the bench.
+MIN PWM follows DECEL DISTANCE (page 6, second row), range 0–100% in 1% steps.
+The effective floor is min(MIN PWM, logical raise/lower cruise duty), so a higher
+floor never boosts a lower programmed speed. Zero preserves the previous ramp.
+Manual holds/Motor Test remain at their selected constant duty; zero speed remains
+stop. Whole-percent duty rounds upward; target/stop/fault always switches output
+off regardless of the floor. Choose the minimum from actual motor/load tests;
+a floor below the necessary torque still triggers the 1-s no-progress stop.
+Encoder resolution and mechanical coast still limit smoothness/final accuracy.

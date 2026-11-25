@@ -571,7 +571,7 @@ static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 
 static const char *field_names[SET_COUNT] = {
     "RAISE CURRENT", "LOWER CURRENT", "ENCODER SCALE", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
-    "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT", "SAVER TIME", "DECEL DISTANCE"
+    "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT", "SAVER TIME", "DECEL DISTANCE", "MIN PWM"
 };
 
 static void draw_editor(SettingField field, const char *value, bool selected, const char *error)
@@ -581,10 +581,10 @@ static void draw_editor(SettingField field, const char *value, bool selected, co
     ILI9341_FillScreen(ui_background);
     ILI9341_DrawStringNoDMA(8, 2, editing_height ? "SET CURRENT HEIGHT" : field_names[field], ui_text, ui_background);
     ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? ui_highlight : ui_value, ui_background);
-    const char *unit = field == SET_SAVER_TIME ? "s" : field == SET_ENCODER_SCALE ? "cnt/cm" : field == SET_DECEL_DISTANCE ? "cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm";
+    const char *unit = field == SET_SAVER_TIME ? "s" : field == SET_ENCODER_SCALE ? "cnt/cm" : field == SET_DECEL_DISTANCE ? "cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "%" : "cm";
     ILI9341_DrawStringNoDMA(field == SET_ENCODER_SCALE ? 132 : 110, 27, unit, ui_text, ui_background);
-    const char *hint = field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "10-300 SECONDS" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
-                       (field == SET_LOWER || field == SET_RAISE) ? "0-100 PERCENT" : "0-180 cm";
+    const char *hint = field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "10-300 SECONDS" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
+                       (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "0-100 PERCENT" : "0-180 cm";
     ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : ui_text, ui_background);
     for (unsigned i = 0; i < 16; ++i) {
         if (i == 15 || (i == 14 && Settings_Decimals(field) == 0)) continue;
@@ -846,7 +846,7 @@ static void edit_theme(DeviceSettings *draft)
 static const SettingField menu_order[] = {
     SET_M1, SET_M2, SET_M3, MENU_SAVER,
     SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
-    SET_LOWER, SET_RAISE, SET_DECEL_DISTANCE, SET_COUNT, MENU_COLOUR, MENU_DIRECTION, SET_ENCODER_SCALE, MENU_MOTOR
+    SET_LOWER, SET_RAISE, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_COUNT, MENU_COLOUR, MENU_DIRECTION, SET_ENCODER_SCALE, MENU_MOTOR
 };
 
 static void edit_saver_type(DeviceSettings *draft)
@@ -1208,7 +1208,7 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
                                       top + 20, value, ui_value, ui_background);
             ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT, top + 20, encoder ? "cnt/cm" :
                 field == SET_DECEL_DISTANCE ? "cm" : Settings_Decimals(field) == 1 ? "A" :
-                (field == SET_LOWER || field == SET_RAISE) ? "%" : "cm", ui_text, ui_background);
+                (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "%" : "cm", ui_text, ui_background);
         }
     }
     text_button(4, SETTINGS_FOOTER, 100, 46, "CANCEL", ui_box);

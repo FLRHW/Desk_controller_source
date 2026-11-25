@@ -82,7 +82,7 @@ int main(void){
  run_ui(2000,false);assert(Motor_GetHeight(&height)&&height>9000);
  assert(TouchCal_LoadSettings(&loaded)&&!loaded.height_dirty&&loaded.saved_height_centi_cm==height);
  /* Scale changes explicitly invalidate the stored position on SAVE. */
- reset_events();tap(20,20);for(unsigned i=0;i<7;++i)tap(150,217);tap(30,90);
+ reset_events();tap(20,20);for(unsigned i=0;i<7;++i)tap(150,217);tap(30,170);
  tap(277,134);tap(121,95);tap(121,212);tap(121,212);tap(277,173);tap(260,217);
  run_ui(5100,false);assert(TouchCal_LoadSettings(&loaded)&&loaded.counts_per_cm_centi==20000&&!loaded.height_saved);
  reset_events();run_ui(1000,false);assert(!Motor_GetHeight(&height)&&prompts==1);

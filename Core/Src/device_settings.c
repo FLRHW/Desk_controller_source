@@ -69,6 +69,7 @@ const char *Settings_Error(const DeviceSettings *s)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
         s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->light_mode > 1) return "INVALID UI COLOUR";
+    if (s->min_pwm_pct > 100) return "MIN PWM: 0-100%";
     if (s->decel_distance_mm > 1800 || s->decel_reserved) return "DECEL: 0-180 cm";
     if (s->height_saved > 1 || s->height_dirty > 1 || s->height_reserved[0] || s->height_reserved[1] ||
         s->saved_height_centi_cm < -18000 || s->saved_height_centi_cm > 36000) return "INVALID SAVED HEIGHT";
@@ -95,6 +96,7 @@ uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
     case SET_ENCODER_SCALE: return s->counts_per_cm_centi;
     case SET_SAVER_TIME: return s->saver_seconds;
     case SET_DECEL_DISTANCE: return s->decel_distance_mm;
+    case SET_MIN_PWM: return s->min_pwm_pct;
     case SET_MIN: return s->min_cm;
     case SET_MAX: return s->max_cm;
     case SET_LOWER: return s->lower_pct;
@@ -109,7 +111,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
     if (f >= SET_COUNT || f < 0) return false;
     bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
     uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? 50 :
-                   f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
+                   f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     if (v > max || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v < 10)) return false;
     switch (f) {
     case SET_RAISE_CURRENT: s->raise_current_da = (uint16_t)v; break;
@@ -117,6 +119,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
     case SET_ENCODER_SCALE: s->counts_per_cm_centi = v; s->counts_configured = 1; break;
     case SET_SAVER_TIME: s->saver_seconds = (uint16_t)v; break;
     case SET_DECEL_DISTANCE: s->decel_distance_mm = (uint16_t)v; break;
+    case SET_MIN_PWM: s->min_pwm_pct = (uint8_t)v; break;
     case SET_MIN: s->min_cm = v; break;
     case SET_MAX: s->max_cm = v; break;
     case SET_LOWER: s->lower_pct = (uint8_t)v; break;
@@ -141,7 +144,7 @@ static bool read_number(SettingField f, const char *text, uint32_t *value,
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
     uint32_t max = f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
                    (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 50 :
-                   f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE) ? 100 : 180;
+                   f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     uint32_t whole = 0, fraction = 0;
     bool dot = false;
     *digit = false;

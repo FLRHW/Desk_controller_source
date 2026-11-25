@@ -6,7 +6,7 @@ static Event events[80];static unsigned n,next_at;
 static unsigned direction_headers;
 static void tap(unsigned x,unsigned y){events[n++]=(Event){next_at,x,y};next_at+=300;}
 static void reset(void){n=0;next_at=100;direction_headers=0;motor_raises=motor_lowers=0;}
-static void open_direction(void){tap(20,20);for(unsigned i=0;i<6;++i)tap(150,217);tap(30,170);}
+static void open_direction(void){tap(20,20);for(unsigned i=0;i<7;++i)tap(150,217);tap(30,64);}
 static bool point(uint16_t *x,uint16_t *y){
  for(unsigned i=0;i<n;++i)if(tick>=events[i].at&&tick<events[i].at+90){*x=events[i].x;*y=events[i].y;return true;}
  return false;

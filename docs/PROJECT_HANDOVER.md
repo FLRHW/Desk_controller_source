@@ -23,14 +23,16 @@ conversation history is not the sole project record.
   Palette RGB565 values directly match a 3-row/4-column grid. The user's tuned
   magenta F816/violet C81B were pushed in 2aa8f662 and are retained.
 - Menu: M1, M2, M3, Screensaver, Min height, Max height, Lower current, Raise
-  current, Lower speed, Raise speed, Decel distance, Screen calibration, UI colours,
-  Directions, ENC scale, Motor test. Two large entries per page (eight pages).
+  current, Lower speed, Raise speed, Decel distance, Min PWM, Screen calibration,
+  UI colours, Directions, ENC scale, Motor test. Two large entries per page (nine pages).
 - Currents: independent logical raise/lower 0.1–5.0 A in 0.1-A steps. Heights and
   targets: whole cm, 0–180, max > min, each preset within min/max. Duty 0–100% is
   not regulated speed. Scale 0.10–1,000,000.00 decoded counts/cm, step 0.01,
   explicitly marked configured; do not multiply an already x4 scale by four.
 - Decel distance: 0.0–180.0 cm, step 0.1, default/migration 0.0 disables. Save
   applies to both preset directions while retaining the current height reference.
+- Min PWM: 0–100%, step 1%, default/migration 0. Effective approach floor is the
+  smaller of this setting and the logical direction cruise duty, never a boost.
 
 ## Manual motor and independent directions
 
@@ -87,17 +89,19 @@ Dragging away from a memory tap cancels it. Screensavers do not interrupt motion
 Preset deceleration is position-linear PWM. Capture the logical configured
 cruise duty at start. Ramp span is the smaller of the configured distance (rounded
 up to an encoder count) and the entire initial move. Outside the span retain
-cruise; inside use ceil(cruise * remaining / span) at each 1-ms tick. Target/limit
+cruise; inside use floor + ceil((cruise - floor) * remaining / span) at each 1-ms
+tick, where floor = min(MIN PWM, cruise). Target/limit
 crossing stops before computing the ramp; no direction reversal is inferred.
-With 20 -> 50 cm, D=5 cm and 50% cruise, output is 50% through 45 cm, then
-40/30/20/10% at 46/47/48/49 cm and off at 50. Short moves ramp over the whole trip.
-Zero disables; manual holds/Motor Test are unchanged. Conversion and ratio
+With 20 -> 50 cm, D=5 cm, 50% cruise and 20% MIN PWM, output is 50% through
+45 cm, then 44/38/32/26% at 46/47/48/49 cm and off at 50. Short moves ramp over the whole trip.
+Zero deceleration distance disables the ramp; manual holds/Motor Test are unchanged. Conversion and ratio
 products use 64 bits. No flash, waiting or drawing runs in the ramp tick.
 
 This is not closed-loop speed control. Whole-percent rounding retains at least
-1% until the final encoder edge; no arbitrary larger creep/torque floor is added.
-Low-duty friction/torque may stall before the target, triggering the existing
-no-progress fault. Encoder resolution, inertia and load affect physical results.
+the effective minimum until the final encoder edge (at least 1% if the setting
+is zero). A minimum at/above cruise leaves cruise unchanged; it never overrides
+zero-speed/stop/fault. Low-duty friction/torque may still stall if the selected
+minimum is insufficient, triggering the existing no-progress fault. Encoder resolution, inertia and load affect physical results.
 Verify/tune on hardware before claiming smooth velocity or stopping accuracy.
 
 Preset renewal runs only in Motor_Service foreground calls. SysTick independently
@@ -148,10 +152,11 @@ current differs from supply input current. See MOTOR_BRINGUP.md and ST datasheet
 
 ## Persistence and known limitations
 
-Version 12, 48-byte settings. The legacy 44-byte prefix including directions
-and saved height is unchanged; bytes 36–43 hold signed stopped height (0.01 cm),
-saved/dirty flags and reserved zeros. Bytes 44–47 add uint16 distance in mm and reserved
-zeros. Versions 1–11 default deceleration off, preserving existing data/height.
+Version 13, still 48-byte settings. The existing first 46 bytes, including
+saved height and deceleration distance, are unchanged; bytes 36–43 hold signed stopped height (0.01 cm),
+saved/dirty flags and reserved zeros. Bytes 44–45 hold uint16 distance in mm; byte 46
+now holds MIN PWM (former reserved byte), byte 47 stays reserved zero. Versions
+1–12 default MIN PWM off; versions 1–11 default deceleration off, preserving data/height.
 Record size 128, CRC offset 112, commit marker last. Versions 1–10 default height
 metadata to unknown (never read old padding as position); calibration/settings/colours/directions are preserved through existing
 migrations. Position/checkpoint saves share the same append-only journal as
@@ -174,8 +179,8 @@ refused with a generic settings/ADC message. Repeated redraw is confirmed in cod
 the exact earlier rejection cause was not isolated. After 2bfc1cf the user
 confirmed M2/M3 operation and height persistence now work. This confirms basic
 preset/restore functionality, not exact accuracy, power-failure corner cases or
-calibrated current cutoff. Deceleration is implemented/offline-tested only; no
-hardware validation or loaded protection/accuracy claim is made.
+calibrated current cutoff. Deceleration and configurable minimum PWM are implemented/offline-tested only;
+no hardware validation or loaded protection/accuracy claim is made.
 
 Historical display issue: near-full-red violet sometimes appeared blue. Pure
 F81F looked magenta. RGBSET startup LUT programming was added before this work;

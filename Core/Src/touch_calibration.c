@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 12U
+#define CONFIG_VERSION 13U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
@@ -118,7 +118,8 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, light_mode) == 31 &&
                offsetof(DeviceSettings, motor_reversed) == 32 &&
                offsetof(DeviceSettings, saved_height_centi_cm) == 36 &&
-               offsetof(DeviceSettings, decel_distance_mm) == 44, "Legacy settings prefix changed");
+               offsetof(DeviceSettings, decel_distance_mm) == 44 &&
+               offsetof(DeviceSettings, min_pwm_pct) == 46, "Legacy settings prefix changed");
 _Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
 _Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
 
@@ -233,6 +234,7 @@ static bool latest_config(ConfigRecord *record)
         if (record->version < 12U) {
             record->settings.decel_distance_mm = record->settings.decel_reserved = 0;
         }
+        if (record->version < 13U) record->settings.min_pwm_pct = 0;
         if (Settings_Error(&record->settings) == NULL) return true;
     }
     return false;

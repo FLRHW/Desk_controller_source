@@ -47,10 +47,10 @@ static void type_value(const char *text){
 }
 static void option(unsigned option){
     /* Test actions use original logical IDs; expect the requested display order. */
-    static const unsigned display_index[13]={11,7,4,5,8,9,0,1,2,6,14,12,3};
+    static const unsigned display_index[13]={12,7,4,5,8,9,0,1,2,6,15,13,3};
     option=display_index[option];
     unsigned page=option/2;
-    while(script_page!=page){tap(150,217);script_page=(script_page+1)%8;}
+    while(script_page!=page){tap(150,217);script_page=(script_page+1)%9;}
     /* Exercise the enlarged lower portion of each row, not just its text. */
     tap(30,34+(option%2)*76+60);
 }
@@ -300,6 +300,15 @@ int main(void){
            !loaded.decel_distance_mm&&!loaded.decel_reserved);
     assert(TouchCal_SaveSettings(&cal,&s));
 
+    /* Version 12 retains its deceleration and height, with the new floor off. */
+    uint8_t v12[128];memcpy(v12,v11,128);version=12;memcpy(v12+4,&version,4);
+    previous.decel_distance_mm=50;previous.min_pwm_pct=0;previous.decel_reserved=0;
+    memcpy(v12+48,&previous,48);memset(v12+96,0xa5,16);
+    crc=record_crc(v12,112);memcpy(v12+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v12,128);
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.height_saved&&loaded.saved_height_centi_cm==9000&&
+           loaded.motor_reversed&&loaded.encoder_reversed&&loaded.decel_distance_mm==50&&!loaded.min_pwm_pct);
+    assert(TouchCal_SaveSettings(&cal,&s));
+
     /* Select a palette colour, confirm into the draft, save, and reboot. */
     clear_events();tap(20,20);option(11);tap(30,64);swatch(11);tap(260,217);tap(260,217);tap(260,217);run_ui();
     assert(errors==0 && palette_colour==Settings_Colour(11) && ready_colour==Settings_Colour(11));
@@ -528,7 +537,7 @@ if __name__ == '__main__':
         'if(c==GREEN && (y==54 || y==130) && x!=14 && x!=243 && strcmp(s,"DARK") && strcmp(s,"LIGHT"))assert(x+strlen(s)*11==232);'
         'if((strcmp(s,"cnt/cm")==0 || strcmp(s,"cm")==0 || strcmp(s,"A")==0 || strcmp(s,"%")==0) && (y==54 || y==130))'
         'assert(x==243 && x-232==11 && x+strlen(s)*11<=309);'
-        'if(strcmp(s,"1000000.00")==0){if(y==27)assert(x==8 && x+strlen(s)*11+11<=132);else assert(x==122 && y==54 && c==GREEN);}'
-        'if(strcmp(s,"ENC SCALE")==0)assert(x==14 && y==54);')
+        'if(strcmp(s,"1000000.00")==0){if(y==27)assert(x==8 && x+strlen(s)*11+11<=132);else assert(x==122 && y==130 && c==GREEN);}'
+        'if(strcmp(s,"ENC SCALE")==0)assert(x==14 && y==130);')
     run_test(source + extra)
 

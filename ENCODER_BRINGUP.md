@@ -42,7 +42,7 @@ any corresponding encoder pulse frequency can pass the electrical/digital filter
 
 The former page-7 ENCODER TEST menu item is now DIRECTIONS. Its read-only purpose
 was useful for testing an externally powered motor with this board's outputs
-off. With the fitted driver, use page-8 MOTOR TEST: entering it leaves PWM off
+off. With the fitted driver, use page-9 MOTOR TEST: entering it leaves PWM off
 until a deliberate held RAISE/LOWER command. External encoder motion is still
 visible with no command held.
 
@@ -61,11 +61,11 @@ Relative travel is still not an absolute desk height or a homing reference.
 
 ## Combined manual output test
 
-MOTOR TEST is the final menu entry, on page 8, second row. It combines the encoder readouts
+MOTOR TEST is the final menu entry, on page 9, first row. It combines the encoder readouts
 with two 150 x 58 pixel RAISE/LOWER hold buttons. It uses the saved raise/lower
 speed percentages, as the main screen does. Save any speed edits before entering
-this test. The independent MOTOR/ENCODER direction settings are on page 7,
-second row; ENC SCALE is on page 8, first row. DECEL DISTANCE affects only preset
+this test. The independent MOTOR/ENCODER direction settings are on page 8,
+first row; ENC SCALE is on page 8, second row. DECEL DISTANCE and MIN PWM affect only preset
 moves; the manual test retains its selected constant PWM duty.
 
 The compact combined screen shows COUNT, CURRENT and REL cm, with A/B/X4 in the

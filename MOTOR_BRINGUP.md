@@ -35,7 +35,7 @@ Page 8 MOTOR TEST adds held RAISE/LOWER controls beside live encoder information
 The saved speeds set PWM duty; the displayed applied duty is zero throughout
 setup and reversal. Commanded output and observed encoder direction are shown
 separately because an external supply still determines physical movement during
-the original driver-absent test. DIRECTIONS is on page 7; ENC SCALE and MOTOR TEST are on page 8; the encoder-only
+the original driver-absent test. DIRECTIONS and ENC SCALE are on page 8; MOTOR TEST is on page 9; the encoder-only
 entry was replaced. Motor Test works with the fitted driver as well.
 
 The combined view renews commands only after fresh valid touch samples, polling
@@ -124,20 +124,25 @@ At preset start, capture the logical direction's cruise duty and compute
 ramp_counts = min(ceil(distance_mm * counts_per_cm_centi / 1000), initial_remaining_counts).
 Zero configured distance disables the ramp. At each 1-ms motor tick, after target
 and bound stop checks, duty is cruise outside the zone and
-ceil(cruise * remaining_counts / ramp_counts) inside it. Target crossing stops PWM
+floor + ceil((cruise - floor) * remaining_counts / ramp_counts) inside it, where
+floor = min(saved MIN PWM, logical direction cruise duty). Target crossing stops PWM
 before the ratio can underflow/reverse. Short moves therefore ramp across their
 entire travel, starting at cruise. Conversions/products use 64 bits; no flash
 writes, ADC waits or LCD work run in this tick path.
 
-For 20 -> 50 cm with 5-cm deceleration and 50% cruise duty, output is 50% through
-45 cm, 40% at 46 cm, 30% at 47 cm, 20% at 48 cm, 10% at 49 cm and off at 50 cm.
+For 20 -> 50 cm with 5-cm deceleration, 50% cruise duty and 20% MIN PWM, output
+is 50% through 45 cm, 44% at 46 cm, 38% at 47 cm, 32% at 48 cm, 26% at 49 cm
+and off at 50 cm. MIN PWM is after DECEL DISTANCE, 0–100% in 1% steps, default
+zero (old ramp behavior). A floor at/above cruise keeps that lower cruise duty
+constant until target; zero cruise still prevents starting.
 The lower direction uses the same remaining-distance calculation with its own
 saved cruise duty. Manual holds and Motor Test keep their original constant duty.
 
-Rounding retains at least 1% before the final encoder edge, with no hidden larger
-creep duty. This scales PWM, not measured velocity: load, friction and motor torque
+Rounding retains at least the configured effective floor before the final encoder
+edge (at least 1% when floor is zero). Stops/faults always override this floor. This scales PWM, not measured velocity: load, friction and motor torque
 can prevent reaching the target at very low duty. The existing no-progress fault
-then stops/latches rather than forcing a boost/retry. Current protection, lease,
+then stops/latches rather than forcing a boost/retry. Choose MIN PWM from the
+actual motor/load; an insufficient configured minimum does not defeat the guard. Current protection, lease,
 wrong-sign, soft limits, touch stop and run-time guards stay active. Hardware
 validation of ramp shape and final approach torque is still pending.
 
