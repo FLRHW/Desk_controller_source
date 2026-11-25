@@ -17,6 +17,9 @@ void Encoder_Read(EncoderSnapshot *snapshot);
 /* Reset the software count/rate/fault at the sampled hardware position.
    The running hardware counter is never reset, so later edges are retained. */
 void Encoder_Zero(void);
+/* Keep accumulated counts; reverse subsequent deltas and clear the rate window. */
+void Encoder_SetReversed(bool reversed);
 /* Relative travel in hundredths of cm. False for zero scale or display overflow. */
 bool Encoder_TravelCentiCm(int64_t counts, uint32_t scale_centi, int32_t *travel);
 #endif
+

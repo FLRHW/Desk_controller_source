@@ -77,6 +77,9 @@ static inline void LL_TIM_CC_DisableChannel(TIM_TypeDef *t,unsigned ch){t->chann
 static inline void LL_TIM_CC_EnableChannel(TIM_TypeDef *t,unsigned ch){t->channel=true;}
 '''
 tests = r'''
+bool MotorIO_CurrentInit(void){return false;}
+bool MotorIO_ReadCurrent(uint16_t *r,bool *c){return false;}
+
 GPIO_TypeDef ga,gb;
 TIM_TypeDef tim;
 uint32_t tick,SystemCoreClock=150000000;
@@ -126,6 +129,14 @@ int main(void){
     apb=0;tick=UINT32_MAX-10U;Motor_Init();held(MOTOR_RAISE,50,5);assert(output());
     Motor_Stop();held(MOTOR_LOWER,50,249);off();held(MOTOR_LOWER,50,4);assert(output());
     step(50);off();assert(Motor_GetFault()==MOTOR_FAULT_TIMEOUT);
+    Motor_Init();held(MOTOR_RAISE,25,15);assert(output() && (gb.latch&INa_Pin));
+    Motor_SetReversed(true);off();
+    held(MOTOR_RAISE,25,249);off();held(MOTOR_RAISE,25,3);
+    assert(output() && (gb.latch&INb_Pin) && !(ga.latch&SEL0_Pin));
+    MotorStatus flipped;Motor_ReadStatus(&flipped);assert(flipped.direction==MOTOR_RAISE && flipped.duty_percent==25);
+    Motor_SetReversed(false);off();held(MOTOR_LOWER,75,4);
+    assert(output() && (gb.latch&INb_Pin) && tim.CCR1==7500);
+    Motor_Stop();
     puts("PASS: startup/PWM, duty changes, direction-before-PWM, stop/reversal, lease/fault recovery, clock guards and tick wrap");
 }
 '''
@@ -133,8 +144,10 @@ with tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)
     (path/'main.h').write_text(mock)
     (path/'test.c').write_text('#include "main.h"\n'+tests)
+    (path/'motor_io.c').write_text((root/'Core/Src/motor_io.c').read_text().split('/* ADC1 is owned')[0])
     exe=path/'motor'
     subprocess.run(['gcc','-std=gnu11','-O2','-Wall','-Wextra','-Wno-unused-parameter',
         '-I'+tmp,'-I'+str(root/'Core/Inc'),str(path/'test.c'),
-        str(root/'Core/Src/motor_control.c'),str(root/'Core/Src/motor_io.c'),'-o',str(exe)],check=True)
+        str(root/'Core/Src/motor_control.c'),str(path/'motor_io.c'),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True,timeout=10)
+

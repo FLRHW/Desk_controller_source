@@ -656,7 +656,7 @@ static void edit_theme(DeviceSettings *draft)
 #define SETTINGS_ROWS 2U
 #define MENU_COLOUR (SET_COUNT + 1U)
 #define MENU_SAVER (SET_COUNT + 2U)
-#define MENU_ENCODER (SET_COUNT + 3U)
+#define MENU_DIRECTION (SET_COUNT + 3U)
 #define MENU_MOTOR (SET_COUNT + 4U)
 #define SETTINGS_OPTIONS (sizeof(menu_order) / sizeof(menu_order[0]))
 #define SETTINGS_PAGES ((SETTINGS_OPTIONS + SETTINGS_ROWS - 1U) / SETTINGS_ROWS)
@@ -673,7 +673,7 @@ static void edit_theme(DeviceSettings *draft)
 static const SettingField menu_order[] = {
     SET_M1, SET_M2, SET_M3, SET_COUNT, /* Screen calibration. */
     SET_MIN, SET_MAX, SET_LOWER_CURRENT, SET_RAISE_CURRENT,
-    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER, MENU_ENCODER, MENU_MOTOR
+    SET_LOWER, SET_RAISE, SET_ENCODER_SCALE, MENU_COLOUR, MENU_SAVER, MENU_DIRECTION, MENU_MOTOR
 };
 
 static void edit_saver_type(DeviceSettings *draft)
@@ -866,7 +866,7 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
             ILI9341_FillScreen(ui_background);
             ILI9341_DrawStringNoDMA(8, 2, motor_mode ? "MOTOR TEST" : "ENCODER TEST", ui_text, ui_background);
             ILI9341_DrawStringNoDMA(14, count_y, "COUNT", ui_text, ui_background);
-            ILI9341_DrawStringNoDMA(14, rate_y, "cnt/s", ui_text, ui_background);
+            ILI9341_DrawStringNoDMA(motor_mode ? 4 : 14, rate_y, motor_mode ? "CURRENT" : "cnt/s", ui_text, ui_background);
             ILI9341_DrawStringNoDMA(14, travel_y, "REL cm", ui_text, ui_background);
             if (motor_mode) {
                 text_button(4, 130, 150, 58, "RAISE", ui_box);
@@ -899,7 +899,19 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
         Encoder_Read(&snapshot);
         char count[24], rate[24], travel[24], inputs[] = "A:0 B:0  X4";
         format_signed(snapshot.counts, count);
-        format_signed(snapshot.counts_per_second, rate);
+        uint16_t rate_colour = ui_value;
+        if (motor_mode) {
+            MotorCurrent measured; Motor_ReadCurrent(&measured);
+            if (measured.state == MOTOR_CURRENT_VALID) {
+                Settings_Format(SET_ENCODER_SCALE, (measured.milliamps + 5U) / 10U, rate);
+                strcat(rate, " A");
+            } else if (measured.state == MOTOR_CURRENT_OFF) strcpy(rate, "OFF");
+            else {
+                strcpy(rate, measured.state == MOTOR_CURRENT_CLIPPED ? "CS LIMIT" : "NO DATA");
+                rate_colour = RED;
+            }
+            motor_test_poll(&touch);
+        } else format_signed(snapshot.counts_per_second, rate);
         inputs[2] = (snapshot.ab & 1) ? '1' : '0';
         inputs[6] = (snapshot.ab & 2) ? '1' : '0';
         int32_t centi_cm;
@@ -919,7 +931,7 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
         }
         if (strcmp(count, old_count)) { encoder_value(count_y, count, ui_value); strcpy(old_count, count); }
         if (motor_mode) motor_test_poll(&touch);
-        if (strcmp(rate, old_rate)) { encoder_value(rate_y, rate, ui_value); strcpy(old_rate, rate); }
+        if (strcmp(rate, old_rate)) { encoder_value(rate_y, rate, rate_colour); strcpy(old_rate, rate); }
         if (motor_mode) motor_test_poll(&touch);
         if (strcmp(travel, old_travel)) {
             encoder_value(travel_y, travel, snapshot.ready && !snapshot.fault && draft->counts_configured ? ui_value : RED);
@@ -993,8 +1005,8 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
             ILI9341_DrawStringNoDMA(14, top + 20, "SCREEN CALIBRATION", ui_text, ui_background);
         } else if (field == MENU_MOTOR) {
             ILI9341_DrawStringNoDMA(14, top + 20, "MOTOR TEST", ui_text, ui_background);
-        } else if (field == MENU_ENCODER) {
-            ILI9341_DrawStringNoDMA(14, top + 20, "ENCODER TEST", ui_text, ui_background);
+        } else if (field == MENU_DIRECTION) {
+            ILI9341_DrawStringNoDMA(14, top + 20, "DIRECTIONS", ui_text, ui_background);
         } else if (field == MENU_SAVER) {
             ILI9341_DrawStringNoDMA(14, top + 20, "SCREENSAVER", ui_text, ui_background);
         } else if (field == MENU_COLOUR) {
@@ -1020,6 +1032,38 @@ static void draw_settings(unsigned page, const DeviceSettings *draft, const char
     text_button(216, SETTINGS_FOOTER, 100, 46, "SAVE", ui_box);
 }
 
+static void edit_directions(DeviceSettings *draft)
+{
+    Motor_Stop();
+    DeviceSettings local = *draft;
+    while (1) {
+        ILI9341_FillScreen(ui_background);
+        ILI9341_DrawStringNoDMA(8, 5, "DIRECTIONS", ui_text, ui_background);
+        for (unsigned row = 0; row < 2; ++row) {
+            uint16_t y = SETTINGS_TOP + row * SETTINGS_PITCH;
+            bool reversed = row ? local.encoder_reversed : local.motor_reversed;
+            ILI9341_DrawRect(4, y, 312, SETTINGS_HEIGHT, 1, ui_box);
+            ILI9341_DrawStringNoDMA(14, y + 20, row ? "ENCODER" : "MOTOR", ui_text, ui_background);
+            const char *value = reversed ? "REVERSED" : "NORMAL";
+            ILI9341_DrawStringNoDMA(304 - strlen(value) * CHARWIDTH, y + 20, value, ui_value, ui_background);
+        }
+        text_button(4, 194, 100, 46, "BACK", ui_box);
+        text_button(216, 194, 100, 46, "OK", ui_box);
+        uint16_t x, y;
+        if (!next_tap(&x, &y)) continue;
+        if (y >= 194 && y < 240) {
+            if (x >= 4 && x < 104) return;
+            if (x >= 216 && x < 316) { *draft = local; return; }
+        }
+        if (x < 4 || x >= 316 || y < SETTINGS_TOP) continue;
+        unsigned row = (y - SETTINGS_TOP) / SETTINGS_PITCH;
+        if (row < 2 && (y - SETTINGS_TOP) % SETTINGS_PITCH < SETTINGS_HEIGHT) {
+            if (row) local.encoder_reversed ^= 1;
+            else local.motor_reversed ^= 1;
+        }
+    }
+}
+
 static void settings_menu(void)
 {
     Motor_Stop();
@@ -1043,6 +1087,8 @@ static void settings_menu(void)
                     continue;
                 }
                 ui_settings = draft;
+                Motor_SetReversed(ui_settings.motor_reversed != 0);
+                Encoder_SetReversed(ui_settings.encoder_reversed != 0);
                 return;
             }
         }
@@ -1056,7 +1102,7 @@ static void settings_menu(void)
             ui_idle_enabled = true;
             ui_last_touch = HAL_GetTick();
         }
-        else if (menu_order[option] == MENU_ENCODER) encoder_test(&draft, false);
+        else if (menu_order[option] == MENU_DIRECTION) edit_directions(&draft);
         else if (menu_order[option] == MENU_MOTOR) encoder_test(&draft, true);
         else if (menu_order[option] == MENU_SAVER) edit_saver(&draft);
         else if (menu_order[option] == MENU_COLOUR) edit_theme(&draft);
@@ -1070,11 +1116,14 @@ void hmi_main(void)
     Motor_Stop();
     ui_idle_enabled = false;
     ILI9341_Init();
+    Motor_CurrentInit();
     Touch_Init();
     TouchCalibration cal;
     bool ready = TouchCal_Load(&cal);
     if (ready) { Touch_SetCalibration(&cal); ui_calibration = cal; }
     TouchCal_LoadSettings(&ui_settings);
+    Motor_SetReversed(ui_settings.motor_reversed != 0);
+    Encoder_SetReversed(ui_settings.encoder_reversed != 0);
     apply_theme(&ui_settings);
 
     /* Raw contact at startup offers recovery even if an old mapping is wrong. */
@@ -1145,3 +1194,4 @@ void hmi_main(void)
         HAL_Delay(10);
     }
 }
+

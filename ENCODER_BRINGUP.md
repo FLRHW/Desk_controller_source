@@ -40,48 +40,33 @@ any corresponding encoder pulse frequency can pass the electrical/digital filter
 
 ## Diagnostic screen
 
-Open the gear menu and cycle NEXT to page 7, then select ENCODER TEST (after
-SCREENSAVER). Motor PWM, INa, INb and SEL0 stay stopped throughout the view. No
-movement command is issued on entry, ZERO, SCALE or BACK. Counting also runs
-outside this view, independently of the manual motor command state.
+The former page-7 ENCODER TEST menu item is now DIRECTIONS. Its read-only purpose
+was useful for testing an externally powered motor with this board's outputs
+off. With the fitted driver, use page-8 MOTOR TEST: entering it leaves PWM off
+until a deliberate held RAISE/LOWER command. External encoder motion is still
+visible with no command held.
 
-| Field | Meaning |
-| --- | --- |
-| A / B | Instantaneous filtered logic levels; they can appear steady at speed due to display sampling |
-| X4 | Both edges of both encoder channels are counted |
-| COUNT | Signed decoded counts since firmware startup or the last ZERO |
-| cnt/s | Signed count rate averaged over approximately 100 ms |
-| REL cm | Signed relative centimetres calculated from COUNT and ENC SCALE |
-| DIR | POSITIVE / NEGATIVE for the observed counter direction; STOPPED after 250 ms with no observed change |
+Motor Test shows COUNT, CURRENT (amps), REL cm, A/B/X4 and independent logical
+motor/observed encoder status. The former count-rate row is used for current.
+ZERO resets software counts/rate/fault while stopped, SCALE edits the normal
+counts/cm draft, and BACK stops outputs before leaving. Fresh touch, reversal
+wait and the command lease continue to apply.
 
-POSITIVE/NEGATIVE deliberately do not claim raise/lower or clockwise/anticlockwise;
-that relationship depends on the motor/encoder wiring and will be verified later.
-REL cm is not an absolute desk height. It shows SET SCALE if no counts/cm value
-has been configured, INVALID COUNT on a count fault, or OUT OF RANGE if travel
-cannot be displayed. Travel uses checked 64-bit fixed-point arithmetic and two
-decimal places, without floating point.
-
-- ZERO atomically resets the software count/rate/fault at the sampled hardware
-  position. The hardware timer keeps running, so later edges are retained. No
-  flash is written, and no home/absolute position is established.
-- SCALE opens the existing encoder-scale keypad. The diagnostic uses that menu
-  draft immediately; use menu SAVE after leaving the view to persist it. Menu
-  CANCEL discards the setting change as usual.
-- BACK returns to the same settings page. Screensaver inactivity is suspended
-  while observing this diagnostic; it resumes when leaving. The normal screens
-  retain their configured screensaver behavior.
-
-Values refresh without touch, around five times per second plus drawing time.
-Only changed value regions are redrawn; the whole panel is not repeatedly cleared.
+DIRECTIONS has independent MOTOR and ENCODER toggles. MOTOR reverses physical
+output polarity without swapping logical speed settings. ENCODER reverses future
+count deltas/rate/direction, leaving the accumulated count unchanged, and clears
+the rate window. Accept with OK then parent SAVE; BACK/CANCEL discard edits.
+Counts increase for physical raising once the sign is configured correctly.
+Relative travel is still not an absolute desk height or a homing reference.
 
 ## Combined manual output test
 
 MOTOR TEST is the final menu entry, on page 8. It combines the encoder readouts
 with two 150 x 58 pixel RAISE/LOWER hold buttons. It uses the saved raise/lower
 speed percentages, as the main screen does. Save any speed edits before entering
-this test. The separate page-7 ENCODER TEST remains an output-inhibited observer.
+this test. Page 7 now contains the independent MOTOR/ENCODER direction settings.
 
-The compact combined screen shows COUNT, cnt/s and REL cm, with A/B/X4 in the
+The compact combined screen shows COUNT, CURRENT and REL cm, with A/B/X4 in the
 header. The status line distinguishes applied output (for example PWM RAISE 25%)
 from observed encoder direction (ENC POS/NEG/IDLE). START/WAIT show zero applied
 PWM during direction setup or reversal. Motor faults show the release/reset
@@ -111,13 +96,12 @@ and stop signals. Stop the external motor before saving settings to flash.
 ## Test with the external on/off drive
 
 1. Flash a successful clean build, power the board/encoder using the existing
-   interface, and enter ENCODER TEST. Use the separate hardware to power the
+   interface, and open MOTOR TEST without holding RAISE/LOWER. Use separate hardware to power the
    motor briefly; this board's motor driver remains unused for the test.
 2. With the motor stopped, press ZERO. COUNT should be near zero and stable;
-   cnt/s and DIR should settle to zero/STOPPED. Any continuing count drift while
+   encoder direction should settle to IDLE. Any continuing count drift while
    stationary is worth checking at TP12/TP13.
-3. Run the motor briefly. COUNT should move consistently in one direction, cnt/s
-   should become nonzero, and REL cm should change if ENC SCALE is configured.
+3. Run the motor briefly. COUNT should move consistently in one direction, and REL cm should change if ENC SCALE is configured.
    On power-off, coasting pulses are still counted. If the external drive can
    reverse, verify the count direction reverses too.
 4. Probe TP12 and TP13 if needed: look for two phase-shifted signals. The screen's
@@ -138,12 +122,11 @@ configuration, filtering, direction, counter wraps and reversal, atomic ZERO
 without hardware reset, rate/idle indication, values beyond signed 32 bits,
 SysTick wrap and checked travel conversion.
 
-`tests/test_encoder_hmi.py` exercises the actual UI and count logic with pulses
-changing without touch. It checks live signed values, relative travel, ZERO,
-stay-awake behavior, SCALE editing/saving, large counts, drawing bounds, no
-unintended flash writes and motor inhibition. Existing motor/UI/SPI/flash tests
+`tests/test_directions_hmi.py` checks all four independent saved direction
+combinations, both cancellation levels, reboot and actual motor/encoder signs. Existing motor/UI/SPI/flash tests
 remain applicable. `tests/test_motor_encoder_hmi.py` checks the combined view's
 saved duty, applied-duty status, reversal/cancellation, invalid-sample stop,
 ZERO/BACK gesture guards, slow drawing with fresh renewals, blocked-draw lease
 expiry/recovery, external encoder independence and 0/100% duty. Host checks cannot replace the target ARM build and real
 encoder waveforms.
+

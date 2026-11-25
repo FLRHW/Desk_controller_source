@@ -20,6 +20,8 @@ typedef struct {
     uint8_t counts_configured; /* Scale explicitly set in counts/cm. */
     uint8_t text_colour_index, highlight_colour_index, value_colour_index;
     uint8_t light_mode; /* Zero: dark background. One: light background. */
+    uint8_t motor_reversed, encoder_reversed; /* Independent logical directions. */
+    uint8_t direction_reserved[2];
 } DeviceSettings;
 
 typedef enum {
@@ -42,3 +44,4 @@ bool Settings_InputAllowed(SettingField field, const char *text);
 unsigned Settings_Decimals(SettingField field);
 void Settings_Format(SettingField field, uint32_t value, char text[SETTINGS_TEXT_CAPACITY]);
 #endif
+

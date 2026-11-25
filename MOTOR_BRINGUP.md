@@ -1,9 +1,11 @@
-# Motor driver development: stage 1
+# Motor driver: manual operation, direction setup and current diagnostics
 
 Branch `driver` starts from `port/desk-controller` commit
 `cc12a0b0bc6f38549d39aaaf9171c6d559daff7d`, retaining the UI, calibration,
-settings and screensavers. This stage is intended for probing logic signals
-with the VNH7070 driver absent. It does not implement closed-loop motor control.
+settings and screensavers. The user reports the fitted driver operates correctly
+from main Lower/Raise controls. The latest independent flips and ADC current
+readout are offline-tested and still need board validation. Closed-loop motion
+control is not implemented.
 
 ## Steps implemented
 
@@ -12,7 +14,7 @@ with the VNH7070 driver absent. It does not implement closed-loop motor control.
 | 1. Hardware interface | MCU pins and VNH7070 pin functions checked; TIM2 CH1 on PA15, 15 kHz active-high PWM |
 | 2. Motor state machine | Stopped, starting, raising, lowering, reversing and fault; boot stopped |
 | 3. Manual operation | Hold main LIFT/LOWER or combined-test RAISE/LOWER for saved duty; release, drag-off or invalid samples stop output |
-| 4. Signal verification | Host tests and probe procedure below; physical measurements remain to be done |
+| 4. Signal verification | User confirmed PWM/direction and later fitted-driver Lower/Raise operation |
 | 5. Encoder acquisition / relative conversion | TIM4 hardware x4 counting and live diagnostics implemented; absolute height still pending |
 | 6. Limits, current protection and movement supervision | Not implemented; the independent command-expiry stop is present |
 | 7. Height reference and preset motion | Not implemented; M1/M2/M3 remain feedback-only |
@@ -22,7 +24,7 @@ lowering. They are not measured or regulated motor speeds. The height remains
 the existing 90 cm preview. Current limits, height limits, encoder counts/cm and presets
 remain saved configuration; none is enforced against real motor movement yet.
 See [ENCODER_BRINGUP.md](ENCODER_BRINGUP.md) for testing the encoder using an
-external motor drive with this board's outputs stopped. The main height remains
+external encoder testing and the combined Motor Test. The main height remains
 a preview and does not use encoder feedback yet.
 
 The encoder scale is now 0.10–1,000,000.00 decoded counts/cm in 0.01 steps,
@@ -30,7 +32,8 @@ shown as ENC SCALE / cnt/cm. Existing rev/cm records become NOT SET while their
 other settings and calibration are retained. The new value must be explicitly
 entered and saved for relative travel; closed-loop height control is still pending.
 Physical TOP/BOT inputs are not used for motor inhibition in this stage.
-Complete and verify those protections before operating a powered motor.
+Manual motion still requires operator supervision; these firmware protections
+are pending.
 
 ## Combined test screen
 
@@ -38,7 +41,8 @@ Page 8 MOTOR TEST adds held RAISE/LOWER controls beside live encoder information
 The saved speeds set PWM duty; the displayed applied duty is zero throughout
 setup and reversal. Commanded output and observed encoder direction are shown
 separately because an external supply still determines physical movement during
-this driver-absent test. Page 7 ENCODER TEST remains read-only for outputs.
+the original driver-absent test. Page 7 now contains DIRECTIONS; the encoder-only
+entry was replaced. Motor Test works with the fitted driver as well.
 
 The combined view renews commands only after fresh valid touch samples, polling
 between LCD value regions. It retains the command lease, release/drag-off stop,
@@ -61,7 +65,7 @@ stall detection without masking severe overcurrent. A stall can indicate an end
 stop, an obstruction or another failure, so it should stop/latch a fault rather
 than establish a new height reference. No automatic reversal is proposed here.
 Actual thresholds need measured startup/loaded behavior and calibrated sensing
-once the driver is fitted. See [TI's stall-detection brief](https://www.ti.com/lit/ab/slvafq3/slvafq3.pdf)
+against the fitted driver and actual mechanical load. See [TI's stall-detection brief](https://www.ti.com/lit/ab/slvafq3/slvafq3.pdf)
 and [VNH7070AS current-sense specifications](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).
 
 ## Driver interface
@@ -93,7 +97,8 @@ alternate-function tables assign PA15 AF1 to TIM2 CH1. APB1 timer clock is
 
 Raise/lower are logical conventions. Actual mechanical direction depends on the
 motor wiring and must be confirmed later. SEL0 selects the active high-side's
-sense channel in anticipation of later ADC work; CS is not sampled now.
+sense channel, including when MOTOR is reversed. PA0/ADC1 now samples CS for
+the diagnostic current readout.
 Stopped means the VNH7070 all-off/standby combination, not active braking. PWM is
 forced low before either direction input changes. At 0% duty no direction is
 asserted; 100% is a continuous high level while the button is held.
@@ -213,3 +218,21 @@ check startup, PWM registers and ordering, duty changes, clock guards, reversal,
 touches, drag-off, blocked touch acquisition and tick wrap. Existing UI/flash/SPI
 checks remain applicable. Host syntax checks use the repository's STM32 headers.
 A full ARM build and physical waveform tests have not been run here.
+
+
+## Current readout and direction settings
+
+See [BOARD_PORT.md](BOARD_PORT.md#direction-setup-and-measured-current-driver-branch)
+for the two independent flip flags, save/cancel semantics and ADC scaling.
+Motor Test replaces the cnt/s row with current in amps, retaining counts and
+relative travel. Current is diagnostic only; it does not implement overload,
+stall/end-stop detection or software current limiting. Compare readings with a
+meter/bench supply before using the estimate as a protection input.
+
+Hardware check for this change: set low suitable duty, confirm actual Raise,
+flip MOTOR only if logical Raise moves down, then Save. Confirm both commands
+and release stopping. Independently flip ENCODER only if actual upward movement
+reduces COUNT/REL cm, then Save and verify both directions. Reboot and recheck.
+Observe CURRENT in both directions and compare with an independent measurement;
+check OFF after stopping. Do not confuse desk supply current under PWM with
+motor winding current: the selected high-side sense measures the latter.

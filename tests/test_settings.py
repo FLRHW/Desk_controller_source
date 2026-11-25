@@ -263,6 +263,17 @@ int main(void){
     }
     assert(TouchCal_SaveSettings(&cal,&s));
 
+    /* Version 9 contains arbitrary padding where independent flips now live. */
+    uint8_t v9[128];memcpy(v9,v7,128);version=9;memcpy(v9+4,&version,4);
+    previous.colour_index=10;previous.text_colour_index=11;previous.highlight_colour_index=4;previous.value_colour_index=4;
+    previous.light_mode=1;memcpy(v9+48,&previous,32);memset(v9+80,0xa5,32);
+    crc=record_crc(v9,112);memcpy(v9+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v9,128);
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.light_mode&&!loaded.motor_reversed&&!loaded.encoder_reversed&&
+           !loaded.direction_reserved[0]&&!loaded.direction_reserved[1]&&loaded.counts_configured&&loaded.counts_per_cm_centi==2100000);
+    assert(TouchCal_SaveSettings(&cal,&s));
+    loaded=s;loaded.motor_reversed=2;assert(Settings_Error(&loaded));loaded=s;
+    loaded.encoder_reversed=2;assert(Settings_Error(&loaded));
+
     /* Select a palette colour, confirm into the draft, save, and reboot. */
     clear_events();tap(20,20);option(11);tap(30,64);swatch(11);tap(260,217);tap(260,217);tap(260,217);run_ui();
     assert(errors==0 && palette_colour==Settings_Colour(11) && ready_colour==Settings_Colour(11));
@@ -494,3 +505,4 @@ if __name__ == '__main__':
         'if(strcmp(s,"1000000.00")==0){if(y==27)assert(x==8 && x+strlen(s)*11+11<=132);else assert(x==122 && y==54 && c==GREEN);}'
         'if(strcmp(s,"ENC SCALE")==0)assert(x==14 && y==54);')
     run_test(source + extra)
+

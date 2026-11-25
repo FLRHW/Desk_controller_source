@@ -12,7 +12,7 @@ ioc = dict(line.split('=', 1) for line in (root / 'Touch.ioc').read_text().split
 # U2 pads/nets independently checked against both the schematic and PCB at
 # FLRHW/Desk_controller commit 70f861a12ad334034ca384e208dea1e6696210c9.
 pins = {
-    'MOT_CS': ('PA0', 'GPIO_Analog'), 'SEL0': ('PA1', 'GPIO_Output'),
+    'MOT_CS': ('PA0', 'ADC1_IN1'), 'SEL0': ('PA1', 'GPIO_Output'),
     'TCH_IRQ': ('PA2', 'GPIO_Input'), 'TCH_CS': ('PA3', 'GPIO_Output'),
     'DISP_DC': ('PA4', 'GPIO_Output'), 'DISP_SCK': ('PA5', 'SPI1_SCK'),
     'DISP_MISO': ('PA6', 'SPI1_MISO'), 'DISP_MOSI': ('PA7', 'SPI1_MOSI'),
@@ -105,3 +105,4 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / 'startup'
     subprocess.run(['gcc', '-std=gnu11', '-O2', str(src), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
+

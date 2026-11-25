@@ -76,3 +76,67 @@ void MotorIO_PWM(unsigned percent)
     }
     last_duty = percent;
 }
+
+
+/* ADC1 is owned by this diagnostic path, PA0 = ADC1_IN1. These settings
+   mirror Touch.ioc; no interrupt/DMA resource is shared with the display. */
+static bool current_adc_ready;
+
+bool MotorIO_CurrentInit(void)
+{
+    current_adc_ready = false;
+    if (SystemCoreClock != 150000000U) return false;
+    LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_ADC12);
+    LL_AHB2_GRP1_ForceReset(LL_AHB2_GRP1_PERIPH_ADC12);
+    LL_AHB2_GRP1_ReleaseReset(LL_AHB2_GRP1_PERIPH_ADC12);
+    LL_GPIO_SetPinMode(MOT_CS_GPIO_Port, MOT_CS_Pin, LL_GPIO_MODE_ANALOG);
+    LL_GPIO_SetPinPull(MOT_CS_GPIO_Port, MOT_CS_Pin, LL_GPIO_PULL_NO);
+    LL_RCC_SetADCClockSource(LL_RCC_ADC12_CLKSOURCE_PLL);
+    LL_ADC_SetCommonClock(__LL_ADC_COMMON_INSTANCE(ADC1), LL_ADC_CLOCK_ASYNC_DIV1);
+    LL_ADC_DisableDeepPowerDown(ADC1);
+    LL_ADC_EnableInternalRegulator(ADC1);
+    LL_mDelay(1); /* Exceeds the regulator's 20-us startup time. */
+    LL_ADC_SetResolution(ADC1, LL_ADC_RESOLUTION_12B);
+    LL_ADC_SetDataAlignment(ADC1, LL_ADC_DATA_ALIGN_RIGHT);
+    LL_ADC_SetChannelSingleDiff(ADC1, LL_ADC_CHANNEL_1, LL_ADC_SINGLE_ENDED);
+    LL_ADC_SetChannelSamplingTime(ADC1, LL_ADC_CHANNEL_1, LL_ADC_SAMPLINGTIME_247CYCLES_5);
+    LL_ADC_REG_SetTriggerSource(ADC1, LL_ADC_REG_TRIG_SOFTWARE);
+    LL_ADC_REG_SetSequencerLength(ADC1, LL_ADC_REG_SEQ_SCAN_DISABLE);
+    LL_ADC_REG_SetSequencerRanks(ADC1, LL_ADC_REG_RANK_1, LL_ADC_CHANNEL_1);
+    LL_ADC_REG_SetContinuousMode(ADC1, LL_ADC_REG_CONV_CONTINUOUS);
+    LL_ADC_REG_SetOverrun(ADC1, LL_ADC_REG_OVR_DATA_OVERWRITTEN);
+    LL_ADC_StartCalibration(ADC1, LL_ADC_SINGLE_ENDED);
+    uint32_t start = HAL_GetTick();
+    while (LL_ADC_IsCalibrationOnGoing(ADC1))
+        if ((uint32_t)(HAL_GetTick() - start) >= 2U) return false;
+    LL_mDelay(1); /* Calibration-to-enable guard, well above four ADC cycles. */
+    LL_ADC_ClearFlag_ADRDY(ADC1);
+    LL_ADC_Enable(ADC1);
+    start = HAL_GetTick();
+    while (!LL_ADC_IsActiveFlag_ADRDY(ADC1))
+        if ((uint32_t)(HAL_GetTick() - start) >= 2U) return false;
+    LL_ADC_REG_StartConversion(ADC1);
+    current_adc_ready = true;
+    return true;
+}
+
+bool MotorIO_ReadCurrent(uint16_t *raw, bool *clipped)
+{
+    if (!current_adc_ready || !raw || !clipped) return false;
+    uint32_t start = HAL_GetTick(), sum = 0;
+    *clipped = false;
+    LL_ADC_ClearFlag_EOC(ADC1);
+    LL_ADC_ClearFlag_OVR(ADC1);
+    /* 32 fresh asynchronous samples span about 0.55 ms at 15 MHz ADC clock,
+       averaging several 15-kHz PWM periods. HS sensing stays selected during
+       PWM recirculation. A single timeout bounds the whole read to 2 ms. */
+    for (unsigned i = 0; i < 32; ++i) {
+        while (!LL_ADC_IsActiveFlag_EOC(ADC1))
+            if ((uint32_t)(HAL_GetTick() - start) >= 2U) return false;
+        uint16_t sample = LL_ADC_REG_ReadConversionData12(ADC1);
+        if (sample >= 4090U) *clipped = true;
+        sum += sample;
+    }
+    *raw = (uint16_t)((sum + 16U) / 32U);
+    return true;
+}

@@ -64,6 +64,12 @@ static MotorDirection motor_direction;
 static unsigned motor_duty, motor_runs, motor_raises, motor_lowers;
 static uint32_t motor_last_off, motor_first_lower;
 bool MotorIO_Init(void){motor_output=false;motor_direction=MOTOR_STOP;return true;}
+static uint16_t current_adc_raw;
+static bool current_adc_ok=true, current_adc_clipped;
+bool MotorIO_CurrentInit(void){return current_adc_ok;}
+bool MotorIO_ReadCurrent(uint16_t *raw,bool *clipped){
+    *raw=current_adc_raw;*clipped=current_adc_clipped;return current_adc_ok;
+}
 void MotorIO_Off(void){if(motor_output)motor_last_off=HAL_GetTick();motor_output=false;motor_direction=MOTOR_STOP;}
 void MotorIO_Direction(MotorDirection d){assert(!motor_output);motor_direction=d;}
 void MotorIO_PWM(unsigned p){
@@ -238,3 +244,4 @@ def run_test(source=fixture):
 
 if __name__ == "__main__":
     run_test()
+

@@ -25,7 +25,7 @@ and APB2 at 150 MHz. SPI1 remains mode 0, 8-bit, MSB first, DIV16 (9.375 MHz).
 | DISP_RST | PB0 | Output, initially high; pulsed by display initialization |
 | TCH_CS | PA3 | Output, initially high |
 | TCH_IRQ | PA2 | Input |
-| MOT_CS | PA0 | Analog input, not sampled |
+| MOT_CS | PA0 | ADC1 channel 1, measured current diagnostic |
 | SEL0 | PA1 | Sense-leg selection; low stopped/lowering, high raising |
 | PWM | PA15 | TIM2 CH1 AF1, 15 kHz; driven-low GPIO when stopped |
 | INa / INb | PB5 / PB4 | Direction outputs, both low when stopped |
@@ -59,7 +59,7 @@ effect immediately and preserves saved numeric settings.
 
 Menu order: M1 height, M2 height, M3 height, screen calibration, minimum height,
 maximum height, lower current limit, raise current limit, lower speed,
-raise speed, encoder scale, UI colours, screensaver, encoder test, then motor test.
+raise speed, encoder scale, UI colours, screensaver, directions, then motor test.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
@@ -176,15 +176,16 @@ Holding LIFT or LOWER now commands hardware PWM using the independently saved
 raise/lower speed percentages. Releasing, leaving the button or losing a valid
 touch sample stops output. Direction reversal has a stopped interval and PWM
 starts after direction setup. A SysTick command lease also stops stale commands.
-See MOTOR_BRINGUP.md for timing, faults and probing the unsoldered driver pads.
+See MOTOR_BRINGUP.md for timing, faults, current sensing and direction setup.
 
 Page 8 MOTOR TEST combines manual output holds and live encoder values; the
-page-7 encoder-only test keeps its outputs off. See ENCODER_BRINGUP.md.
+page-7 DIRECTIONS replaces the encoder-only entry. See ENCODER_BRINGUP.md.
 
 Current/height limits and presets remain configuration for later motor control.
 Encoder scale is used by the relative-travel diagnostic. Main-screen memory buttons do not move to positions; the
-displayed 90 cm remains a preview. Absolute height, current sensing and physical
-limit-switch inhibition are not implemented. The former ADC setup on PA1–PA3,
+displayed 90 cm remains a preview. Absolute height, software current limiting and
+physical limit-switch inhibition are not implemented. Current sensing is displayed
+in Motor Test. The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
 different functions on this board.
 
@@ -213,7 +214,9 @@ reference colours, mapping removed shades to nearby retained colours while
 preserving the Light/Dark bit and all other settings. Version 9 renumbers the
 palette IDs to match swatch positions and the source array. Records from versions
 1–8 translate all four colour roles into this order, preserving shades, mode,
-calibration and other settings. New saves use version 9 in
+calibration and other settings. Version 10 appends independent motor/encoder
+reversal flags, defaulting all older versions to Normal while retaining all other
+configuration. New saves use version 10 in
 the same 128-byte slots. Normal boot only reads flash. Settings changes and
 recalibration preserve each other.
 If a calibration save fails, its mapping remains usable in RAM until reset.
@@ -260,3 +263,38 @@ cancelling settings, then save values and power-cycle to check persistence.
 Existing calibration should be retained. Confirm PWM/direction signals remain
 low in menus, during calibration and while idle; follow MOTOR_BRINGUP.md for
 manual command tests.
+
+
+## Direction setup and measured current (driver branch)
+
+DIRECTIONS occupies the former ENCODER TEST position, after SCREENSAVER. Its two
+large rows independently toggle MOTOR and ENCODER between NORMAL and REVERSED.
+OK accepts the local draft; BACK discards it. The parent menu SAVE persists and
+applies both flags; CANCEL discards the draft. Motion remains stopped in settings.
+Motor reversal maps logical Raise/Lower to opposite physical INa/INb polarities,
+retaining the logical speed setting, state labels, sense-leg selection and
+250-ms reversal guard. Encoder reversal changes future decoded deltas/rate/sign,
+without jumping accumulated counts; ZERO remains an explicit separate action.
+
+MOTOR TEST shows CURRENT in the former cnt/s row; COUNT, REL cm, A/B/X4,
+output/encoder status and all large controls remain. Current is an ADC measurement
+estimate, shown in amps with two decimal places. OFF means no active driven
+current measurement, NO DATA covers unavailable/settling/failed acquisition, and
+CS LIMIT means at least one sample approached the ADC rail. Saturation can be
+an out-of-range sense signal or a driver diagnostic; it is not classified as a
+specific motor fault. No plausible current number is fabricated for these states.
+
+U3 CS goes through R10 (2.2 kohm series) to PA0; R11 (820 ohm) is its burden.
+ADC1 channel 1 runs at 15 MHz, 12-bit, 247.5-cycle sampling, continuous conversion.
+MotorIO_CurrentInit owns its setup (as the TIM2/TIM4 backends own their setup);
+Touch.ioc describes the same resources for regeneration. A foreground read takes
+32 fresh samples (~0.55 ms), with a 2-ms total wait timeout and a 10-ms start/leg
+settling allowance. Current sensing does not mask interrupts or renew motor
+commands. A stop/direction/duty change during acquisition invalidates that result.
+
+Conversion uses nominal VDDA=3.3 V and VNH7070AS Iout/Isense K=1540. This is not a
+calibrated meter: K varies with current, device, temperature and supply; the ST
+sense table is specified at 7–18 V whereas this board's rail is labelled S19V5.
+Compare against an independent current measurement at the actual supply/load
+before using readings for protection. Software raise/lower current limits are
+still stored settings, not enforced limits.

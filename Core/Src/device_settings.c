@@ -69,6 +69,8 @@ const char *Settings_Error(const DeviceSettings *s)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
         s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->light_mode > 1) return "INVALID UI COLOUR";
+    if (s->motor_reversed > 1 || s->encoder_reversed > 1 ||
+        s->direction_reserved[0] || s->direction_reserved[1]) return "INVALID DIRECTIONS";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
         s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
     if (s->counts_configured > 1 || s->counts_per_cm_centi < SETTINGS_SCALE_MIN_CENTI ||
@@ -196,3 +198,4 @@ void Settings_Format(SettingField f, uint32_t v, char text[SETTINGS_TEXT_CAPACIT
     }
     text[pos] = '\0';
 }
+

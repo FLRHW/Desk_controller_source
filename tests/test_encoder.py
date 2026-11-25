@@ -112,6 +112,12 @@ int main(void){
     assert(!Encoder_TravelCentiCm(1,0,&cm));assert(!Encoder_TravelCentiCm(INT64_MAX,10,&cm));
     assert(!Encoder_TravelCentiCm(INT64_MIN,10,&cm));assert(!Encoder_TravelCentiCm(100000000,10,&cm));
     assert(Encoder_TravelCentiCm(-999999999,10000,&cm) && cm==-999999999);
+    Encoder_Init();positive();step();assert(read_snapshot().counts==4);
+    positive();Encoder_SetReversed(true);assert(read_snapshot().counts==8);
+    positive();step();s=read_snapshot();assert(s.counts==4 && s.direction==-1);
+    negative();step();assert(read_snapshot().counts==8 && read_snapshot().direction==1);
+    Encoder_SetReversed(false);assert(read_snapshot().counts==8);
+    positive();step();assert(read_snapshot().counts==12);
     puts("PASS: TIM4 x4/filter/input configuration, quadrature model, signed wraps, zero/reversal, rate/idle, 64-bit extension, tick wrap and travel arithmetic");
 }
 '''
@@ -122,3 +128,4 @@ with tempfile.TemporaryDirectory() as tmp:
         '-I'+tmp,'-I'+str(root/'Core/Inc'),str(path/'test.c'),str(root/'Core/Src/encoder.c'),
         str(root/'Core/Src/encoder_io.c'),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True,timeout=10)
+

@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 static volatile bool initialized, fault;
+static bool direction_reversed;
 static volatile uint16_t previous;
 static volatile int64_t total, window_delta;
 static volatile int32_t rate;
@@ -18,6 +19,7 @@ static void sample(uint32_t now)
     previous = current;
     if (difference == 0x8000U) { fault = true; return; } /* Ambiguous half-wrap. */
     int32_t delta = difference < 0x8000U ? difference : (int32_t)difference - 65536;
+    if (direction_reversed) delta = -delta;
     if ((delta > 0 && total > INT64_MAX - delta) ||
         (delta < 0 && total < INT64_MIN - delta)) { fault = true; return; }
     total += delta;
@@ -34,7 +36,7 @@ static void sample(uint32_t now)
 void Encoder_Init(void)
 {
     uint32_t key = EncoderIO_Lock();
-    initialized = false;
+    initialized = false; direction_reversed = false;
     EncoderIO_Init();
     previous = EncoderIO_Counter(); total = window_delta = 0;
     rate = last_direction = 0; fault = false;
@@ -61,6 +63,18 @@ void Encoder_Read(EncoderSnapshot *snapshot)
     EncoderIO_Unlock(key);
 }
 
+void Encoder_SetReversed(bool reversed)
+{
+    uint32_t key = EncoderIO_Lock(), now = EncoderIO_Millis();
+    if (direction_reversed != reversed) {
+        if (initialized) sample(now); /* Account for existing edges using the old sign. */
+        direction_reversed = reversed;
+        window_delta = 0; rate = last_direction = 0;
+        window_at = last_edge = now;
+    }
+    EncoderIO_Unlock(key);
+}
+
 void Encoder_Zero(void)
 {
     uint32_t key = EncoderIO_Lock();
@@ -81,3 +95,4 @@ bool Encoder_TravelCentiCm(int64_t counts, uint32_t scale_centi, int32_t *travel
     *travel = (int32_t)value;
     return true;
 }
+

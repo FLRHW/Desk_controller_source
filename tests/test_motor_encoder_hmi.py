@@ -3,6 +3,7 @@ from test_touch_calibration import fixture,run_test
 extra=r'''
 typedef struct {unsigned start,end,x,y;bool valid;} Contact;
 static Contact contacts[80];static unsigned n;
+static bool saw_current,saw_clipped,saw_unavailable;
 static bool view,saw_raise,saw_lower,saw_wait,saw_fault,saw_negative,blocked;
 static unsigned zero_drops,frames,draw_cost,first_exit;
 static bool force_block,freeze_encoder,reverse_encoder;
@@ -33,6 +34,9 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
     if(y==2 && strcmp(s,"MOTOR TEST")==0){view=true;++frames;assert(!motor_output);}
     if(y==5 && strncmp(s,"SETTINGS ",9)==0 && view){view=false;first_exit=tick;assert(!motor_output);}
     if(!view)return;
+    if(y==53 && !strcmp(s,"1.51 A"))saw_current=true;
+    if(y==53 && !strcmp(s,"CS LIMIT"))saw_clipped=true;
+    if(y==53 && !strcmp(s,"NO DATA"))saw_unavailable=true;
     if(strncmp(s,"PWM RAISE ",10)==0)saw_raise=true;
     if(strncmp(s,"PWM LOWER ",10)==0)saw_lower=true;
     if(strncmp(s,"WAIT LOWER 0%",13)==0)saw_wait=true;
@@ -53,6 +57,7 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
 static void delay_draw(void){if(view && draw_cost)HAL_Delay(draw_cost);}
 static void reset(void){
     n=zero_drops=frames=draw_cost=first_exit=0;shown_count=0;
+    saw_current=saw_clipped=saw_unavailable=false;
     view=saw_raise=saw_lower=saw_wait=saw_fault=saw_negative=blocked=false;
     force_block=freeze_encoder=reverse_encoder=false;
 }
@@ -119,6 +124,12 @@ int main(void){
        current/stall protection is silently enabled at this development stage. */
     reset();freeze_encoder=true;open_test();contact(3000,3800,60,155,true);
     tap(4100,260,217);tap(4400,40,217);run_ui();assert(saw_raise && motor_runs==1);
+    reset();current_adc_raw=1000;open_test();contact(3000,3800,60,155,true);
+    tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_current);
+    reset();current_adc_clipped=true;open_test();contact(3000,3800,60,155,true);
+    tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_clipped);
+    reset();current_adc_clipped=false;current_adc_ok=false;open_test();contact(3000,3800,60,155,true);
+    tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_unavailable);
     puts("PASS: combined PWM/counts, saved duty, reversal, release/invalid/drag stop, guarded zero/back, slow LCD renewal, lease fault recovery and independent external encoder");
 }
 '''
@@ -135,3 +146,4 @@ if __name__=='__main__':
     source=source.replace('{assert(x+w<=320 && y+h<=240);}',
         '{assert(x+w<=320 && y+h<=240);if(combined_delay_override)combined_delay_override();}')
     run_test(source+extra)
+
