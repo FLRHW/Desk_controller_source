@@ -6,14 +6,14 @@ uint16_t Settings_Colour(unsigned index)
     /* Same order as the screen: left to right, then top to bottom.
        Edit these RGB565 values directly to tune the matching swatches. */
     static const uint16_t colours[SETTINGS_COLOUR_COUNT] = {
-        0xF81F, /*  0: magenta    - row 1, column 1 */
+    	0xf816, /*  0: magenta    - row 1, column 1 */
         0xF802, /*  1: red        - row 1, column 2 */
         0xFD40, /*  2: orange     - row 1, column 3 */
         0xFFE0, /*  3: yellow     - row 1, column 4 */
         0x07E0, /*  4: green      - row 2, column 1 */
         0x07FF, /*  5: cyan       - row 2, column 2 */
         0x001F, /*  6: blue       - row 2, column 3 */
-        0xC01F, /*  7: violet     - row 2, column 4 */
+		0xc81b, /*  7: violet     - row 2, column 4 */
         0x0000, /*  8: black      - row 3, column 1 */
         0x8410, /*  9: dark grey  - row 3, column 2 */
         0xD6BA, /* 10: light grey - row 3, column 3 */
