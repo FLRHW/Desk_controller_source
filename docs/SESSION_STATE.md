@@ -1,13 +1,22 @@
 # Current session state
 
-Date: 2026-11-25. Repository: FLRHW/Touch. Active branch: `driver`.
+Date: 2026-11-26. Repository: FLRHW/Touch. Active branch: `driver`.
 Implementation commit: a63764f8a002327be2af754afeb1c22c09b6ee30.
-Base: 462aca03fa31dacaf26c1e8722b130471ea74318 (distance-based deceleration).
-Published tip is the documentation-only child of this implementation;
-`git log -1` identifies that final documentation commit. Source matches the
-implementation above; no later source changes are part of this session update.
+Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
+implementation plus handover). The latest update adds backlog documentation only;
+source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Implemented this session
+## Latest update: backlog only
+
+Added [BACKLOG.md](BACKLOG.md) for the user's seven requested items: settings-menu
+revamp, current envelope, speed ramp-up, TVS across motor terminals, relays/diodes
+activated by end-of-travel switches, height calibration and changed current-limit
+UI behaviour. All are planned, with no agreed priority or completed design.
+Hardware changes target FLRHW/Desk_controller; no hardware files were changed.
+Firmware behaviour is unchanged. Documentation links/content and diff were
+checked; no tests or CI were manually run for this documentation-only update.
+
+## Latest implemented firmware
 
 - Added MIN PWM after DECEL DISTANCE: page 6, second row. Range 0–100%, step 1%.
   Zero preserves the old zero-endpoint ramp, including whole-percent rounding.

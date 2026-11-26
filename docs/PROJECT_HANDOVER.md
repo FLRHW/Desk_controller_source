@@ -190,3 +190,14 @@ Host tests exercise actual state machines, timing, UI, flash migrations, ADC LL
 setup and pixel streams with instrumented I/O. They do not replace an ARM target
 build/size check, scope captures, current comparison or stopping-distance tests.
 See SESSION_STATE.md for committed implementation, checks and next bench steps.
+
+
+## Requested development backlog
+
+The agreed list of requested future firmware/UI and hardware work is maintained
+in [BACKLOG.md](BACKLOG.md), added on 2026-11-26. It covers the settings-menu
+revamp, current envelope, speed ramp-up, motor-terminal TVS, end-of-travel relay/
+diode circuitry, guided height calibration and changed current-limit UI behaviour.
+These are planned items, not changes to the current firmware or hardware. Their
+ordering and detailed design remain to be agreed. Consult this backlog before
+selecting the next development task, and update it alongside both handover files.
