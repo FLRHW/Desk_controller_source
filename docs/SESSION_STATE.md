@@ -1,6 +1,6 @@
 # Current session state
 
-Date: 2026-11-26. Repository: FLRHW/Touch. Active branch: `driver`.
+Date: 2026-11-27. Repository: FLRHW/Touch. Active branch: `driver`.
 Implementation commit: a63764f8a002327be2af754afeb1c22c09b6ee30.
 Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). The latest update adds backlog documentation only;
@@ -8,10 +8,13 @@ source still matches a63764f8 above. `git log -1` identifies the documentation t
 
 ## Latest update: backlog only
 
-Added [BACKLOG.md](BACKLOG.md) for the user's seven requested items: settings-menu
-revamp, current envelope, speed ramp-up, TVS across motor terminals, relays/diodes
-activated by end-of-travel switches, height calibration and changed current-limit
-UI behaviour. All are planned, with no agreed priority or completed design.
+Added motor-generated beeps (FW-04) to [BACKLOG.md](BACKLOG.md), using the motor
+as a speaker. Feasibility, tone/timing/level, UI events/mute, unintended motion,
+current/heating and driver/protection compatibility remain to be assessed.
+The backlog now has eight planned items, also retaining the settings-menu revamp,
+current envelope, speed ramp-up, motor-terminal TVS, end-of-travel relay/diode
+circuitry, height calibration and changed current-limit UI behaviour. No priority
+or detailed design has been agreed; no beep generation is implemented.
 Hardware changes target FLRHW/Desk_controller; no hardware files were changed.
 Firmware behaviour is unchanged. Documentation links/content and diff were
 checked; no tests or CI were manually run for this documentation-only update.

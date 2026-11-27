@@ -1,6 +1,6 @@
 # Project backlog
 
-Updated: 2026-11-26. Firmware: FLRHW/Touch (`driver`). Hardware:
+Updated: 2026-11-27. Firmware: FLRHW/Touch (`driver`). Hardware:
 FLRHW/Desk_controller. These are requested future changes, not implemented or
 validated features. IDs are references, not priorities; no implementation order
 has been agreed. Keep this list and the handover documents current as work advances.
@@ -14,6 +14,8 @@ has been agreed. Keep this list and the handover documents current as work advan
 | HW-02 | Hardware revision / travel limits | Add relays and diodes activated by end-of-travel switches | Define switch/relay/diode wiring and direction-dependent stop/recovery behaviour, including reversing away from a reached limit and relevant failure states. | Planned |
 | FW-03 | Firmware / commissioning | Add height calibration | Define a guided calibration procedure and reference/encoder-scale handling beyond the existing manual Set Height and counts/cm entries; agree what is persisted. | Planned |
 | UI-02 | Firmware / fault handling | Change UI behaviour upon reaching current limit | Agree displayed feedback, motion response, acknowledgement and recovery/retry behaviour. Current firmware stops/latches protection faults and requires reset; this change is not yet specified. | Planned |
+
+| FW-04 | Firmware / hardware feasibility | Generate beeps using the motor as a speaker | Investigate audible motor excitation through the driver. Define beep events, tone/duration/level and enable/mute behaviour; assess unintended motion, current/heating, driver compatibility and interaction with existing protections before implementation. | Planned |
 
 ## Existing features and boundaries
 
