@@ -11,7 +11,7 @@ static void label(uint16_t x,uint16_t y,const char*s){
  if(x==8&&y==2)view=!strcmp(s,"LIMIT SWITCHES")?1:!strcmp(s,"CALIBRATION")?2:!strcmp(s,"CALIBRATION OVERRIDES")?3:!strcmp(s,"ENVELOPE")?4:0;
  if(view==1){++saw_switches;if(!strncmp(s,"CONTACT:",8))++saw_contact;if(y==98&&!strcmp(s,"ACTIVE"))++saw_lower;if(y==133&&!strcmp(s,"CLEAR"))++saw_upper;}
  if(view==2)assert(strcmp(s,"CURRENT HEIGHT")&&strcmp(s,"SET CURRENT HEIGHT"));
- if(view==3&&!strcmp(s,"SET CURRENT HEIGHT"))++saw_reference;
+ if(view==3&&!strcmp(s,"SET CURRENT"))++saw_reference;
  if(view==4){if(!strcmp(s,"LOWER ENVELOPE"))assert(x<154);if(!strcmp(s,"RAISE ENVELOPE"))assert(x>=166);}
 }
 static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=menu_test=0;point_override=point;pressed_override=pressed;
@@ -27,9 +27,9 @@ int main(void){
  physical_limits=1;reset();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(240,64);tap(60,140);tap(40,217);tap(260,217);run();
  assert(saw_switches&&saw_contact&&saw_lower&&saw_upper&&!saw_test);
  /* Calibration retains Results bottom-right with an empty lower-left space. */
- physical_limits=0;reset();tap(20,20);tap(240,140);tap(60,140);tap(40,217);tap(60,140);tap(150,217);tap(60,140);tap(150,217);
- /* Overrides page2: Set current height is no longer under Calibration. */
- tap(30,64);tap(199,95);tap(121,212);tap(277,173); /* 3,0,OK ->30cm. */
+ physical_limits=0;reset();tap(20,20);tap(240,140);tap(60,140);tap(40,217);tap(60,140);tap(150,217);tap(60,140);
+ /* Single-page Overrides: Set current height is bottom-left. */
+ tap(60,140);tap(199,95);tap(121,212);tap(277,173); /* 3,0,OK ->30cm. */
  tap(40,217);tap(40,217);tap(40,217);run();
  assert(saw_reference&&TouchCal_LoadSettings(&loaded)&&loaded.height_saved&&loaded.saved_height_centi_cm==3000);
  assert(loaded.cal_valid&&loaded.learned_scale_centi==10000&&loaded.cal_low_cm==0&&loaded.cal_high_cm==180);

@@ -293,6 +293,19 @@ int main(void){
     loaded.limits_nc=2;assert(Settings_Error(&loaded));loaded.limits_nc=1;
     loaded.limits_swapped=2;assert(Settings_Error(&loaded));loaded.limits_swapped=1;
 
+    /* v16 keeps switch flags/calibration while v17 adds valid saver OFF and
+       changes no offsets, size or CRC location. */
+    uint8_t v16[128];memcpy(v16,v15,128);version=16;memcpy(v16+4,&version,4);
+    DeviceSettings before17=s;memcpy(v16+48,&before17,64);
+    crc=record_crc(v16,112);memcpy(v16+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v16,128);
+    assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&before17,sizeof loaded));
+    assert(Settings_Set(&loaded,SET_SAVER_TIME,0)&&!Settings_Error(&loaded));
+    assert(TouchCal_SaveSettings(&cal,&loaded));assert(TouchCal_LoadSettings(&s)&&s.saver_seconds==0&&s.limits_nc&&s.limits_swapped&&s.cal_valid);
+    assert(Settings_Parse(SET_SAVER_TIME,"0",&value)&&value==0);
+    assert(!Settings_Parse(SET_SAVER_TIME,"9",&value));assert(Settings_Parse(SET_SAVER_TIME,"10",&value)&&value==10);
+    assert(!Settings_Parse(SET_SAVER_TIME,"301",&value));
+    loaded.saver_seconds=9;assert(Settings_Error(&loaded));loaded.saver_seconds=0;
+
     /* Touch navigation is now exercised by test_layered_hmi.py. Preserve all
        storage/range/migration cases above and interruption/rollover cases below. */
     assert(TouchCal_LoadSettings(&loaded));

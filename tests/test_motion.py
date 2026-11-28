@@ -75,7 +75,7 @@ int main(void){
  setup();assert(Motor_SetHeight(90));held(MOTOR_RAISE,30);Encoder_Zero();advance(1,0,true);
  assert(Motor_GetFault()==MOTOR_FAULT_ENCODER&&!motor_output);
  setup();cfg.counts_per_cm_centi=100000000;Motor_Configure(&cfg);assert(Motor_SetHeight(0));moving(180);
- advance(MOTOR_PRESET_MAX_MS+1,1,true);assert(Motor_GetFault()==MOTOR_FAULT_RUN_TIME&&!motor_output);
+ advance(132003,1,true);assert(Motor_GetFault()==MOTOR_FAULT_RUN_TIME&&!motor_output);
  setup();
  /* Small coasting outside either bound must permit a preset inward. */
  setup();cfg.min_cm=70;cfg.max_cm=120;Motor_Configure(&cfg);assert(Motor_SetHeight(70));

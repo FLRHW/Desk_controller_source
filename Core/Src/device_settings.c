@@ -65,7 +65,7 @@ void Settings_Default(DeviceSettings *s)
 const char *Settings_Error(const DeviceSettings *s)
 {
     if (s == NULL) return "INVALID SETTINGS";
-    if (s->saver_seconds < 10 || s->saver_seconds > 300 || s->saver_type >= SETTINGS_SAVER_TYPES)
+    if ((s->saver_seconds && s->saver_seconds < 10) || s->saver_seconds > 300 || s->saver_type >= SETTINGS_SAVER_TYPES)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
         s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->light_mode > 1) return "INVALID UI COLOUR";
@@ -122,7 +122,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
     bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
     uint32_t max = f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? 50 :
                    f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
-    if (v > max || (f == SET_MAX_RUN_TIME && v < 1) || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v < 10)) return false;
+    if (v > max || (f == SET_MAX_RUN_TIME && v < 1) || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v && v < 10)) return false;
     switch (f) {
     case SET_RAISE_CURRENT: s->raise_current_da = (uint16_t)v; break;
     case SET_LOWER_CURRENT: s->lower_current_da = (uint16_t)v; break;

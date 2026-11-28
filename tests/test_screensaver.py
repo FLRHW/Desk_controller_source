@@ -4,6 +4,7 @@ from test_touch_calibration import fixture, run_test
 extra = r'''
 static uint32_t wake_at, wake_end, activity_at;
 static unsigned menu_labels;
+static unsigned disabled_until;
 static bool raw_contact(void){
     return (tick>=wake_at && tick<wake_end) ||
            (activity_at && tick>=activity_at && tick<activity_at+100);
@@ -40,15 +41,28 @@ int main(void){
         assert(wake_background==(mode?WHITE:BLACK));
         assert(programs==16 && memcmp(saved_page,flash,2048)==0);
         assert(menu_labels==0); /* Neither press nor release activates the gear. */
-        assert(type?animation_draws>0:animation_draws==0);
+        assert(animation_draws>0);
         if(type==2)assert(rain_coverage==((1ULL<<48)-1));
     }
+    /* Disabled is independent of selected animation and must not enter a
+       saver even well beyond the old minimum timeout. No writes during idle. */
+    s.saver_seconds=0;s.saver_type=0;assert(TouchCal_SaveSettings(&cal,&s));
+    uint8_t saved_disabled[2048];memcpy(saved_disabled,flash,2048);
+    tick=ready_at=clock_offset=0;step=-1;ready_count=0;goal=100;boot_hold=menu_test=0;
+    animation_draws=menu_labels=saver_started=activity_at=0;wake_at=wake_end=UINT32_MAX;
+    disabled_until=50000;
+    if(setjmp(stop)==0)hmi_main();
+    assert(ready_count==1&&!saver_started&&!animation_draws&&!menu_labels&&!motor_output);
+    assert(!memcmp(saved_disabled,flash,2048));disabled_until=0;
     puts("PASS: idle deadline/tick wrap, raw-contact reset, four savers in both themes, full-screen rain coverage, drawing bounds, long wake holds and no flash writes");
 }
 '''
 
 if __name__ == '__main__':
     source = fixture.replace('int main(void){', 'int calibration_suite_main(void){')
+    source = source.replace('void HAL_Delay(uint32_t ms){', 'static unsigned disabled_until;\nvoid HAL_Delay(uint32_t ms){')
+    source = source.replace('    assert(tick<120000);','    if(disabled_until && tick>=disabled_until)longjmp(stop,1);\n    assert(tick<120000);')
+    extra=extra.replace('static unsigned disabled_until;','')
     source = source.replace('uint32_t HAL_GetTick(void){return tick;}',
         'static uint32_t clock_offset;uint32_t HAL_GetTick(void){return tick+clock_offset;}')
     source = source.replace('void ILI9341_FillScreen(uint16_t c){}',

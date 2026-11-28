@@ -15,11 +15,11 @@ static void glyph(uint16_t x,uint16_t y,const char *s){
  if(view==1&&(!strcmp(s,"STARS")||!strcmp(s,"60"))){assert(x+strlen(s)*11==232);assert(y==54||y==130);++saver_checks;}
  if(view==2&&(!strcmp(s,"MINIMUM HEIGHT")||!strcmp(s,"MAXIMUM HEIGHT"))){assert(y==54||y==130);++limit_checks;}
  if(view==3){
-  if(!strcmp(s,"ENCODER")){assert(x==14&&y==54);++override_checks;}
-  if(!strcmp(s,"MAN")){assert(x+strlen(s)*11==232&&y==42);++override_checks;}
-  if(!strcmp(s,"1000000.00")){assert(x+strlen(s)*11==232&&y==67);++override_checks;}
-  if(!strcmp(s,"RESTORE CAL")){assert(y==118);++override_checks;}
-  if(!strcmp(s,"PLANNED")){assert(y==143);++override_checks;}
+  if(!strcmp(s,"ENCODER")){assert(x==40&&y==42);++override_checks;}
+  if(!strcmp(s,"MAN")){assert(x==62&&y==67);++override_checks;}
+  assert(strcmp(s,"1000000.00"));assert(strcmp(s,"cnt/cm"));assert(strcmp(s,"NEXT"));
+  if(!strcmp(s,"RESTORE CAL")){assert(x>=166&&y==42);++override_checks;}
+  if(!strcmp(s,"NO CAL")){assert(x>=166&&y==67);++override_checks;}
  }
  if(view==4&&(!strcmp(s,"MOTOR TEST")||!strcmp(s,"FAULT / RESET"))){assert(y==54||y==130);++diagnostic_checks;}
  if(view==5){if(!strcmp(s,"CURRENT")){assert(x<154&&y==118);++envelope_checks;}if(!strcmp(s,"ENVELOPE")){assert(x<154&&y==143);++envelope_checks;}if(!strcmp(s,"MODE")){assert(x>=166&&y==130);++envelope_checks;}}

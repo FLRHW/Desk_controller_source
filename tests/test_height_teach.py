@@ -16,7 +16,7 @@ static int cal_view;static char last_count[24],last_height[24];
 static bool saw_endpoint_summary,saw_limit_summary,saw_preset_summary;
 static void cal_glyph(uint16_t x,uint16_t y,const char *s){
  if(y==2&&x==8){
-  cal_view=(!strcmp(s,"HEIGHT / LOW")||!strcmp(s,"HEIGHT / HIGH"))?1:!strcmp(s,"REVIEW CALIBRATION")?2:0;
+  cal_view=(!strcmp(s,"LOW POSITION")||!strcmp(s,"HIGH POSITION"))?1:!strcmp(s,"REVIEW CALIBRATION")?2:0;
   last_count[0]=last_height[0]=0;
  }
  if(cal_view==1&&x==110&&(y==28||y==53)){
@@ -41,13 +41,13 @@ static bool point(uint16_t *x,uint16_t *y){for(unsigned i=0;i<n;++i)if(tick>=eve
 static bool pressed(void){uint16_t x,y;return point(&x,&y);}
 static void label(const char *s){
  if(!strcmp(s,"HEIGHT LIMITS OUTSIDE CAL"))saw_invalid=true;
- if(!strcmp(s,"CAL RESULTS"))saw_results=true;
+ if(!strcmp(s,"CALIBRATION RESULTS"))saw_results=true;
  if(inject_save_failure&&!strcmp(s,"REVIEW CALIBRATION"))fail_after=3;
  if(!strcmp(s,"CAL SAVE FAILED")){fail_after=-1;inject_save_failure=false;}
  if(!strcmp(s,"CAL"))saw_cal=true;
  if(!strcmp(s,"MOTOR TEST"))saw_combined_test=true;
- if(!strcmp(s,"HEIGHT / LOW"))teach_stage=0;
- if(!strcmp(s,"HEIGHT / HIGH"))teach_stage=1;
+ if(!strcmp(s,"LOW POSITION"))teach_stage=0;
+ if(!strcmp(s,"HIGH POSITION"))teach_stage=1;
  if(!strcmp(s,"SET CURRENT HEIGHT")&&!entry_seen[teach_stage]){EncoderSnapshot e;Encoder_Read(&e);entered_counts[teach_stage]=e.counts;entry_seen[teach_stage]=true;++entry_count;}
 }
 static void simulate(void){if(moving_sim&&motor_output){encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?5:-5));++jog_calls;}}

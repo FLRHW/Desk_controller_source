@@ -15,8 +15,8 @@ typedef struct {
     uint16_t min_cm, max_cm, memory_cm[3];
     uint8_t lower_pct, raise_pct;
     uint32_t colour_index; /* Swatch index: left to right, top to bottom. */
-    uint16_t saver_seconds; /* 10..300 seconds without touch. */
-    uint8_t saver_type; /* Blank, bounce, rain, stars. */
+    uint16_t saver_seconds; /* 0 disables; otherwise 10..300 seconds without touch. */
+    uint8_t saver_type; /* Time travel (former Blank ID), bounce, rain, stars. */
     uint8_t counts_configured; /* Scale explicitly set in counts/cm. */
     uint8_t text_colour_index, highlight_colour_index, value_colour_index;
     uint8_t light_mode; /* Zero: dark background. One: light background. */
@@ -28,7 +28,7 @@ typedef struct {
     uint16_t decel_distance_mm; /* 0..1800 mm (0.0..180.0 cm); zero disables. */
     uint8_t min_pwm_pct; /* Approach floor, capped at the direction's cruise duty. */
     uint8_t decel_reserved;
-    uint16_t max_run_seconds; /* Presets only: 1..3600 s; default 120. */
+    uint16_t max_run_seconds; /* Full configured-height-span travel time, 1..3600 s; default 120. */
     uint16_t run_reserved;
     uint16_t ramp_up_ds; /* 0..50 tenths of a second, zero disables. */
     uint16_t cal_low_cm, cal_high_cm;

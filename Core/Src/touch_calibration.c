@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 16U
+#define CONFIG_VERSION 17U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {

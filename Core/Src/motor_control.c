@@ -19,7 +19,8 @@ static volatile uint32_t service_at, current_at;
 static uint32_t sampled_at, over_at, reference_epoch, teaching_epoch;
 static int64_t reference_count, low_count, high_count, target_count, progress_count;
 static int32_t reference_height;
-static uint32_t move_at, progress_at;
+static uint32_t move_at, progress_at, move_runtime_ms;
+static bool move_clock_started;
 static MotorDirection target_direction;
 static uint64_t decel_counts;
 static unsigned preset_cruise_duty;
@@ -245,6 +246,9 @@ void Motor_Tick1ms(uint32_t now)
         return;
     }
     if ((uint32_t)(now - prepared_at) >= MOTOR_SETUP_MS) {
+        /* Start once the actual direction/setup wait has elapsed, even at
+           zero PWM during ramp. Actual wait is thus added, never guessed. */
+        if(moving_to&&!move_clock_started){move_at=now;move_clock_started=true;}
         unsigned output=ramp_duty(moving_to?preset_cruise_duty:duty,now);
         if (moving_to && output>duty) output=duty; /* Approach curve has priority. */
         if(supervised && !teaching && height_valid) {
@@ -404,6 +408,21 @@ bool Motor_GetHeight(int32_t *centi_cm)
     MotorIO_Unlock(key); return valid;
 }
 
+/* Full configured Min/Max span, not taught physical travel. Use decoded
+   counts to retain sub-centimetre start positions. Round travel allowance up
+   to milliseconds; 10% applies once, ramp is separate, no floating point. */
+static bool preset_runtime(int64_t from,int64_t target,uint32_t *milliseconds)
+{
+    uint64_t distance=target>=from?(uint64_t)target-(uint64_t)from:(uint64_t)from-(uint64_t)target;
+    if(distance>2000000000ULL)return false;
+    uint64_t denominator=(uint64_t)(config.max_cm-config.min_cm)*config.counts_per_cm_centi;
+    if(!denominator)return false;
+    uint64_t numerator=distance*config.max_run_seconds*110000ULL;
+    uint64_t budget=(numerator+denominator-1U)/denominator+(uint32_t)config.ramp_up_ds*100U;
+    if(budget>UINT32_MAX/2U)return false; /* Explicitly reject unrepresentable travel. */
+    *milliseconds=(uint32_t)budget;return true;
+}
+
 static const char *move_error(unsigned cm, EncoderSnapshot *e)
 {
     if (!supervised) return "MOTOR NOT READY";
@@ -422,6 +441,8 @@ static const char *move_error(unsigned cm, EncoderSnapshot *e)
         return "MOVE TOWARD LIMITS";
     if((held_limits(MotorIO_Millis())|limit_blocked)&direction_limit(raising?MOTOR_RAISE:MOTOR_LOWER))
         return raising?"UPPER SWITCH ACTIVE":"LOWER SWITCH ACTIVE";
+    uint32_t budget;
+    if(!preset_runtime(e->counts,target,&budget))return "MOVE DISTANCE TOO LARGE";
     if (!current_ready) return "ADC NOT READY";
     if (!(raising ? config.raise_pct : config.lower_pct))
         return raising ? "RAISE SPEED IS ZERO" : "LOWER SPEED IS ZERO";
@@ -446,6 +467,8 @@ bool Motor_MoveTo(unsigned cm)
         target_count = reference_count + ((int64_t)cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
         target_direction = target_count > e.counts ? MOTOR_RAISE : MOTOR_LOWER;
         if (target_count != e.counts) {
+            preset_runtime(e.counts,target_count,&move_runtime_ms);
+            move_clock_started=false;
             moving_to = true; progress_count = e.counts;
             move_at = progress_at = service_at = MotorIO_Millis();
             requested = target_direction;
@@ -493,7 +516,7 @@ static void supervise_tick(uint32_t now)
         requested = MOTOR_STOP; moving_to = false; stop_at(now); return;
     }
     duty = preset_duty(e.counts); /* Tick-level updates also cover LCD delays. */
-    if ((uint32_t)(now - move_at) >= (uint32_t)config.max_run_seconds * 1000U) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
+    if (move_clock_started && (uint32_t)(now - move_at) >= move_runtime_ms) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
     /* Require at least one decoded count per second. Track the best count so
        noise/oscillation cannot renew progress by returning to an old position. */
     if ((target_direction == MOTOR_RAISE && e.counts > progress_count) ||
