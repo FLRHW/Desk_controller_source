@@ -317,3 +317,9 @@ interpolation or steady-state transition yet. User will first measure actual mot
 current on hardware, then decide the most appropriate envelope behavior. Revisit
 these questions after measurements; do not treat the suggested linear curve or
 times-from-motion-start interpretation as accepted. No new measurements reported.
+
+
+Page indicator decision, 2026-11-28: retain * to indicate unsaved settings changes;
+hide 1/1 on single-page menus and pickers. Keep page counts on multi-page screens
+and wizard progress indicators. Pagination must not suppress the unsaved marker.
+Preview-only implementation; firmware remains unchanged.

@@ -6,7 +6,16 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Envelope behavior decision deferred
+## Latest update: Hide redundant single-page indicators
+
+User confirms keeping * for unsaved settings. Preview menus and choice pickers
+now omit 1/1 on single pages, retain counters for multiple pages, and preserve
+the independent unsaved asterisk. Wizard progress counters are unchanged.
+Syntax and the 77-state DOM/geometry suite passed, with targeted clean/dirty,
+single/multi-page menu and picker checks plus wizard counter checks. Firmware/NVM
+unchanged; no browser screenshot/hardware validation.
+
+## Previous update: Envelope behavior decision deferred
 
 User will measure the actual motor current shape on hardware before choosing the
 envelope timing/interpolation/steady-state transition behavior. Ask again after

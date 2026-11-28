@@ -16,6 +16,14 @@ The user now requests the full UI structure rendered for approval before changin
 firmware. The screens, subgroup/field order and editing flows below remain a
 proposal awaiting that review; these approvals do not authorize firmware changes.
 
+## Page indicators and unsaved changes
+
+User approves retaining the asterisk (*) for unsaved settings changes. Single-page
+menus and choice pickers omit the redundant 1/1 indicator; multi-page screens keep
+their page count. The asterisk remains independent of pagination (alone on a
+single page, alongside the count on multiple pages). Calibration wizard step
+counters remain, since they indicate progress through a procedure.
+
 ## Preview and layout
 
 [previews/ui-menu-review.html](previews/ui-menu-review.html) is the self-contained
