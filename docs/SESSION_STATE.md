@@ -6,7 +6,18 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Root layout, Height limits and ramp-up definition
+## Latest update: UI and Height presets tile layouts
+
+UI now uses the root screen's 150-by-64 tile geometry: Colours/Theme across the
+top, Screensaver/Sounds across the bottom. Height presets uses M1/M2 across the
+top and M3 bottom-left, with no bottom-right button. Each preset opens its numeric
+height editor directly. Submenu footers are Back/Save; only root has Cancel/Save,
+so Back preserves the settings draft. No pagination is needed in these submenus.
+Syntax, 66-state DOM/geometry checks and targeted positions, editors, Theme picker
+and Back-with-draft-preservation checks passed. Firmware/NVM unchanged; no browser
+screenshot or hardware verification. This is a preview/design update only.
+
+## Previous update: Root layout, Height limits and ramp-up definition
 
 User also specified root tile positions: Height presets top-left, UI top-right,
 Motion control bottom-left, Calibration bottom-right; preview/tree order matches.

@@ -22,7 +22,11 @@ proposal awaiting that review; these approvals do not authorize firmware changes
 HTML fragment used for the in-conversation clickable review. It uses example data
 only and has no network/hardware access. The LCD view is 320 by 240 pixels; root
 settings use four large 150-by-64-pixel tiles in a 2-by-2 grid: Height presets
-top-left, UI top-right, Motion control bottom-left and Calibration bottom-right. Child lists retain
+top-left, UI top-right, Motion control bottom-left and Calibration bottom-right. UI repeats this tile geometry: Colours top-left, Theme top-right, Screensaver
+bottom-left, Sounds bottom-right. Height presets has M1 top-left, M2 top-right,
+M3 bottom-left; bottom-right stays empty. Both submenus retain Back/Save footers;
+Cancel remains on the root settings screen. Preset tiles open their numeric height
+editor directly. Other child lists retain
 two 312-by-64-pixel rows per page and 46-pixel edge footer buttons. Numeric entry,
 palette, override/restore, home motion/fault states and encoder teach steps are
 represented. Full structure reveals all branches, including conditional fields.

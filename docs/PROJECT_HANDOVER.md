@@ -279,3 +279,10 @@ existing protections must remain effective during ramp-up. No firmware/NVM chang
 Root settings placement subsequently specified by user: Height presets top-left,
 UI top-right, Motion control bottom-left, Calibration bottom-right. Preview and
 full structure follow this reading order. Diagnostics remains inside Motion control.
+
+
+Submenu layout agreement, 2026-11-28: UI repeats the root 2-by-2 tiles with Colours
+top-left, Theme top-right, Screensaver bottom-left, Sounds bottom-right. Height
+presets uses M1 top-left, M2 top-right, M3 bottom-left; bottom-right empty. These
+are single pages with Back/Save (root alone has Cancel/Save). Preset tiles open
+numeric editors. Preview and documentation updated; firmware remains unchanged.
