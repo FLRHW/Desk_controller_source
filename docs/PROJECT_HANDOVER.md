@@ -265,6 +265,16 @@ Snapshot move parameters; use bounded integer math with subsecond precision and
 check zero/short moves, inward recovery from beyond limits, and deceleration/slow
 motion. Recorded requirements only; current implementation is constant runtime.
 
+## Planned Calibration overrides consolidation
+
+UI-12 (2026-11-28): user requires one four-tile Overrides page: Encoder top-left,
+Restore cal top-right, Set current height bottom-left, unused bottom-right blank.
+No pagination. To fit the Encoder tile, display only its label plus CAL/MAN;
+move active numeric counts/cm and unit into the editor, retaining provenance,
+manual-edit warning, restoration and existing reference/draft/persistence behavior.
+This supersedes the current two-page Overrides presentation as a requirement,
+not an implemented change. Source still uses rows/pages pending the next revision.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,

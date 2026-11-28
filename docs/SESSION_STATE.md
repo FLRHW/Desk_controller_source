@@ -119,6 +119,16 @@ zero-distance and inward recovery from outside limits need explicit tests.
 Current firmware still uses a constant max_run_seconds from preset command start.
 No firmware/build/test/CI changes for these recorded requirements.
 
+## Next-revision Calibration overrides layout (documentation only)
+
+UI-12: replace current two-row/two-page Overrides with a single four-tile page.
+Encoder top-left, Restore cal top-right, Set current height bottom-left; unused
+bottom-right stays empty/non-interactive. No page count or Next. Under ENCODER,
+show CAL or MAN only; no numeric ratio or cnt/cm on this small tile. Show active
+numeric scale and cnt/cm inside its edit screen. Preserve provenance, manual-edit
+warning, restore and immediate measured-height behavior, and shared draft/Save.
+Current firmware remains paginated until implemented; no firmware/tests/CI changed.
+
 ## Known limitations and planned work
 
 - Physical switch cutoff removes drive; inertia/coasting still determines physical
