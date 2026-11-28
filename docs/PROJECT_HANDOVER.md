@@ -173,6 +173,15 @@ Rollover erase is not power-fail atomic. Future extensions need a storage design
 there is no remaining padding before CRC. Downgrading firmware can ignore newer
 records; do not assume rollback preserves all newer settings/checkpoints.
 
+## Reported issue for the next firmware revision
+
+2026-11-28: user reports numeric values flicker during height calibration while
+labels/text remain stable. Exact flashed SHA not supplied. UI-06 tracks the fix;
+inspect value-area clearing/redrawing and cache unchanged values while retaining
+fresh-touch/motion protections. Root cause and fix are not verified. This is a
+hardware observation of one issue, not general calibration/ramp validation.
+Documentation recorded now; firmware correction deferred to the next revision.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,

@@ -6,6 +6,16 @@ A following documentation commit records this source; `git log -1` gives branch
 tip. Parent was 600bed4b (documentation), source ac5099b9. Draft PR #3 targets
 `port/desk-controller`; do not merge without the user's instruction.
 
+## Latest hardware observation — next revision
+
+On 2026-11-28 the user reports flickering values during height calibration;
+labels/text remain stable. Exact flashed SHA was not supplied. Track as UI-06 in
+BACKLOG.md: fix value rendering in the next firmware revision. Inspect repeated
+value-area clearing/redrawing and cache unchanged values; root cause is not yet
+verified. This observation does not establish calibration accuracy or complete
+hardware validation. This update changes documentation only; no firmware fix or
+new tests/build/CI were run.
+
 ## Authorized scope and implemented changes
 
 User authorized pending refinements, ramp-up and two-point height calibration.

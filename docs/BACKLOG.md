@@ -21,6 +21,8 @@ has been agreed. Keep this list and the handover documents current as work advan
 | FW-05 | Firmware / motion settings | Make maximum run time configurable | Implemented preset-only, 1–3600 s in whole seconds, default 120; user selected scope. Persisted in v14; older settings default to 120. Tick cutoff and manual exclusion tested. Independent 1-s no-progress guard unchanged. | Implemented / offline-tested; hardware pending |
 | FW-06 | Firmware / operating mode | Support operation without an encoder | Use elapsed travel time to estimate height and move to presets, with limit switches as the requested travel-protection mechanism. Calibrate by moving between both extremes and measuring travel time; consider occasional recalibration prompts. See FW-06 details below. | Planned |
 
+| UI-06 | Firmware / calibration display | Remove value flicker during height calibration | User reports numeric values flicker while labels/text remain stable. Fix in the next firmware revision. Inspect repeated value-area clears/redraws; cache unchanged values and update changed glyphs without a visible blank, while preserving fresh-touch polling and motion protection. Exact flashed SHA not supplied; root cause not yet verified. | Reported on hardware; fix planned |
+
 ## FW-03: two-point height calibration requirements
 
 Specified and subsequently authorized by the user on 2026-11-28. **Implemented and
