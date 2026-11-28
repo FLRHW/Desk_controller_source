@@ -248,7 +248,8 @@ Run the host checks with Python 3 and GCC:
 
 ```sh
 python3 tests/test_encoder.py
-python3 tests/test_encoder_hmi.py
+python3 tests/test_limit_switches.py
+python3 tests/test_switch_hmi.py
 python3 tests/test_motor_encoder_hmi.py
 python3 tests/test_motor_control.py
 python3 tests/test_motor_hmi.py
@@ -282,7 +283,7 @@ applies both flags; CANCEL discards the draft. Motion remains stopped in setting
 Motor reversal maps logical Raise/Lower to opposite physical INa/INb polarities,
 retaining the logical speed setting, state labels, sense-leg selection and
 250-ms reversal guard. Encoder reversal changes future decoded deltas/rate/sign,
-without jumping accumulated counts. Diagnostics are read-only; manual scale remains under Calibration overrides.
+without jumping accumulated counts. Motor/Encoder tests provide held jog; Limit switches diagnostics is read-only. Manual scale remains under Calibration overrides.
 
 MOTOR TEST shows CURRENT in the former cnt/s row; COUNT, REL cm, A/B/X4,
 output/encoder status and all large controls remain. Current is an ADC measurement
@@ -313,8 +314,8 @@ for the measured motor/load rather than silently raising defaults.
 
 ## Preset deceleration
 
-DECEL DISTANCE follows RAISE SPEED (page 6, first row). It affects M1/M2/M3 in
-both directions, not manual holds or Motor Test. With D=5 cm, a 20-to-50-cm move
+Open Motion control / Speed profile / Deceleration / Distance. It affects preset
+target approaches and referenced manual/diagnostic approaches to configured bounds. With D=5 cm, a 20-to-50-cm move
 holds the configured duty through 45 cm, then ramps linearly toward MIN PWM; at 50 cm stop. With 50% programmed PWM
 and a 20% minimum, duty is 50% through 45 cm, then 44/38/32/26% at
 46/47/48/49 cm, and zero at the target.
@@ -322,18 +323,35 @@ Moves shorter than D start decelerating immediately over their whole distance.
 D=0 preserves the previous constant-duty behavior. Accept with OK, then menu SAVE.
 
 This is a position-linear PWM ramp, not feedback-regulated physical speed.
-MIN PWM follows DECEL DISTANCE (page 6, second row), range 0–100% in 1% steps.
+Minimum PWM is beside Distance under Deceleration, range 0–100% in 1% steps.
 The effective floor is min(MIN PWM, logical raise/lower cruise duty), so a higher
 floor never boosts a lower programmed speed. Zero preserves the previous ramp.
-Manual holds/Motor Test remain at their selected constant duty; zero speed remains
-stop. Whole-percent duty rounds upward; target/stop/fault always switches output
+Manual/diagnostic holds now use startup ramp and referenced software-bound
+approach; zero speed remains stop. Whole-percent duty rounds upward; target/stop/fault always switches output
 off regardless of the floor. Choose the minimum from actual motor/load tests;
 a floor below the necessary torque still triggers the 1-s no-progress stop.
 Encoder resolution and mechanical coast still limit smoothness/final accuracy.
 
 Latest menu refinement: Motion page 1 now places Current envelope bottom-left and
 Mode bottom-right. Current sensing diagnostic is removed; measured amps remain
-in Motor test. The encoder override reads ENCODER / MAN plus value (CAL reserved
-for future learned calibration). Row text is vertically centred; screensaver type
+in Motor test. The encoder override reads ENCODER / MAN or CAL plus ratio on separate lines. CAL identifies actual learned
+height calibration. Row text is vertically centred; screensaver type
 shares the Time number's right edge. A successful Reset hold hides the button
 before release, while release/new-command gating remains in effect.
+
+
+## Current limit-switch support (2026-11-28)
+
+BOT_filt PA9 / TOP_filt PA10 already GPIO inputs, external 10k pull-ups/RC;
+no .ioc/pin/clock change required. NO closes GND at stop, NC opens GND at stop.
+Directions now four tiles: Motor/Encoder/Limit swap/Switch type. Default normal/NO;
+roles and polarity independent, persisted v16 in former reserved bytes 34/35.
+Controller stops toward asserted switch each 1-ms tick, including setup, presets,
+unreferenced holds and height teaching, while allowing retreat. Both active blocks
+both. Stable20-ms release and release/new command prevent bounce-held restart.
+Diagnostics / Limit switches is live motor-stopped. No auto-homing/height assignment
+or relay/diode hardware change. NO disconnected contacts cannot inhibit movement;
+NC disconnected contacts appear active. Check mapping/polarity stationary first.
+Calibration flicker/review details, moved Current height and envelope swap are
+implemented/offline-tested. See docs/SESSION_STATE.md for current evidence and
+bench steps; earlier bring-up sections are historical where superseded.

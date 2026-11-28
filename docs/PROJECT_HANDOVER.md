@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `bf83ca1be412fc83c376c09f2c0b7c80a69a7840` (2026-11-28).
+Implementation source: `3775f295d2a8d00e2cfc776ba907b244ccbc2319` (2026-11-28).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -44,11 +44,13 @@ UI: Colours/Theme/Screensaver/Sounds. Colours: Boxes/Text/Highlights/Values,
 Light/Dark preserves chosen colours except a foreground equal to the background
 uses the opposite neutral. Screensavers: Blank/Bounce/Rain/Stars, 10–300 s.
 
-Calibration: Height/Touch screen/Current height/Results. Motion page 1:
+Calibration: Height top-left/Touch screen top-right/Results bottom-right;
+bottom-left is empty. Set current height moved to Calibration overrides page 2.
+Motion page 1:
 Speed profile, Directions, Current envelope, Mode. Page 2: Height limits,
 Max run time, Calibration overrides, Diagnostics. Speed profile: Lower/Raise
 speed, Ramp up time, Deceleration; Deceleration: Distance/Minimum PWM.
-Diagnostics is one four-tile page: Motor test/Encoder test/Limit switch (PLANNED)/
+Diagnostics is one four-tile page: Motor test/Encoder test/Limit switches/
 Fault / Reset. Both tests now provide held Lower left/Raise right and Back only,
 with left-justified COUNT/CURRENT/HEIGHT/PWM, live A/B/x4/status. Motor test
 uses saved motion settings; an unsaved settings draft does not drive hardware.
@@ -58,7 +60,11 @@ Heights/presets are whole cm, 0–180; max>min, presets inside height limits.
 After height teaching, height limits must also remain inside taught physical
 travel; these are separate concepts. Encoder scale is 0.10–1,000,000.00 decoded
 counts/cm in 0.01 steps. Do not multiply already-x4 counts by four again.
-Motor and encoder direction flips are independent persistent flags. Encoder
+Directions uses four tiles: Motor/Encoder across top, Limit swap/Switch type
+across bottom. All four flags are independent persistent settings. Switch type
+is NO or NC, both grounding-based contacts; default NO matches the fitted board.
+Current envelope now shows Lower left / Raise right, preserving directional data.
+Encoder
 scale/sign change invalidates absolute height; cosmetic edits preserve it.
 
 ## Motion, ramps and protection
@@ -81,7 +87,14 @@ Span is min(ceil(distance_mm*scale_centi/1000), initial remaining counts).
 Approach duty = floor + ceil((cruise-floor)*remaining/span), floor=min(MIN PWM,
 cruise). MIN PWM 0–100%, step 1, default 0. Target crossing always stops. Short
 moves decelerate over their whole travel. During overlap, actual duty is the
-smaller of the time-ramp duty and position-approach duty. No forced boost.
+smallest of time-ramp duty, preset-target approach and configured-bound approach.
+No forced boost. Held Lower/Raise and both diagnostic jog pages also decelerate
+near configured Min/Max when referenced, using full configured distance and the
+same floor/linear formula toward the approached bound. Moving away is unaffected
+by the bound behind; actual bound/release/fault stops override the floor. Unknown
+height does not invent proximity; explicit teaching bypasses software bounds and
+their approach curve. Physical switch contact always stops immediately, not via
+a deceleration inferred from contact alone.
 
 Preset targets require a valid reference/scale/ADC, suitable nonzero duty and
 valid target; already reached targets do not energize. Small overtravel may
@@ -121,7 +134,7 @@ Lease timeout also recovers on actual release. Flash failures remain separate.
 User-approved decisions: linear zero-based ramp; keep valid existing limits and
 presets, require corrections before calibration Save; bypass software height
 limits only during explicitly held teaching while retaining current/lease/release
-protections. There is no automatic seeking into an end stop.
+protections and physical switches. There is no automatic seeking into an end stop.
 
 Save motion settings first. Calibration / Height opens an explicit Cancel/Next
 intro. Next invalidates the old persisted height before any jog, enters teaching
@@ -136,7 +149,11 @@ and delta<=2e9; reject negative polarity and return to teaching rather than sile
 flipping it. User may cancel and change independent Encoder direction. Scale is
 round((C_high-C_low)*100/(H_high-H_low)), stored in hundredths counts/cm, within
 existing scale range. No extra x4 factor. Review ADJUST exposes Min/Max and M1–M3;
-no silent clamping. Invalid limits/presets block Save.
+no silent clamping. Invalid limits/presets block Save. Review shows counts/cm,
+entered LOW/HIGH heights, configured LIMITS and M1/M2/M3 values plus validation
+status. It paints only on entry/after an action. Live teach values are cached;
+changed glyphs overwrite their own background, only unused tails are erased,
+and unchanged values are not periodically cleared/redrawn.
 
 Save preserves taught physical bounds and learned scale separately from active
 manual scale. Config is first committed with invalid height, then a stopped
@@ -157,15 +174,22 @@ height afterwards. No calibrated travel is invented for old firmware records.
 
 An incremental encoder needs a measured absolute reference. Current height opens
 a whole-cm measured reference within height limits; configured scale required.
+Find it under Motion control / Calibration overrides / Next / Set current height
+(or tap the home height). OK saves the reference immediately, without modifying
+learned scale/physical bounds, presets or configured limits; root Cancel does not
+undo this independently saved reference.
 A dirty marker commits while stopped before normal movement. After stopping and
 300 ms unchanged height, checkpoint once in 0.01 cm; clean boot restores it.
 Interrupted movement leaves CHECK HEIGHT for confirmation. Failed marker writes
 inhibit starts. No flash while outputs active; fresh held touch required after
 flash. Movement/back-driving while unpowered cannot be tracked.
 
-Config v15: DeviceSettings 64 bytes; original v14 prefix 52 unchanged. Ramp_up_ds at 52,
+Config v16: DeviceSettings stays 64 bytes; former reserved direction bytes 34/35
+now hold limits_swapped/limits_nc (0/1). v1–15 migrate these to normal mapping/NO;
+all earlier fields survive. v15 grew settings 52->64: original v14 prefix 52 stayed
+unchanged at that stage. Ramp_up_ds at 52,
 physical low/high at 54/56, cal_valid/scale_manual at 58/59, learned scale at 60.
-Consumes former 12 padding bytes; record remains128 bytes, CRC112, commit last,
+Consumes former 12 padding bytes; record remains 128 bytes, CRC 112, commit last,
 15 slots in same 2-KB page. v1–14 migrate ramp off/no learned calibration; earlier
 migrations preserve palettes, directions, height/decel/minPWM/runtime appropriately.
 Never interpret old padding as a new setting. Normal boot does not write.
@@ -173,31 +197,45 @@ Rollover erase is not power-fail atomic. Future extensions need a storage design
 there is no remaining padding before CRC. Downgrading firmware can ignore newer
 records; do not assume rollback preserves all newer settings/checkpoints.
 
-## Reported issue for the next firmware revision
+## Limit-switch hardware and software policy
 
-2026-11-28: user reports numeric values flicker during height calibration while
-labels/text remain stable. Exact flashed SHA not supplied. UI-06 tracks the fix;
-inspect value-area clearing/redrawing and cache unchanged values while retaining
-fresh-touch/motion protections. Root cause and fix are not verified. This is a
-hardware observation of one issue, not general calibration/ramp validation.
-Documentation recorded now; firmware correction deferred to the next revision.
+Hardware evidence: Limit_switch_interface.kicad_sch in FLRHW/Desk_controller/main,
+read 2026-11-28, has 10k pull-ups to 3.3V and RC filters. BOT_filt is PA9, TOP_filt
+PA10; both already inputs/no internal pull in .ioc and main.c. User confirmed
+fitted NO switches close to GND at end stop, then requested NC support as well.
+MotorIO reads one GPIOA input snapshot; bit0 reports grounded BOT, bit1 grounded
+TOP. Controller decodes NO: GND=active, NC: open/high=active, then optional swap.
+Swap never changes electrical polarity, motor direction or encoder direction.
 
-Calibration review follow-up: show entered Low/High heights alongside learned
-counts/cm before Save (UI-07, next revision). User believes Low=73 cm and M1=75 cm
-yet saw M1 OUTSIDE LIMITS. This warning compares M1 to configured Min/Max; teaching
-does not automatically replace those limits. Entered/saved values and flashed SHA
-are unconfirmed. Display validation context without conflating physical travel
-with configured height limits; no confirmed validation defect or fix yet.
+SysTick checks switches every 1 ms including direction setup, zero-duty startup,
+manual/preset/diagnostic/teaching and unreferenced operation. First active sample
+stops all motor outputs toward that bound and cancels any preset, without a
+latched motor fault/reset requirement. Movement away remains allowed; both active
+blocks both directions. No contact event silently assigns a height reference.
+Deassertion needs 20 ms stable; same held direction stays inhibited until release/
+new command, preventing bounce from restarting it. No automatic preset resume.
+Motor_Release clears contact-history inhibition; actual active switches still block.
+Filter state clears after stable deassertion, avoiding a stale timestamp after
+SysTick wrap. Current/encoder/lease protections and 250-ms reversal remain.
 
-Further next-revision requests: extend distance deceleration/minimum approach
-PWM to configured height-limit approaches during held Lower/Raise as well as
-presets (FW-07). Bound/release/fault stops override the floor; move-away commands
-are unaffected by the limit behind them. Valid position is required; startup and
-preset approach combine conservatively, teaching retains its explicit bypass.
-Move Current height to Calibration overrides (UI-08; suggested Set current height)
-without changing reference/NVM behavior. Swap current-envelope tiles to Lower
-left / Raise right (UI-09), retaining each direction's settings/protection. These
-are recorded requirements, not implemented or tested firmware changes.
+Diagnostics / Limit switches is live, read-only and motor-stopped. It displays
+saved NO/NC mode, saved normal/swapped mapping and logical Lower/Upper ACTIVE/CLEAR.
+Draft direction changes only affect hardware after parent Save. NC disconnected
+inputs appear active; NO disconnected inputs appear inactive and cannot provide
+protection. Both switches share selected contact type. A shorted NC contact can
+still look inactive; no software diagnostic detects every wiring failure.
+No new relays/diodes/TVS or hardwired inhibition were added; not safety-certified.
+
+## Hardware observations motivating this refinement
+
+User reported calibration numeric values flickering while labels/text remained
+stable. Source confirmed periodic pre-clear/value repaint and repeated review
+page repaint. Rendering fixes are implemented/offline-tested, not yet verified
+on the display. User believed Low=73cm and M1=75cm but saw M1 OUTSIDE LIMITS;
+exact entered/saved values and flashed SHA were not supplied. Code checks presets
+against configured Min/Max, not Low alone. Review now exposes all relevant values;
+no separate range-validation defect was confirmed or silently changed.
+UI-06/07/08/09 and FW-07 are implemented; BACKLOG.md records remaining work.
 
 ## Important evidence and limitations
 
@@ -211,16 +249,16 @@ Violet near-full-red sometimes looked blue; pure F81F appeared magenta. RGBSET
 startup LUT programming was added; its hardware effect remains inconclusive.
 Preserve the user's tuned palette unless asked to change it.
 
-Current delivery has 22 passing host suites plus STM32-header syntax with host
+Current delivery has 24 passing host suites plus STM32-header syntax with host
 intrinsic stubs. They exercise actual controllers/UI/storage with mocks. No ARM
-compiler/target build/link or new hardware validation here. Actual62-KB image fit,
+compiler/target build/link or new hardware validation here. Actual 62-KB image fit,
 current accuracy, motion smoothness and stopping distance need CubeIDE/bench checks.
 No ELF/BIN is supplied. Host linker guards prove the region constraint, not actual
 firmware size. Encoder extension requires <32768 net counts/sample; external motion
 while flash/debug stalls can lose counts, and electrical missed edges are not
 universally detected.
 
-Physical limit-switch inhibit, TVS/relay/diode hardware changes, timed/no-encoder
+TVS/relay/diode hardware changes, timed/no-encoder
 mode, automatic homing, active braking/holding, stopping-distance compensation,
 full current envelopes and motor-generated sounds remain planned. Software height
 and current thresholds are not safety-certified collision protection. Keep actual

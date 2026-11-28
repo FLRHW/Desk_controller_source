@@ -26,8 +26,38 @@ once referenced. See the setup procedure below before testing preset motion.
 
 Encoder scale is 0.10–1,000,000.00 decoded counts/cm in 0.01 steps. Legacy rev/cm
 records become NOT SET; enter/save the measured decoded scale before referencing.
-Physical TOP/BOT inputs are not used for inhibition. There is no automatic homing,
+Physical BOT/PA9 and TOP/PA10 now inhibit movement toward their mapped limit. There is no automatic homing,
 obstruction classification, automatic reversal or safety-certified collision stop.
+
+## Limit-switch/refinement delivery (2026-11-28; offline-tested only)
+
+Directions is four tiles: Motor/Encoder across top, Limit swap/Switch type below.
+NO (default for the fitted switches): closing GND at end stop is active.
+NC: opening the normally grounded contact at end stop is active. Both switches
+use selected type; Limit swap independently exchanges logical Lower/Upper roles.
+OK keeps the local draft; parent Save applies/persists. Check logical ACTIVE/CLEAR
+under Diagnostics / Limit switches with motor stationary before movement.
+
+A physical contact stops toward its bound on the first SysTick sample and cancels
+any preset; retreat remains possible. Both active blocks both. Stable20ms release
+plus a released/new command is needed before that held direction can restart;
+bounce does not auto-resume. Active in teaching and without a height reference.
+No latched fault/Reset or inferred height reference from switch contact. Physical
+coasting remains; software inputs do not add the planned relay/diode hardware.
+
+Configured software height-limit approaches now use existing decel distance and
+minimum approach PWM for held commands/diagnostics as well as presets. Requires
+known height; moving away unaffected. Duty is smallest of startup, target and
+bound curves. Immediate bound/release/fault/physical-switch stops override floor.
+Teaching bypasses software bounds/approach only, retaining physical switches.
+
+Calibration values cached without pre-clear; review shows entered Low/High,
+counts/cm, configured bounds and M1–M3. Set current height moved to Calibration
+overrides / Next (immediate NVM reference). Envelope tiles Lower left/Raise right.
+Config v16 reuses old reserved bytes 34/35, leaving 64-byte settings and 128-byte
+journal records unchanged; older firmware migrates normal mapping/NO.
+24 host suites and STM32-header syntax pass; no ARM build/link or hardware
+validation here. Clean/Build CubeIDE and verify 62-KB fit before flashing.
 
 ## New ramp-up and two-point teaching (2026-11-28; offline-tested only)
 
@@ -43,7 +73,7 @@ Save motion settings first, then Calibration / Height / Next. Jog to low with
 held Lower/Raise, release and enter measured HEIGHT, Next; repeat at high, Next.
 Captured counts require 300 ms stillness and no movement while entering height.
 Software height bounds are bypassed only during held teaching; current/lease and
-release-to-stop remain. No automatic homing or physical-switch inhibit is added.
+release-to-stop remain. No automatic homing is added; physical switches now remain active during teaching.
 On review ADJUST any limits/presets outside taught travel, then Save. Existing
 valid values are preserved. Results shows physical endpoints and learned counts/cm;
 CAL/MAN and manual Restore are under Calibration overrides. Save changed scale
@@ -55,7 +85,7 @@ height; wrong encoder polarity is rejected, not silently flipped. Scale rounds
 counts difference / height difference to0.01 decoded counts/cm (no extra x4).
 Calibration and stopped height persist; an interrupted commit cannot claim a
 stale exact height. Existing single-page rollover power-failure caveat remains.
-Config v15 migration keeps older settings and defaults ramp off/no learned bounds.
+Config v16 migration keeps older settings and defaults ramp off/no learned bounds.
 Build/link in CubeIDE and check62-KB limit before flashing; no target ELF is built
 here. Smoothness/current accuracy/stopping margin still need board measurements.
 
@@ -144,7 +174,7 @@ compensation and reverse correction remain unimplemented.
 Encoder quantization and mechanical coasting determine actual final accuracy.
 Set limits inside physical travel with measured stopping margin. User-entered
 height/scale/sign and a missed encoder edge can make software height wrong;
-physical end switches and calibrated obstruction supervision remain future work.
+physical end switches are now implemented; calibrated obstruction supervision remains future work.
 An overcurrent/stall event does not establish an end-stop reference.
 
 ### Configurable distance-based deceleration
@@ -326,7 +356,8 @@ Run with Python 3 and host GCC:
 
 ```sh
 python3 tests/test_encoder.py
-python3 tests/test_encoder_hmi.py
+python3 tests/test_limit_switches.py
+python3 tests/test_switch_hmi.py
 python3 tests/test_motor_encoder_hmi.py
 python3 tests/test_motor_control.py
 python3 tests/test_motor_hmi.py

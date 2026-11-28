@@ -1,154 +1,138 @@
 # Current session state
 
-Date: 2026-11-28. Repository FLRHW/Touch, branch `driver`.
-Implementation source commit: `bf83ca1be412fc83c376c09f2c0b7c80a69a7840`.
+Date: 2026-11-28. Repository: FLRHW/Touch, branch `driver`.
+Implementation source commit: `3775f295d2a8d00e2cfc776ba907b244ccbc2319`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent was 600bed4b (documentation), source ac5099b9. Draft PR #3 targets
-`port/desk-controller`; do not merge without the user's instruction.
+tip. Parent fc1c10ff (collected requirements); previous firmware bf83ca1b.
+Draft PR #3 targets `port/desk-controller`; do not merge without user instruction.
+PROJECT_HANDOVER.md contains architecture/requirements/decisions/safety/history;
+BACKLOG.md distinguishes remaining work. Update both after hardware results.
 
-## Latest hardware observation — next revision
+## Implemented in this revision
 
-On 2026-11-28 the user reports flickering values during height calibration;
-labels/text remain stable. Exact flashed SHA was not supplied. Track as UI-06 in
-BACKLOG.md: fix value rendering in the next firmware revision. Inspect repeated
-value-area clearing/redrawing and cache unchanged values; root cause is not yet
-verified. This observation does not establish calibration accuracy or complete
-hardware validation. This update changes documentation only; no firmware fix or
-new tests/build/CI were run.
+User authorized all collected refinements plus limit-switch support, independently
+swappable roles and selectable NO/NC contacts, all under Directions. User confirmed
+fitted switches close to GND at end stop. NO is the default/migration choice.
 
-Additional next-revision request: calibration review must display the entered Low
-and High heights alongside counts/cm (UI-07), so incorrect entry is visible before
-Save. User believes Low was73 cm and M1 was75 cm, but saw M1 OUTSIDE LIMITS;
-exact entered/saved values and flashed SHA are unconfirmed. Source checks presets
-against configured Min/Max, which remain separate from taught physical travel.
-Expose the applicable configured bounds/preset value when diagnosing this warning.
-No validation bug is confirmed; firmware changes remain deferred with UI-06.
+- UI-06: live height-teach count/height strings cached; no pre-clear of visible
+  digits. Glyph backgrounds overwrite prior digits, clearing only unused tails.
+  Review page paints once until an action changes it; no repeated full repaint
+  while waiting. Host rendering assertions cover unchanged-value suppression.
+- UI-07: review shows counts/cm, entered Low/High, configured Min/Max and M1–M3,
+  plus validation result. ADJUST still corrects invalid values explicitly; no
+  clamping. Source warning M1 OUTSIDE LIMITS compares configured Min/Max, not
+  taught Low alone. User's reported 73cm/75cm case is not a confirmed validator bug.
+- UI-08: Set current height moved from Calibration to Calibration overrides
+  page2 (Next). It still saves a stopped whole-cm measured reference immediately,
+  preserving learned scale/physical bounds/presets/limits. Home shortcut retained.
+  Calibration retains Height/Touch screen top row, Results bottom-right and an
+  empty bottom-left slot; no unintended Results relocation.
+- UI-09: current envelopes Lower left / Raise right. Point 3 fields/cutoffs retain
+  correct directional mapping; Points 1/2 remain planned.
+- FW-07: existing decel distance/minimum approach PWM also applies near configured
+  software Min/Max during referenced held Lower/Raise and diagnostics, plus presets.
+  Full configured distance sets the bound zone; moving away from a bound is not
+  slowed by that bound. Actual duty=min(startup ramp, preset target curve, bound
+  curve). Bound/release/fault stops override floor; distance0 disables approach.
+  Unknown height and explicit height teaching do not invent/bind software proximity.
+- Directions now four tiles: Motor top-left, Encoder top-right, Limit swap
+  bottom-left, Switch type bottom-right (NO/NC). Local Back cancels; OK keeps draft;
+  parent Save applies/persists. Motor/encoder/role/polarity options independent.
+- Physical limits: BOT/PA9 and TOP/PA10 GPIO inputs already existed. Read one
+  GPIOA snapshot; NO closes GND at stop, NC opens GND at stop. Apply polarity,
+  then optional Lower/Upper swap. Both switches use selected contact type.
+- First asserted input sample stops toward its bound in SysTick (including setup,
+  zero-duty ramp, teaching and unreferenced holds), cancels preset, leaves no
+  motor-fault/reset requirement and permits retreat. Both active blocks both.
+  Deassert must stay stable 20ms. Same held direction cannot restart on bounce;
+  release/new command required. Physical contact never assigns a height.
+  Filter state handles tick wrap; current/lease/encoder/reversal safeguards remain.
+- Diagnostics / Limit switches is implemented, motor-stopped/live read-only:
+  saved NO/NC, saved mapping, logical Lower/Upper ACTIVE/CLEAR. Draft changes do
+  not affect motion/diagnostics until saved. Other two tests still held jog.
+- Config v16 reuses former reserved bytes 34/35 for swap/NC, both0/1. Settings64,
+  record 128, CRC 112, 15 slots/final 2 KB/62 KB firmware region unchanged. v1–15 default
+  normal mapping/NO; touch/calibration/palette/ramp/reference/current fields kept.
+- No .ioc/pins/clocks/PWM-frequency/build-unit or hardware-repository changes.
+  PA9/PA10 were already inputs with external pull-ups. User paletteF816/C81B kept.
 
-Additional pending refinements (firmware unchanged):
+## Previous implemented baseline retained
 
-- FW-07: existing deceleration distance/approach minimum PWM should also apply
-  near configured Min/Max height, including held Lower/Raise. Stop at the bound;
-  immediate release/fault stops retained. Apply only toward the approached limit,
-  with a valid position, and combine with startup/preset approach using the lower
-  duty. Teaching's explicit software-bound bypass remains separate.
-- UI-08: move Current height from Calibration to Motion control / Calibration
-  overrides; suggested wording Set current height. Retain the referencing action,
-  immediate NVM save and all learned calibration/limits/preset settings.
-- UI-09: swap directional envelope tiles to Lower left / Raise right, preserving
-  directional current fields and shutdown behavior.
+Layered UI with * unsaved state and single-page counts hidden; independent UI
+colours/theme/savers; home retained for presets and live manual height; 3-s fault
+Reset hides immediately and requires release/fresh command; steady Point 3 current
+limits; independent motor/encoder flips; clean stopped-height NVM/dirty markers;
+0–5 s zero-based ramp in 0.1s steps; distance decel/minimum approach PWM; two-point
+Low/High measured teaching, learned/active scale and Results/Restore; configurable
+preset runtime 1–3600s default 120. Preset progress timeout 1s after deliberate ramp.
+No closed-loop speed regulation, active braking or automatic homing introduced.
 
-Documentation-only update; no firmware tests/build/CI run for these notes.
+## Validation evidence
 
-## Authorized scope and implemented changes
+All 24 Python/GCC host suites passed, plus STM32/CMSIS/LL-header syntax using host
+atomic-intrinsic stubs. New test_limit_switches.py and test_switch_hmi.py exercise
+actual motor controller/HMI; updated direction tests exercise all 16 combinations
+of motor/encoder/switch-swap/NO-NC through saved and rebooted UI settings.
 
-User authorized pending refinements, ramp-up and two-point height calibration.
-Behavior choices explicitly confirmed: ramp from zero; keep valid height limits/
-presets and require correction of invalid ones before calibration Save; teaching
-held jog bypasses software bounds with current/lease/release protections retained.
+Coverage includes real backend GPIO decoding; normal/swapped NO/NC; first-sample
+stop without foreground servicing, setup/teach/preset/unreferenced interlocks,
+retreat, both-active inhibition, stable deassert and no bounce-held restart,
+SysTick wrap; software-limit approach both directions, floor and startup overlap,
+move-away/full-speed behavior, target/bound stop; live switch diagnostic routing,
+Current height relocation and independent immediate NVM save preserving learned
+calibration; review entered/limits/presets text and cached value rendering;
+independently constructed v15 migration and v16 flags round-trip. All prior
+current/ADC/lease/encoder/PWM/display/touch/saver/preset/height/reset suites pass.
 
-- Overrides: vertically centred ENCODER, MAN/CAL on one line and ratio on the
-  next; Restore cal/PLANNED centred. CAL now denotes a genuine learned result.
-- Diagnostics: one four-tile page, no Next/1/1. Motor test top-left, Encoder test
-  top-right, Limit switch/PLANNED bottom-left, Fault / Reset bottom-right. Short
-  LIMIT SWITCH label leaves room for the centred PLANNED second line.
-- Motor/Encoder test: left-justified COUNT/CURRENT/HEIGHT/PWM, values atx = 110;
-  held Lower left/Raise right and Back, using saved settings. Same existing
-  current/lease/reversal protections. Extreme count strings show COUNT OVERFLOW.
-- Motion / Speed profile / Ramp up time is real:0–5 s, step 0.1, zero disables,
-  default/migration off. Linear whole-percent PWM from zero after direction setup,
-  every manual/preset/diagnostic/teaching/reversal start. Immediate stops retained.
-- During presets, applied duty=min(time ramp, position decel). Existing Minimum
-  PWM remains approach-only and never forces a startup boost. Preset no-progress
-  timer refreshes during deliberate ramp, then permits1 s without progress.
-  Current sensing/cutoff and command/service lease remain effective throughout;
-  zero-duty ramp interval does not require a driven-current sample. Configurable
-  preset total runtime still includes setup/reversal/ramp and excludes manual holds.
-- Calibration / Height now teaches Low then High with held Lower/Raise and measured
-  whole-cm entry (0–180), stationary endpoint snapshots, sign/epoch/scale validation
-  and review. Missing scale is allowed for teaching; healthy ADC/encoder required.
-- Review ADJUST exposes Min/Max/M1–M3. Existing valid values preserved; invalid
-  ones must be explicitly corrected, not silently clamped. Save records physical
-  travel independently of user height limits and computes learned counts/cm.
-- Calibration / Results now shows physical Low/High, learned scale and active
-  CAL/manual state. Manual encoder edit preserves learned scale and marks MAN.
-  Restore cal restores learned scale in the shared draft; Save of changed scale
-  clears height, so enter the measured current height again.
-- Calibration invalidates old NVM height before first jog; cancelled/faulted/
-  invalid runs preserve the previous learned calibration but need a new height
-  reference. Successful Save first commits calibration with unknown height, then
-  installs a reference anchored to the captured high count/epoch and checkpoints
-  the actual stopped height. Power interruption between those writes stays unknown.
-- Storage v15 grows settings 52->64 bytes by consuming the 12 old padding bytes;
-  original 52-byte prefix, record 128/CRC 112/15 slots/2 KB page unchanged. v1–14 load
-  with ramp off/no learned calibration; existing settings/palette/touch preserved.
-  There is no padding left for further fields; plan storage extensions explicitly.
-- No .ioc, pins, clocks, PWM frequency or source/build-unit list changes. No
-  palette edits: user's F816/C81B remain. Earlier UI alignment, live home height,
-  home-preserving presets, immediate Reset disappearance and max runtime retained.
+No ARM compiler/target ELF/link here. Host linker guards check reserved-region
+rules on test images, not the actual firmware size. Actual 62KB fit and hardware
+validation remain pending; Clean/Build in CubeIDE before programming. No CI run.
+User-reported prior calibration flicker/usecase are observations of earlier code,
+not validation of this fix or switch/motion/current safety. Earlier basic fitted
+motor operation, M2/M3 and height persistence remain historical evidence only.
 
-## Verification evidence
+## Known limitations and planned work
 
-All 22 Python/GCC host suites passed. New test_ramp_up.py and test_height_teach.py
-exercise real motor ticks/settings/HMI/journal. Regression expectations updated
-for actual new geometry/actions; old planned Ramp/Height paths are no longer used.
-
-Covered: disabled/partial/full/restart/reverse ramp, min-PWM separation, preset
-approach overlap/target stop,5-s ramp grace and subsequent stall, current/lease/
-freshness during ramp, tick wraparound; taught ratio/ranges/polarity, soft-bound
-bypass while teaching, current/lease cutoff, reference anchoring after extra edges,
-actual Low/High touch/keypad jog sequence, blocking/correcting invalid limits,
-Results/CAL badge, save/reboot/cancel/interrupted append/current fault, Encoder test
-held jogging. Independently constructed v14 records with nonzero old padding
-migrate correctly; ramp/calibration/manual/restore round-trip through v15.
-All pre-existing display/touch/ADC/encoder/current/height/preset/reset/saver suites
-passed. STM32/CMSIS/LL-header syntax passes using host-only atomic intrinsic stubs.
-
-No ARM target compiler/link here; actual 62-KB firmware fit is unverified. No new
-ELF/BIN or CI run. Host linker tests enforce the reserved-page constraint on test
-images, not this firmware's actual linked size. User must Clean/Build in CubeIDE.
-No new hardware validation; earlier reported basic movements/height persistence
-and UI observations are historical, not evidence of current cutoff/calibration/
-ramp accuracy. Do not label these new features hardware-tested.
-
-## Known limitations / planned work
-
-- PWM percentage is not regulated speed; ramp from zero may initially produce no
-  movement. Startup minimum torque is not the deceleration floor. Bench tune.
-- 1-s progress timeout after ramp can still reject very slow/coarse encoder motion.
-- Nominal current scale 1540/820ohm/3.3V needs independent comparison. Default0.1A
-  may trip startup. Plausible stuck-zero sensor is not detected. Point 3 alone is
-  active; Points 1/2, time semantics and interpolation remain deferred until the
-  user's measured motor-current shape is available. Do not settle them now.
-- Calibration requires increasing signed count with height, whole-cm measured
-  endpoints and stationary capture. Wrong sign requires cancelling and changing
-  independent direction. It never automatically seeks or detects an end stop.
-- Height is unknown after a cancelled teaching run. Movement while unpowered,
-  lost encoder edges or flash/debug stalls can invalidate height accuracy.
-- Single-page journal rollover is not power-fail atomic. Appends are CRC/commit
-  protected; no unlimited storage space or firmware rollback guarantee.
-- Timed mode/calibration, physical switch support, motor sounds and additional
-  current-limit-specific UI policy remain PLANNED. Hardware TVS/relays/diodes
-  also remain pending. See BACKLOG.md; no hardware repository changes made.
-- HTML menu preview is older; firmware and these documents are authoritative.
+- Physical switch cutoff removes drive; inertia/coasting still determines physical
+  stop. No automatic deceleration based on an unseen switch's distance, automatic
+  reference at switch contact, hardwired inhibit, relay/diode/TVS change or certified
+  collision protection. NO unplugged wires look inactive; NC unplugged wires block;
+  stuck/shorted contacts and all electrical failures cannot be identified reliably.
+- Both switches use one saved NO/NC setting. Verify polarity and role mapping with
+  motor stationary before movement. Incorrect mapping/configuration defeats the
+  intended directional inhibit. Switch contact does not bypass current/lease faults.
+- Deceleration toward software limits needs a valid encoder height/scale. Teaching
+  deliberately bypasses software limits/approach, while physical switches remain.
+- PWM is not regulated speed; zero-based startup and insufficient approach floor
+  can stall. Current is nominal K1540/R820/VDDA3.3V, needs bench comparison. Default
+  0.1A may trip startup. 1-s progress guard can reject slow/coarse encoder motion.
+- Whole-cm calibration endpoints, healthy increasing signed counts required. A
+  cancelled teaching run keeps learned calibration but invalidates current height.
+  Motion while unpowered and missed edges remain unobservable; software height
+  can be wrong. Flash/debug stalls can lose counts. Single-page journal rollover
+  is not power-fail atomic; newer records are not safe firmware-downgrade promises.
+- Full current envelopes Points 1/2 remain deferred until user current-shape
+  measurements; do not decide interpolation/time semantics now. Timed/no-encoder
+  mode, sounds and further current-limit-specific UI response remain planned.
+- HTML prototype predates firmware refinements; source/handover is authoritative.
 
 ## Next bench steps
 
-1. Pull `driver`, refresh CubeIDE, Clean/Build and check linked image fits 62 KB.
-   Preserve any local source palette edits; Debug artifacts are generated outputs.
-2. Verify override centring/two-line MAN/CAL, four diagnostics tiles and PLANNED;
-   Motor/Encoder test readouts align left; both held controls stop on release/drag.
-3. Save Ramp up time initially short, probe PA15 PWM for zero-to-selected-duty
-   progression; test both manual directions, release/restart/reversal and nearby
-   presets. Try zero to restore old behavior. Check saved value after reboot.
-4. Save motion/current/direction settings before teaching. Calibration / Height:
-   Next, carefully jog to low endpoint, release, HEIGHT measured cm/OK, Next; jog
-   high, HEIGHT measured cm/OK, Next. There is no software-bound stop during held
-   teaching or automatic end-stop detection; current/lease remain. Use available
-   physical protection and stopping margin, not a deliberate stall as reference.
-5. On review, ADJUST invalid height limits/presets, Save; inspect Results and CAL
-   source. Verify actual measured height/travel, both directions, nearby presets
-   and reboot restore. Cancel one run and confirm prior calibration stays but
-   height asks for a reference. Check manual override/Restore+Save invalidation.
-6. Independently validate current in both directions, Point 3 cutoff, reset hold
-   and release/fresh-command gates. Record actual results and exact flashed SHA
-   here and in PROJECT_HANDOVER.md before claiming hardware validation.
+1. Pull `driver`, refresh CubeIDE, Clean/Build; confirm actual image fits 62KB.
+2. Motor stationary: Diagnostics / Limit switches. Default NO: close Lower then
+   Upper to GND; check each ACTIVE. Set Directions / Limit swap, OK then Save,
+   verify roles swap. Set NC, Save; grounded contacts CLEAR and opening ACTIVE.
+   Test with suitable switch wiring rather than motion into a hard stop.
+3. Restore correct fitted NO/NC and mapping. With unobstructed short travel verify
+   each switch stops toward its end, both active blocks both, retreat remains
+   possible, held contact/bounce cannot restart, release/new command is required.
+   Check manual, nearby preset and calibration jog. Record exact flashed SHA.
+4. Referenced height: probe PWM toward configured Min/Max; ensure existing distance
+   and floor shape approach, stop at bound, moving away uses programmed duty,
+   release/fault immediate. Check startup-ramp overlap and preset-target approach.
+5. Teach calibration: check stable values and review entered heights/limits/M1–M3;
+   adjust invalid values, Save and reboot. Test Current height on Overrides page2
+   and envelope Lower/Raise placement. Verify local Back/Cancel/Save semantics.
+6. Independently validate current scale/cutoff, encoder accuracy/coasting and Reset
+   eligibility. Update SESSION_STATE.md and PROJECT_HANDOVER.md with actual bench
+   outcomes, distinguishing observations from completed validation.
