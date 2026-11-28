@@ -18,7 +18,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | UI-03 | Firmware / live display | Update home-screen height during held Lift/Lower | Reported: height does not update while a manual movement button is held. Desired: continuously update encoder-derived height during manual motion without flicker or compromising fresh touch sampling, stop response or command lease. | Implemented / offline-tested; hardware pending |
 | UI-04 | Firmware / preset UI | Keep the home screen visible during M1/M2/M3 moves | Reported: a preset switches to a completely different screen. Desired: retain the home layout/live height; additional status such as "Moving to M2" is acceptable. Preserve an immediately available movement-cancel action. | Implemented / offline-tested; hardware pending |
 | UI-05 | Firmware / fault recovery | Add a Reset button held for 3 seconds | Reported: fault messages request RESET with no on-screen recovery. Desired: display a Reset button; a continuous 3-second hold resets the fault/control state and permits further movement without needing a power cycle. Implemented for healthy-sensor software motor faults; clock/emergency or unhealthy ADC/encoder refuse reset; keep outputs stopped during reset, retain appropriate settings/reference, and require a fresh movement command rather than resuming the old one. Coordinate with UI-02. | Implemented / offline-tested; hardware pending |
-| FW-05 | Firmware / motion settings | Make maximum run time configurable | Reported: run time cannot be configured, limiting deliberately slow travel. Source currently fixes preset run time at 120 s. Add a persisted user setting; agree range, units/default and whether manual motion is included. Review the separate 1-second no-progress guard for intentionally slow movement while retaining independent command/current freshness stops. | Reported / planned |
+| FW-05 | Firmware / motion settings | Make maximum run time configurable | Implemented preset-only, 1–3600 s in whole seconds, default 120; user selected scope. Persisted in v14; older settings default to 120. Tick cutoff and manual exclusion tested. Independent 1-s no-progress guard unchanged. | Implemented / offline-tested; hardware pending |
 | FW-06 | Firmware / operating mode | Support operation without an encoder | Use elapsed travel time to estimate height and move to presets, with limit switches as the requested travel-protection mechanism. Calibrate by moving between both extremes and measuring travel time; consider occasional recalibration prompts. See FW-06 details below. | Planned |
 
 ## FW-03: two-point height calibration requirements
@@ -96,7 +96,7 @@ The four issues above were reported by the user on 2026-11-28 on the latest
 revision; the exact flashed commit was not supplied. Inspection of the current
 firmware baseline confirms stopped-only main-height refresh, a separate preset
 screen, reset-required protection messages without an on-screen reset control,
-and MOTOR_PRESET_MAX_MS fixed at 120000. The separate no-progress timeout is
+and originally a fixed 120000-ms preset runtime (now configurable; see FW-05). The separate no-progress timeout is
 1000 ms; it is not the same as maximum run time. These are backlog entries, not
 implemented fixes. The requested reset is control/fault-state recovery, not an
 assumption that a full MCU reboot or automatic movement restart is required.

@@ -93,7 +93,7 @@ The saved 0.1-A default is preserved and may stop the motor immediately on start
 6. Referenced manual and automatic commands stop at configured soft bounds.
    Losing a valid referenced encoder during motion faults. Presets also stop for
    no new best count for 1 s, wrong-way retreat from best count by at least 0.1 cm
-   (minimum four counts), or 120 s total run time. The 1-s progress guard may
+   (minimum four counts), or the configured preset maximum run time (1–3600 s, default 120 s). The 1-s progress guard may
    reject extremely slow/coarse encoders; tune only from measured behavior.
 7. Clean stopped-height checkpoints restore on boot, with no 90-cm assumption.
    Encoder ZERO/sign changes or changed scale invalidate height in RAM/NVM;
@@ -331,3 +331,9 @@ reduces COUNT/REL cm, then Save and verify both directions. Reboot and recheck.
 Observe CURRENT in both directions and compare with an independent measurement;
 check OFF after stopping. Do not confuse desk supply current under PWM with
 motor winding current: the selected high-side sense measures the latter.
+
+Preset runtime is now saved under Motion control page 2 -> Max run time, whole
+seconds 1–3600. It starts at the command (including setup/reversal), stops/latches
+on expiry, and excludes manual holds. The separate 1-s no-progress guard remains.
+Successful on-screen Reset removes the button immediately after the 3-s hold;
+release and a fresh press are still required before another movement.

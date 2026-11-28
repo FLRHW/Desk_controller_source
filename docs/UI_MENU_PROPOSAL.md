@@ -15,16 +15,16 @@ The user explicitly agreed to:
 ## Firmware delivery status (2026-11-28)
 
 User authorized the reviewed UI with existing functions and marked unfinished
-entries, plus on-screen fault reset. Source commit `5f0c9e54a34d39c9417db6bf8d667d7fe35f71c3`
+entries, plus on-screen fault reset. Latest source commit `ac5099b9c9c8816fb9c573ba360023ad92e461ae`
 implements the tile hierarchy. The HTML remains a richer design prototype; its
 editable timed/height-calibration/ramp/point-1/2/sounds behavior is not firmware.
 In firmware those entries open NOT IMPLEMENTED, timed cannot be selected, Point 3
 uses the previous steady current limit throughout a move, and no schema changes.
 On-screen Reset, home-preserving presets and live manual height are implemented.
 Manual encoder scale remains editable with an explicit height-invalidation notice;
-there is no learned calibration/Restore yet. Current sensing directs the user to
-Motor test for running amps. Maximum run time remains fixed at 120 seconds.
-All 18 host suites passed, but target build/link and hardware validation are pending.
+there is no learned calibration/Restore yet. The redundant Current sensing entry is removed; running amps remain in Motor test.
+Maximum run time is now implemented for presets: 1–3600 s, whole seconds, default 120.
+All 20 host suites passed, but target build/link and hardware validation are pending.
 
 ## Motion control pages
 
@@ -34,8 +34,8 @@ Motion control contains two four-tile pages in reading order:
 | --- | --- | --- |
 | Top-left | Speed profile | Height limits |
 | Top-right | Directions | Maximum run time |
-| Bottom-left | Mode | Calibration overrides |
-| Bottom-right | Envelope | Diagnostics |
+| Bottom-left | Current envelope | Calibration overrides |
+| Bottom-right | Mode | Diagnostics |
 
 Directions contains only Motor direction and Encoder direction (the latter only
 active in Encoder mode, as before). Mode opens the Encoder/Timed selector directly.
@@ -119,11 +119,10 @@ This changes the preview only, not the firmware.
 | Motion control | Envelope | Raise envelope; Lower envelope. Each envelope replaces its standalone directional current limit: Point 1 current/time, Point 2 current/time, Point 3 steady current only. |
 | Motion control | Directions | Motor direction; Encoder direction only in encoder mode. |
 | Motion control | Mode | Encoder or Timed selector. |
-| Motion control | Maximum run time | Direct numeric entry; range/units policy pending. |
+| Motion control | Maximum run time | Presets only, persisted 1–3600 s in whole seconds, default 120. |
 | Motion control | Calibration overrides | Encoder counts/cm in encoder mode; full-travel up/down time in timed mode. Learned versus active values; Override and Restore calibration actions. |
 | Motion control / Diagnostics | Motor Test | Held Raise/Lower, height/current and mode-appropriate observations; Lower left / Raise right, hold-to-run, Back only. |
 | Motion control / Diagnostics | Encoder inputs | A/B, decoded counts; only in encoder mode. |
-| Motion control / Diagnostics | Current sensing | Current reading and sense/scaling information. |
 | Motion control / Diagnostics | Limit switches (future) | Lower/upper input status. |
 | Motion control / Diagnostics | Fault / recovery | Fault details; review of the home-screen Reset control held for 3 seconds. |
 
@@ -200,3 +199,10 @@ and downloading its replacement was blocked (HTTP 403). Do not describe this as
 browser-verified or hardware-validated. The user-facing rendering is for design
 review; final text metrics/touch behavior need browser/hardware checks before
 implementation is accepted. No firmware tests or CI were run for this preview.
+
+Latest firmware refinements centre text in rows/tile groups and align screensaver
+type with the time number's right edge. Calibration overrides uses ENCODER and
+MAN plus active value; CAL awaits real learned calibration. Reset hides on a
+successful hold before release, while retaining release/fresh-command gating.
+The HTML prototype predates these refinements and remains a design reference;
+current firmware/checkpoint documentation takes precedence.

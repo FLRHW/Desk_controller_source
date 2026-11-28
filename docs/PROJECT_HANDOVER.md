@@ -6,6 +6,41 @@ Read this and SESSION_STATE.md before continuing. Keep both synchronized with
 committed source after significant changes, design decisions and hardware tests;
 conversation history is not the sole project record.
 
+## Latest refinements and configurable preset run time (2026-11-28)
+
+Current implementation source: `ac5099b9c9c8816fb9c573ba360023ad92e461ae` on `driver`.
+This supersedes the earlier delivery's fixed runtime and previous row placements.
+
+User confirmed preset-only maximum run time, 1–3600 seconds in whole seconds,
+default 120. Runtime starts at preset command start (includes setup/reversal) and
+SysTick stops/latches RUN TIME on expiry. Manual holds are excluded. Existing
+1-second progress guard, current/sense and 50-ms lease are unchanged. Save/reboot,
+range filtering, exact 1/120/3600-second cutoffs, tick wraparound and manual scope
+are offline-tested; this is not motor hardware validation.
+
+Config version 14 extends DeviceSettings from 48 to 52 bytes. The first 48 bytes
+are unchanged; max_run_seconds uint16 is at 48, reserved zero uint16 at 50. Record
+padding shrinks to 12, retaining 128-byte records/CRC offset 112 and the existing
+15-slot 2-KB journal/62-KB firmware region. Versions 1–13 load with 120 s regardless
+of their old padding; palettes, calibration, height, directions and minimum PWM
+are preserved. No continuous flash writes or .ioc/pin/clock changes.
+
+Refinements: screensaver type and time numbers share right edge x=232 (units
+x=243); ordinary rows are single-line vertically centred. Override label becomes
+ENCODER with MAN plus active scale (or NOT SET); it uses centred two-line groups,
+as does RESTORE CAL/NOT IMPLEMENTED. CAL must only be shown once real learned
+calibration/provenance exists. No such calibration is fabricated in this version.
+Diagnostics removes Current sensing; running amps remain in Motor test. Mode
+moves bottom-right on Motion page 1; Current envelope moves bottom-left with its
+label wrapped across two lines. Height-limit/diagnostic/tile text is centred.
+
+After a successful 3-second Reset the button disappears immediately, before
+finger release. The contact is still consumed through release, so movement needs
+a fresh press. Reset refusal gates remain. All 20 host suites and STM32-header
+syntax checks passed (host intrinsic stubs). Target build/link and hardware
+validation remain pending; there is no ARM compiler here. User observations on
+previous layout/reset behavior are not proof of new protection/accuracy validation.
+
 ## Current firmware delivery: layered UI and held fault reset (2026-11-28)
 
 Implementation source commit: `5f0c9e54a34d39c9417db6bf8d667d7fe35f71c3` on `driver`.
@@ -153,7 +188,7 @@ Verify/tune on hardware before claiming smooth velocity or stopping accuracy.
 Preset renewal runs only in Motor_Service foreground calls. SysTick independently
 checks target/soft bounds, the 50-ms service/command lease, encoder validity,
 no new best count for 1000 ms, wrong-direction retreat from best count by at least
-0.1 cm (minimum four counts), and 120000-ms total run time. These faults stop and
+0.1 cm (minimum four counts), and configured preset total run time (1–3600 s). These faults stop and
 latch; they never infer an end-stop height or automatically reverse. The progress
 timeout may reject unusually slow/coarse encoder systems and needs bench tuning.
 
@@ -199,7 +234,8 @@ current differs from supply input current. See MOTOR_BRINGUP.md and ST datasheet
 
 ## Persistence and known limitations
 
-Version 13, still 48-byte settings. The existing first 46 bytes, including
+Version 14 uses 52-byte settings, preserving the version-13 48-byte prefix.
+Runtime is at offsets 48–49, reserved zero 50–51; older records default to 120 s. The existing first 46 bytes, including
 saved height and deceleration distance, are unchanged; bytes 36–43 hold signed stopped height (0.01 cm),
 saved/dirty flags and reserved zeros. Bytes 44–45 hold uint16 distance in mm; byte 46
 now holds MIN PWM (former reserved byte), byte 47 stays reserved zero. Versions

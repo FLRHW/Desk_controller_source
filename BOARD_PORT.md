@@ -70,6 +70,7 @@ Point 3 under each directional Envelope is the previous current limit. Points
 | Lower / raise speed | 0–100% independently, steps of 1% | 50 / 50% |
 | Decel distance (presets only) | 0.0–180.0 cm, steps of 0.1 cm; 0 disables | 0.0 cm (off) |
 | Min PWM (approach floor) | 0–100%, steps of 1%; capped at the selected cruise duty | 0% (off) |
+| Maximum run time (presets only) | 1–3600 s, whole seconds | 120 s |
 | M1 / M2 / M3 height | Whole centimetres within the configured height limits | 70 / 100 / 120 cm |
 
 Keystrokes that would exceed a field's numeric limit or exceed its decimal
@@ -221,7 +222,8 @@ configuration. Version 11 appends stopped height and saved/dirty metadata,
 defaulting older versions to unknown height while retaining all existing fields.
 Version 12 adds deceleration distance, defaulting versions 1–11 to off without
 changing their saved height, directions or other settings. New saves use version
-13 in the same 128-byte slots. Version 13 uses a former reserved byte for Min PWM;
+14 in the same 128-byte slots. Version 14 adds a persisted preset run time
+(1–3600 s, default 120); settings grow to 52 bytes with the old 48-byte prefix preserved. Version 13 uses a former reserved byte for Min PWM;
 versions 1–12 default it to zero while retaining height, deceleration and settings. Normal boot only reads flash;
 referencing and stopped-height checkpoints now also append records. Settings changes and
 recalibration preserve each other.
@@ -328,3 +330,10 @@ stop. Whole-percent duty rounds upward; target/stop/fault always switches output
 off regardless of the floor. Choose the minimum from actual motor/load tests;
 a floor below the necessary torque still triggers the 1-s no-progress stop.
 Encoder resolution and mechanical coast still limit smoothness/final accuracy.
+
+Latest menu refinement: Motion page 1 now places Current envelope bottom-left and
+Mode bottom-right. Current sensing diagnostic is removed; measured amps remain
+in Motor test. The encoder override reads ENCODER / MAN plus value (CAL reserved
+for future learned calibration). Row text is vertically centred; screensaver type
+shares the Time number's right edge. A successful Reset hold hides the button
+before release, while release/new-command gating remains in effect.

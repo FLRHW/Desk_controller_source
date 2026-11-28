@@ -1,10 +1,53 @@
 # Current session state
 
 Date: 2026-11-28. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `5f0c9e54a34d39c9417db6bf8d667d7fe35f71c3`.
+Implementation source commit: `ac5099b9c9c8816fb9c573ba360023ad92e461ae`.
 The subsequent documentation commit records this source; use `git log -1` for
 its tip. Previous firmware baseline was a63764f8/e5a5f6d. Draft PR #3 targets
 `port/desk-controller`. Do not merge without the user's instruction.
+
+## Latest refinement: alignment, Reset feedback and preset run time
+
+User authorized all collected refinements and selected preset-only maximum run
+time, 1–3600 seconds in whole-second steps, default 120. Manual holds are excluded.
+
+- Screensaver type right edge is x=232, aligned to the Time number; its s unit
+  remains in the separate x=243 column. Ordinary row labels/values share y+20,
+  vertically centring the 23-pixel font in each 64-pixel box.
+- Height limits and diagnostic rows use the same centring. Calibration overrides
+  uses centred two-line groups (8-pixel margins, 2-pixel interline gap), keeping
+  NOT IMPLEMENTED close to RESTORE CAL as requested. Tile groups are centred too.
+- Encoder scale label is now ENCODER, with MAN <value> (or MAN NOT SET) and cnt/cm.
+  No height calibration/provenance exists yet; do not claim CAL for manual values.
+  CAL is reserved for a future genuine calibration-derived result.
+- Removed the redundant Current sensing diagnostic. Current remains in Motor test;
+  Limit switches is still a clearly unfinished entry.
+- Motion page 1: Speed profile top-left, Directions top-right, Current envelope
+  bottom-left (two-line label), Mode bottom-right.
+- On successful 3-second Reset, the home screen redraws immediately before waiting
+  for finger release. The remaining contact still cannot restart movement. Failed
+  acknowledgement leaves Reset available; sensor/clock/emergency gates unchanged.
+- Maximum run time on Motion page 2 now opens the keypad, validates 1–3600 s,
+  persists on Save and is independently enforced in SysTick for automatic presets.
+  Time is measured from preset command start, including setup/reversal. At expiry
+  outputs stop and RUN TIME fault latches; the on-screen reset can acknowledge it.
+  The independent 1-s no-progress guard and 50-ms lease remain unchanged.
+- Config version 14: settings grow from 48 to 52 bytes; original 48-byte prefix
+  unchanged. uint16 max_run_seconds at 48 and uint16 reserved zero at 50. Padding
+  shrinks from 16 to 12 so records remain 128 bytes, CRC at 112, 15 slots, same
+  2-KB reserved page. Versions 1–13 migrate to 120 s, ignoring old padding.
+- All 20 host suites passed; added test_max_runtime.py and test_ui_refinements.py,
+  expanded migration/reset checks. Exact 1/120/3600-s cutoff and tick-wraparound,
+  manual exclusion, current/lease guards, keypad/NVM/cancel and actual glyph
+  positions checked. STM32-header syntax passes with host intrinsic stubs. No
+  ARM target build/link or hardware verification in this environment.
+
+The user reported the prior firmware's layout and reset-disappears-on-release
+behavior on hardware; this is evidence for those observations, not full motor
+protection or accuracy validation. Latest refinements remain hardware-unvalidated.
+The following delivery description is kept current; earlier design decisions are
+in PROJECT_HANDOVER.md. The HTML prototype predates these refinements; firmware
+source and this checkpoint are authoritative.
 
 ## Implemented in this delivery
 
@@ -23,7 +66,7 @@ Calibration bottom-right. Shared tile size is 150 by 64, at x=4/166 and y=34/110
   one four-box page, with existing Back/OK and saved 10–300-second timeout.
 - Calibration: Height/Touch screen across top, Current height/Results across bottom.
   Touch calibration and current-height reference work; height teach/results are planned.
-- Motion page 1: Speed profile, Directions, Mode, Envelope (reading order).
+- Motion page 1: Speed profile, Directions, Current envelope, Mode (reading order).
 - Motion page 2: Height limits, Maximum run time, Calibration overrides, Diagnostics.
 - Speed profile: Lower speed/Raise speed across top, Ramp up time/Deceleration below.
   Deceleration: Distance/Minimum PWM across top. Existing ranges and behavior retained.
@@ -36,11 +79,11 @@ Calibration bottom-right. Shared tile size is 150 by 64, at x=4/166 and y=34/110
 - Height limits: existing min/max numeric fields. No physical calibration bounds
   are invented. Calibration overrides retains manual encoder scale, with a notice
   that editing invalidates height; learned-calibration Restore is not implemented.
-- Diagnostics: Motor test, Encoder inputs, Current sensing, Limit switches,
+- Diagnostics: Motor test, Encoder inputs, Limit switches,
   Fault / Reset. Motor test is Lower left/Raise right, Back only; current, counts,
   absolute referenced height, inputs and status remain live. It uses saved settings.
-  Encoder diagnostic is read-only; old ZERO/SCALE footer is removed. Current sensing
-  explains that running amps are available in Motor test; limit switches are planned.
+  Encoder diagnostic is read-only; old ZERO/SCALE footer is removed. Running amps
+  are available in Motor test; limit switches are planned.
 - Next cycles true pages and child Back preserves parent page/draft. No 1/1;
   unsaved * remains. Root Cancel discards the draft. Save at any menu validates,
   merges latest stopped-height metadata, persists, applies, and returns home.
@@ -65,8 +108,8 @@ Flash checkpoint/save errors are separate and are not reset by this button.
 
 ## Persistence and unchanged safety behavior
 
-No DeviceSettings, .ioc, clocks/pins or flash-layout changes. Version 13 stays
-48 bytes, records 128 bytes/CRC at 112; final 2 KB at 0x0800F800 reserved, 62 KB
+DeviceSettings grows to 52 bytes in version 14 as described above. No .ioc,
+clocks/pins or flash-region changes. Records stay 128 bytes/CRC at 112; final 2 KB at 0x0800F800 reserved, 62 KB
 maximum firmware image. Existing settings, touch calibration and clean stopped
 height restore remain. New labels reuse existing field IDs; Points 1/2 have no
 stored fields in this version. Settings drafts merge current height metadata
@@ -76,12 +119,13 @@ before Save; scale/sign changes invalidate reference as previously implemented.
 encoder x4; SysTick 1 ms; TFT SPI 9.375 MHz/touch 1.172 MHz. Current is nominal
 VNH7070 K=1540, R11=820 ohms, VDDA=3300 mV. Same >limit for 40 ms / >=2x first valid
 sample cutoff; 100-ms current freshness and 50-ms command/service lease. Preset
-stall guard 1 s, max run time 120 s; no timing/envelope/ramp-up policy changes.
+stall guard 1 s; preset max run time is configurable 1–3600 s (default 120).
+No envelope/ramp-up policy changes.
 Physical limit-switch inhibit, active braking and automatic homing remain absent.
 
 ## Verification and hardware status
 
-All 18 Python/GCC host suites passed after the final source changes. Includes real
+All 20 Python/GCC host suites passed after the final source changes. Includes real
 menu/keypad/NVM/palette/directions, both Point-3 settings, save/cancel/retry,
 placeholder inhibition, reversal/invalid-touch/slow-LCD lease handling, preset
 home retention, height checkpoint/power-loss behavior, current/ADC, deceleration,
@@ -110,7 +154,6 @@ validation from earlier bench results.
 | Height calibration/results | Two-point low/high jog + measured heights is specified. Define completion/cancel, validation and how taught physical bounds affect user height limits. |
 | Timed mode/calibration | No encoder; direction-specific full-travel timing, load/speed/ramp effects, limit switches, reference/recalibration policy remain to decide. |
 | Motor sounds | Event list, tones/duration/level, enable/mute and avoiding movement/heating. |
-| Configurable maximum run time | Range/units/default, manual vs preset scope and deliberately slow motion versus the separate stall guard. Still fixed at 120 s. |
 | Learned calibration overrides/Restore | Persist learned vs active scale/travel/times, restoration and reference invalidation policy. Manual scale edit already works. |
 | Limit switches/protection | Wiring/polarity, missing/faulty switches, direction-dependent inhibit/recovery; relay/diode and TVS hardware backlog remains. |
 | Current-limit-specific UI response | Reset now exists; any additional response/retry/reversal policy still needs agreement. No automatic retry is added. |
@@ -137,3 +180,11 @@ in sync with subsequent hardware results.
    reset. Correct the cause before re-commanding; do not force stalls for testing.
 6. Record actual hardware outcomes here and in PROJECT_HANDOVER.md. Resume envelope
    design only after the user's current-shape measurements; do not ask timing now.
+
+Additional bench checks for this refinement: verify type/time right-edge alignment,
+row centring, ENCODER/MAN display, absent Current sensing entry and swapped Mode/
+Current envelope. Save/reboot a suitable short preset time, check timeout stops
+and requires acknowledgement; restore a suitable operating value afterward.
+Verify manual holds retain their previous scope and that a successful Reset hides
+before release, with no movement until a fresh command. Check existing palette,
+calibration, height and directions survive version-14 migration.
