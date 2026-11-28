@@ -263,6 +263,24 @@ int main(void){
     loaded.max_run_seconds=3601;assert(!TouchCal_SaveSettings(&cal,&loaded));
     assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==3600);
 
+    /* Version 14 uses only the 52-byte prefix. Ignore all twelve old padding
+       bytes, rather than inventing a ramp, physical bounds or learned scale. */
+    uint8_t v14[128];memcpy(v14,v13,128);version=14;memcpy(v14+4,&version,4);
+    previous.max_run_seconds=3600;previous.run_reserved=0;
+    memcpy(v14+48,&previous,52);memset(v14+100,0xa5,12);
+    crc=record_crc(v14,112);memcpy(v14+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v14,128);
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==3600&&!loaded.ramp_up_ds&&
+           !loaded.cal_valid&&!loaded.scale_manual&&!loaded.learned_scale_centi&&
+           loaded.min_pwm_pct==25&&loaded.height_saved&&loaded.saved_height_centi_cm==9000);
+    assert(Settings_Teach(&loaded,0,180,18000));loaded.ramp_up_ds=50;
+    assert(TouchCal_SaveSettings(&cal,&loaded));
+    assert(TouchCal_LoadSettings(&s)&&s.ramp_up_ds==50&&s.cal_valid&&s.learned_scale_centi==10000&&
+           s.cal_low_cm==0&&s.cal_high_cm==180&&!s.scale_manual);
+    assert(Settings_Set(&s,SET_ENCODER_SCALE,20000)&&TouchCal_SaveSettings(&cal,&s));
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.scale_manual&&loaded.learned_scale_centi==10000&&loaded.counts_per_cm_centi==20000);
+    assert(Settings_RestoreScale(&loaded)&&TouchCal_SaveSettings(&cal,&loaded));
+    assert(TouchCal_LoadSettings(&s)&&!s.scale_manual&&s.counts_per_cm_centi==10000&&s.ramp_up_ds==50);
+
     /* Touch navigation is now exercised by test_layered_hmi.py. Preserve all
        storage/range/migration cases above and interruption/rollover cases below. */
     assert(TouchCal_LoadSettings(&loaded));

@@ -98,18 +98,17 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 14U
+#define CONFIG_VERSION 15U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
     uint32_t magic, version, width, height, orientation, reserved;
     TouchCalibration cal;
     DeviceSettings settings;
-    uint8_t padding[12];
     uint32_t crc, reserved2;
     uint64_t commit;
 } ConfigRecord;
-_Static_assert(sizeof(DeviceSettings) == 52, "Settings storage layout changed");
+_Static_assert(sizeof(DeviceSettings) == 64, "Settings storage layout changed");
 _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, colour_index) == 20 &&
                offsetof(DeviceSettings, saver_seconds) == 24 &&
@@ -121,7 +120,9 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, decel_distance_mm) == 44 &&
                offsetof(DeviceSettings, min_pwm_pct) == 46 &&
                offsetof(DeviceSettings, max_run_seconds) == 48 &&
-               offsetof(DeviceSettings, run_reserved) == 50, "Legacy settings prefix changed");
+               offsetof(DeviceSettings, run_reserved) == 50 &&
+               offsetof(DeviceSettings, ramp_up_ds) == 52 &&
+               offsetof(DeviceSettings, learned_scale_centi) == 60, "Legacy settings prefix changed");
 _Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
 _Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
 
@@ -241,6 +242,12 @@ static bool latest_config(ConfigRecord *record)
             /* Old record padding must never become an arbitrary timeout. */
             record->settings.max_run_seconds = 120;
             record->settings.run_reserved = 0;
+        }
+        if (record->version < 15U) {
+            record->settings.ramp_up_ds=0;
+            record->settings.cal_low_cm=record->settings.cal_high_cm=0;
+            record->settings.cal_valid=record->settings.scale_manual=0;
+            record->settings.learned_scale_centi=0;
         }
         if (Settings_Error(&record->settings) == NULL) return true;
     }

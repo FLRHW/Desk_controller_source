@@ -48,8 +48,14 @@ typedef struct {
    It samples current every 20 ms. Configured limits trip; they do not regulate PWM. */
 void Motor_Configure(const DeviceSettings *settings);
 void Motor_Service(void);
+/* Explicit held-jog calibration mode: ignores soft position bounds only.
+   Caller must invalidate the persisted height before entering, and always exit. */
+bool Motor_BeginTeach(void);
+void Motor_EndTeach(void);
 bool Motor_SetHeight(unsigned cm); /* Operator-measured reference within min/max. */
 bool Motor_RestoreHeight(int32_t centi_cm); /* Stopped NVM checkpoint, including small overtravel. */
+/* Anchor a taught position without losing encoder edges during flash writes. */
+bool Motor_RestoreHeightAt(int32_t centi_cm, int64_t count, uint32_t epoch);
 const char *Motor_MoveError(unsigned cm); /* NULL if start conditions are met. */
 bool Motor_GetHeight(int32_t *centi_cm);
 bool Motor_MoveTo(unsigned cm);

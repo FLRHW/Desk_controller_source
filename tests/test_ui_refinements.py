@@ -15,12 +15,13 @@ static void glyph(uint16_t x,uint16_t y,const char *s){
  if(view==1&&(!strcmp(s,"STARS")||!strcmp(s,"60"))){assert(x+strlen(s)*11==232);assert(y==54||y==130);++saver_checks;}
  if(view==2&&(!strcmp(s,"MINIMUM HEIGHT")||!strcmp(s,"MAXIMUM HEIGHT"))){assert(y==54||y==130);++limit_checks;}
  if(view==3){
-  if(!strcmp(s,"ENCODER")){assert(x==14&&y==42);++override_checks;}
-  if(!strncmp(s,"MAN ",4)){assert(x+strlen(s)*11==232&&y==67);assert(!strcmp(s,"MAN 1000000.00"));++override_checks;}
+  if(!strcmp(s,"ENCODER")){assert(x==14&&y==54);++override_checks;}
+  if(!strcmp(s,"MAN")){assert(x+strlen(s)*11==232&&y==42);++override_checks;}
+  if(!strcmp(s,"1000000.00")){assert(x+strlen(s)*11==232&&y==67);++override_checks;}
   if(!strcmp(s,"RESTORE CAL")){assert(y==118);++override_checks;}
-  if(!strcmp(s,"NOT IMPLEMENTED")){assert(y==143);++override_checks;}
+  if(!strcmp(s,"PLANNED")){assert(y==143);++override_checks;}
  }
- if(view==4&&(!strcmp(s,"MOTOR TEST")||!strcmp(s,"ENCODER INPUTS")||!strcmp(s,"FAULT / RESET"))){assert(y==54||y==130);++diagnostic_checks;}
+ if(view==4&&(!strcmp(s,"MOTOR TEST")||!strcmp(s,"ENCODER TEST")||!strcmp(s,"FAULT / RESET"))){assert(y==54||y==130);++diagnostic_checks;}
  if(view==5){if(!strcmp(s,"CURRENT")){assert(x<154&&y==118);++envelope_checks;}if(!strcmp(s,"ENVELOPE")){assert(x<154&&y==143);++envelope_checks;}if(!strcmp(s,"MODE")){assert(x>=166&&y==130);++envelope_checks;}}
 }
 static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=menu_test=0;point_override=point;pressed_override=pressed;glyph_override=glyph;
@@ -33,7 +34,7 @@ int main(void){
  uint16_t raw[3][2];TouchCalibration cal;for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);assert(TouchCal_Build(&cal,raw,target));
  DeviceSettings cfg,loaded;Settings_Default(&cfg);cfg.saver_type=3;assert(Settings_Set(&cfg,SET_ENCODER_SCALE,100000000));assert(TouchCal_SaveSettings(&cal,&cfg));
  reset();tap(20,20);tap(240,64);tap(60,140);tap(260,217);run();assert(saver_checks>=2);
- reset();motion();tap(150,217);tap(60,64);tap(40,217);tap(60,140);tap(40,217);tap(240,140);tap(150,217);tap(260,217);run();assert(limit_checks>=2&&override_checks>=4&&diagnostic_checks>=3&&envelope_checks>=3);
+ reset();motion();tap(150,217);tap(60,64);tap(40,217);tap(60,140);tap(40,217);tap(240,140);tap(260,217);run();assert(limit_checks>=2&&override_checks>=4&&diagnostic_checks>=3&&envelope_checks>=3);
  /* Saved, cancelled and rejected max-runtime edits use the normal keypad. */
  reset();motion();tap(150,217);tap(240,64);tap(277,134);tap(199,95);tap(199,134);tap(121,212);tap(121,212);tap(277,173);tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==3600);
  reset();motion();tap(150,217);tap(240,64);tap(43,95);tap(277,173);tap(40,217);tap(40,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==3600);

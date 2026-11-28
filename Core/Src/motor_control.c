@@ -10,11 +10,11 @@ static volatile MotorFault fault;
 static MotorDirection requested, active, previous;
 static unsigned duty, applied_duty;
 static uint32_t renewed_at, stopped_at, prepared_at;
-static bool supervised, over_current;
+static bool supervised, over_current, teaching;
 static volatile bool height_valid, moving_to;
 static DeviceSettings config;
 static volatile uint32_t service_at, current_at;
-static uint32_t sampled_at, over_at, reference_epoch;
+static uint32_t sampled_at, over_at, reference_epoch, teaching_epoch;
 static int64_t reference_count, low_count, high_count, target_count, progress_count;
 static int32_t reference_height;
 static uint32_t move_at, progress_at;
@@ -40,6 +40,13 @@ static unsigned preset_duty(int64_t count)
     unsigned floor = config.min_pwm_pct < preset_cruise_duty ? config.min_pwm_pct : preset_cruise_duty;
     return floor + (unsigned)((remaining * (preset_cruise_duty - floor) + decel_counts - 1U) / decel_counts);
 }
+static unsigned ramp_duty(unsigned requested_duty, uint32_t now)
+{
+    uint32_t span=(uint32_t)config.ramp_up_ds*100U;
+    uint32_t elapsed=(uint32_t)(now-prepared_at);
+    elapsed=elapsed>MOTOR_SETUP_MS?elapsed-MOTOR_SETUP_MS:0;
+    return !span || elapsed>=span ? requested_duty : (unsigned)((uint32_t)requested_duty*elapsed/span);
+}
 static void trip(MotorFault reason, uint32_t now);
 static bool position_sample(EncoderSnapshot *e);
 static void supervise_tick(uint32_t now);
@@ -60,7 +67,7 @@ void Motor_Init(void)
     uint32_t key = MotorIO_Lock();
     initialized = false;
     direction_reversed = false; current_ready = false;
-    supervised = height_valid = moving_to = over_current = false;
+    supervised = height_valid = moving_to = over_current = teaching = false;
     requested = active = previous = MOTOR_STOP;
     duty = applied_duty = 0;
     renewed_at = stopped_at = prepared_at = MotorIO_Millis();
@@ -190,8 +197,11 @@ void Motor_Tick1ms(uint32_t now)
         return;
     }
     if ((uint32_t)(now - prepared_at) >= MOTOR_SETUP_MS) {
-        MotorIO_PWM(duty);
-        applied_duty = duty;
+        unsigned output=ramp_duty(moving_to?preset_cruise_duty:duty,now);
+        if (moving_to && output>duty) output=duty; /* Approach curve has priority. */
+        if (output && !applied_duty) current_at=now;
+        if (output || applied_duty) MotorIO_PWM(output);
+        applied_duty = output;
         state = active == MOTOR_RAISE ? MOTOR_RAISING : MOTOR_LOWERING;
     }
 }
@@ -259,10 +269,25 @@ static bool position_sample(EncoderSnapshot *e)
     return true;
 }
 
+bool Motor_BeginTeach(void)
+{
+    Motor_Stop();
+    uint32_t key=MotorIO_Lock();
+    EncoderSnapshot e; Encoder_Read(&e);
+    bool ok=initialized && supervised && current_ready && !fault && e.ready && !e.fault;
+    if (ok) { teaching=true; teaching_epoch=e.epoch; height_valid=false; }
+    MotorIO_Unlock(key); return ok;
+}
+void Motor_EndTeach(void)
+{
+    Motor_Stop(); uint32_t key=MotorIO_Lock(); teaching=false; height_valid=false; MotorIO_Unlock(key);
+}
+
 void Motor_Configure(const DeviceSettings *settings)
 {
     Motor_Stop();
     uint32_t key = MotorIO_Lock();
+    teaching=false;
     if (!settings || Settings_Error(settings)) {
         supervised = true; height_valid = false;
         trip(MOTOR_FAULT_EMERGENCY, MotorIO_Millis());
@@ -280,20 +305,27 @@ void Motor_Configure(const DeviceSettings *settings)
     MotorIO_Unlock(key);
 }
 
-bool Motor_RestoreHeight(int32_t centi_cm)
+bool Motor_RestoreHeightAt(int32_t centi_cm, int64_t count, uint32_t epoch)
 {
     uint32_t key = MotorIO_Lock();
     EncoderSnapshot e; Encoder_Read(&e);
     bool valid = supervised && state == MOTOR_STOPPED && requested == MOTOR_STOP &&
-        config.counts_configured && centi_cm >= -18000 && centi_cm <= 36000 &&
+        !teaching && config.counts_configured && e.epoch==epoch && count > INT64_MIN+2000000000LL &&
+        count < INT64_MAX-2000000000LL && centi_cm >= -18000 && centi_cm <= 36000 &&
         e.ready && !e.fault && e.counts > INT64_MIN + 2000000000LL && e.counts < INT64_MAX - 2000000000LL;
     if (valid) {
-        reference_count = e.counts; reference_epoch = e.epoch; reference_height = centi_cm;
-        low_count = e.counts + ((int64_t)config.min_cm * 100 - centi_cm) * config.counts_per_cm_centi / 10000;
-        high_count = e.counts + ((int64_t)config.max_cm * 100 - centi_cm) * config.counts_per_cm_centi / 10000;
+        reference_count = count; reference_epoch = epoch; reference_height = centi_cm;
+        low_count = count + ((int64_t)config.min_cm * 100 - centi_cm) * config.counts_per_cm_centi / 10000;
+        high_count = count + ((int64_t)config.max_cm * 100 - centi_cm) * config.counts_per_cm_centi / 10000;
         height_valid = true;
     }
     MotorIO_Unlock(key); return valid;
+}
+
+bool Motor_RestoreHeight(int32_t centi_cm)
+{
+    EncoderSnapshot e; Encoder_Read(&e);
+    return Motor_RestoreHeightAt(centi_cm,e.counts,e.epoch);
 }
 
 bool Motor_SetHeight(unsigned cm)
@@ -320,6 +352,7 @@ bool Motor_GetHeight(int32_t *centi_cm)
 static const char *move_error(unsigned cm, EncoderSnapshot *e)
 {
     if (!supervised) return "MOTOR NOT READY";
+    if (teaching) return "CALIBRATION ACTIVE";
     if (fault != MOTOR_FAULT_NONE) return Motor_FaultText();
     if (state != MOTOR_STOPPED || requested != MOTOR_STOP) return "MOTOR IS BUSY";
     if (!config.counts_configured) return "SET ENC SCALE";
@@ -379,11 +412,16 @@ static void supervise_tick(uint32_t now)
     if ((uint32_t)(now - service_at) >= MOTOR_COMMAND_LEASE_MS) {
         trip(MOTOR_FAULT_TIMEOUT, now); return;
     }
-    if ((state == MOTOR_RAISING || state == MOTOR_LOWERING) &&
+    if ((state == MOTOR_RAISING || state == MOTOR_LOWERING) && applied_duty &&
         (uint32_t)(now - current_at) >= MOTOR_CURRENT_STALE_MS) {
         trip(MOTOR_FAULT_SENSE, now); return;
     }
     EncoderSnapshot e;
+    if (teaching) {
+        Encoder_Read(&e);
+        if (!e.ready || e.fault || e.epoch!=teaching_epoch) trip(MOTOR_FAULT_ENCODER,now);
+        return;
+    }
     bool had_reference = height_valid;
     bool position = position_sample(&e);
     if ((moving_to || had_reference) && !position) { trip(MOTOR_FAULT_ENCODER, now); return; }
@@ -410,7 +448,10 @@ static void supervise_tick(uint32_t now)
         (target_direction == MOTOR_LOWER && e.counts > progress_count + wrong)) {
         height_valid = false; trip(MOTOR_FAULT_WRONG_DIRECTION, now); return;
     }
-    if ((state == MOTOR_RAISING || state == MOTOR_LOWERING) && (uint32_t)(now - progress_at) >= MOTOR_NO_PROGRESS_MS)
+    uint32_t ramp_ms=(uint32_t)config.ramp_up_ds*100U;
+    bool ramping = (uint32_t)(now-prepared_at) < ramp_ms+MOTOR_SETUP_MS;
+    if (ramping) progress_at=now;
+    if (!ramping && (state == MOTOR_RAISING || state == MOTOR_LOWERING) && (uint32_t)(now - progress_at) >= MOTOR_NO_PROGRESS_MS)
         trip(MOTOR_FAULT_STALL, now);
 }
 

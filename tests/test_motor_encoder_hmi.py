@@ -47,7 +47,7 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
         int64_t value=strtoll(s,NULL,10);
         if(!reverse_encoder && value<shown_count)++zero_drops;
         shown_count=value;
-        assert(x>=88 && x+strlen(s)*11==308);
+        assert(x==110 && x+strlen(s)*11<=308);
     }
     if(force_block && !blocked && motor_output && tick>=3400){
         blocked=true;HAL_Delay(100);assert(!motor_output && Motor_GetFault()==MOTOR_FAULT_TIMEOUT);

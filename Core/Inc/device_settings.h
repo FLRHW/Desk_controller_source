@@ -30,11 +30,15 @@ typedef struct {
     uint8_t decel_reserved;
     uint16_t max_run_seconds; /* Presets only: 1..3600 s; default 120. */
     uint16_t run_reserved;
+    uint16_t ramp_up_ds; /* 0..50 tenths of a second, zero disables. */
+    uint16_t cal_low_cm, cal_high_cm;
+    uint8_t cal_valid, scale_manual;
+    uint32_t learned_scale_centi;
 } DeviceSettings;
 
 typedef enum {
     SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_ENCODER_SCALE, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
-    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_MAX_RUN_TIME, SET_COUNT
+    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_MAX_RUN_TIME, SET_RAMP_UP, SET_COUNT
 } SettingField;
 
 typedef enum { THEME_BOXES, THEME_TEXT, THEME_HIGHLIGHT, THEME_VALUES, THEME_ROLES } ThemeRole;
@@ -49,6 +53,9 @@ bool Settings_Set(DeviceSettings *s, SettingField field, uint32_t value);
 bool Settings_Parse(SettingField field, const char *text, uint32_t *value);
 /* Accept only a valid value or a partial decimal that can become one. */
 bool Settings_InputAllowed(SettingField field, const char *text);
+/* Compute from decoded counts, never multiply x4 again. Does not change limits/presets. */
+bool Settings_Teach(DeviceSettings *s, unsigned low, unsigned high, int64_t delta);
+bool Settings_RestoreScale(DeviceSettings *s);
 unsigned Settings_Decimals(SettingField field);
 void Settings_Format(SettingField field, uint32_t value, char text[SETTINGS_TEXT_CAPACITY]);
 #endif
