@@ -23,6 +23,8 @@ has been agreed. Keep this list and the handover documents current as work advan
 
 | UI-06 | Firmware / calibration display | Remove value flicker during height calibration | User reports numeric values flicker while labels/text remain stable. Fix in the next firmware revision. Inspect repeated value-area clears/redraws; cache unchanged values and update changed glyphs without a visible blank, while preserving fresh-touch polling and motion protection. Exact flashed SHA not supplied; root cause not yet verified. | Reported on hardware; fix planned |
 
+| UI-07 | Firmware / calibration review | Show entered endpoint heights alongside counts/cm | Next revision: review must show measured Low and High heights entered by the user before Save. Make configured Min/Max and the relevant preset value available when reporting an out-of-limits preset, so physical taught travel and operating limits are distinguishable. User believes Low=73 cm and M1=75 cm but saw M1 OUTSIDE LIMITS. Exact entered/saved values and flashed SHA unconfirmed; current code checks M1 against configured Min/Max, not Low alone. No confirmed validation defect yet. | Reported usability issue; planned |
+
 ## FW-03: two-point height calibration requirements
 
 Specified and subsequently authorized by the user on 2026-11-28. **Implemented and

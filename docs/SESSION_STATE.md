@@ -16,6 +16,14 @@ verified. This observation does not establish calibration accuracy or complete
 hardware validation. This update changes documentation only; no firmware fix or
 new tests/build/CI were run.
 
+Additional next-revision request: calibration review must display the entered Low
+and High heights alongside counts/cm (UI-07), so incorrect entry is visible before
+Save. User believes Low was73 cm and M1 was75 cm, but saw M1 OUTSIDE LIMITS;
+exact entered/saved values and flashed SHA are unconfirmed. Source checks presets
+against configured Min/Max, which remain separate from taught physical travel.
+Expose the applicable configured bounds/preset value when diagnosing this warning.
+No validation bug is confirmed; firmware changes remain deferred with UI-06.
+
 ## Authorized scope and implemented changes
 
 User authorized pending refinements, ramp-up and two-point height calibration.

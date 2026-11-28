@@ -182,6 +182,13 @@ fresh-touch/motion protections. Root cause and fix are not verified. This is a
 hardware observation of one issue, not general calibration/ramp validation.
 Documentation recorded now; firmware correction deferred to the next revision.
 
+Calibration review follow-up: show entered Low/High heights alongside learned
+counts/cm before Save (UI-07, next revision). User believes Low=73 cm and M1=75 cm
+yet saw M1 OUTSIDE LIMITS. This warning compares M1 to configured Min/Max; teaching
+does not automatically replace those limits. Entered/saved values and flashed SHA
+are unconfirmed. Display validation context without conflating physical travel
+with configured height limits; no confirmed validation defect or fix yet.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,
