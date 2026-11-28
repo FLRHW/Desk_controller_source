@@ -6,7 +6,17 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Envelope point selection tiles
+## Latest update: Screensaver type tiles
+
+UI / Screensaver / Type now shows Blank/Bounce on the top row and Rain/Stars on
+the bottom, using four shared 150-by-64 tiles on one page. Existing highlight and
+Back/OK draft behavior retained, with no Next or 1/1. Choice pagination accounts
+for four-tile pages while other pickers keep their existing layout. Syntax and
+89-state DOM/geometry checks passed, plus all option positions/selection, cancel,
+acceptance and clean/dirty page-marker checks. Firmware/NVM unchanged; no hardware
+or browser screenshot validation. Envelope point 3 clarification remains pending.
+
+## Previous update: Envelope point selection tiles
 
 Raise and Lower envelope now open a single three-box page: Point 1 top-left,
 Point 2 top-right, Point 3 bottom-left. Each point opens its own input page with

@@ -330,3 +330,9 @@ Point 1 top-left, Point 2 top-right, Point 3 bottom-left. Selecting a point open
 its input page. Points 1/2 have Current/Time; point 3 retains Steady current only
 from the original requirement pending clarification of the latest "each point"
 wording. No timing/interpolation policy is chosen. Preview only, firmware unchanged.
+
+
+Screensaver type layout, 2026-11-28: one 2-by-2 choice page, Blank top-left,
+Bounce top-right, Rain bottom-left, Stars bottom-right. Preserve selection
+highlight and Back/OK semantics, omit pagination on this single page, retain
+unsaved marker. Preview only; firmware screensavers are unchanged.

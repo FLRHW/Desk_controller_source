@@ -16,6 +16,14 @@ The user now requests the full UI structure rendered for approval before changin
 firmware. The screens, subgroup/field order and editing flows below remain a
 proposal awaiting that review; these approvals do not authorize firmware changes.
 
+## Screensaver type picker
+
+UI / Screensaver / Type shows all four choices on one page with the shared
+150-by-64 tile geometry: Blank top-left, Bounce top-right, Rain bottom-left,
+Stars bottom-right. Selection is indicated with the existing highlight; Back
+cancels the local choice and OK accepts it into the settings draft. No Next or
+1/1 indicator; unsaved asterisk remains independent of pagination.
+
 ## Page indicators and unsaved changes
 
 User approves retaining the asterisk (*) for unsaved settings changes. Single-page
