@@ -6,7 +6,22 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). The latest update adds backlog documentation only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: backlog only
+## Latest update: design/backlog only
+
+Added FW-06 for encoder-free operation: time-based height/preset estimation,
+limit-switch travel protection, full-travel timing calibration and possible
+occasional recalibration prompts. Timing/model/mode/protection policies remain
+unresolved; this adds a thirteenth backlog item. Existing firmware still requires
+encoder/reference feedback for automatic presets.
+
+The user asked to decide a layered settings UI before further firmware changes.
+UI_MENU_PROPOSAL.md records their UI / Calibration / Motion parameters concept
+and a draft fourth Diagnostics group, large touch areas, subgroups, CAL / USER
+OVERRIDE source badges, explicit Override/Restore and separate physical versus
+operating limits. This is a proposal awaiting agreement, not implemented or
+approved. UI-01 links it. No code, NVM format, hardware or protection change made;
+only documentation content/diff checked, with no manually triggered tests/CI.
+
 
 Refined FW-03 with the user's two-point height calibration requirements: use
 Lower/Raise controls to position at the lowest limit and enter measured height;
@@ -14,8 +29,8 @@ repeat at the highest position, sampling stopped encoder counts at both. Derive
 counts/cm from abs(count difference) / height difference and establish absolute
 height. Full flow/formulas and pending design choices are in BACKLOG.md. The user
 explicitly requested documentation only, not implementation. No wizard, NVM format,
-limit policy or encoder-direction behaviour changed. The twelve backlog entries
-remain planned; this refines FW-03 rather than adding a thirteenth entry.
+limit policy or encoder-direction behaviour changed. That earlier update refined FW-03 rather than adding an item; the subsequent
+FW-06 request brings the current total to thirteen.
 
 
 Added four user-reported latest-revision issues to [BACKLOG.md](BACKLOG.md):
@@ -29,7 +44,7 @@ Added four user-reported latest-revision issues to [BACKLOG.md](BACKLOG.md):
 - FW-05: make maximum run time configurable for deliberately slow travel. Current
   source hard-codes presets to 120 s; separately review the 1-s progress guard.
 
-There are now twelve backlog entries, including prior firmware/UI/hardware work
+The four reported issues brought the earlier total to twelve, including firmware/UI/hardware work
 and motor-generated beeps. All remain planned; none of these fixes is implemented.
 The user reported these on the latest revision, without an exact flashed commit.
 Source inspection confirms stopped-only main-height drawing, a separate preset

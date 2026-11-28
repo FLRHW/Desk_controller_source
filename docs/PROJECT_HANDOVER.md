@@ -226,3 +226,16 @@ establishes absolute height. BACKLOG.md records the exact flow and pending input
 polarity, persistence and commissioning-limit decisions. Updating user Min/Max
 settings from these taught physical limits has not been specified. No calibration
 wizard or automatic end-stop seeking has been implemented or authorized yet.
+
+
+On 2026-11-28 the user added FW-06: encoder-free operation using timing for height/
+preset estimation, end-of-travel switches for travel protection, and full-travel
+calibration with possible occasional recalibration prompts. Model, direction-
+specific times, mode selection and protection interactions are pending design.
+The user then requested UI agreement before any more firmware changes: layered
+UI / Calibration / Motion parameters groups, with calibration-derived overrides
+clearly highlighted. [UI_MENU_PROPOSAL.md](UI_MENU_PROPOSAL.md) records a draft
+four-category layout (Diagnostics is an assistant proposal, not approved), grouping,
+source badges and explicit override/restore controls. This is not an approved UI
+specification or authorization to implement it. Firmware remains encoder-based;
+no timed mode, new menu or protection policy has been implemented.

@@ -7,7 +7,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |
-| UI-01 | Firmware / UI | Revamp settings menu | Redesign navigation, grouping and layout while retaining readable values and large touch areas. Agree the new flow before implementation. | Planned |
+| UI-01 | Firmware / UI | Revamp settings menu | User proposes layered UI / Calibration / Motion parameters groups, with calibrated-value overrides highlighted. See UI_MENU_PROPOSAL.md for a draft including a proposed Diagnostics group; hierarchy and layouts await agreement before firmware changes. | Planned |
 | FW-01 | Firmware / motor protection | Add current envelope | Define the envelope/profile, how it is configured or acquired, and its intended monitoring/protection behaviour. | Planned |
 | FW-02 | Firmware / motion | Add speed ramp-up | Add configurable acceleration from standstill toward programmed raise/lower duty. Define ramp shape, parameters and interaction with minimum PWM, current limits and existing deceleration. | Planned |
 | HW-01 | Hardware revision | Add TVS diode across motor terminals | Review motor-terminal transient protection and select TVS type, ratings and placement for the reversible drive. Part and implementation are not yet selected. | Planned |
@@ -19,6 +19,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | UI-04 | Firmware / preset UI | Keep the home screen visible during M1/M2/M3 moves | Reported: a preset switches to a completely different screen. Desired: retain the home layout/live height; additional status such as "Moving to M2" is acceptable. Preserve an immediately available movement-cancel action. | Reported / planned |
 | UI-05 | Firmware / fault recovery | Add a Reset button held for 3 seconds | Reported: fault messages request RESET with no on-screen recovery. Desired: display a Reset button; a continuous 3-second hold resets the fault/control state and permits further movement without needing a power cycle. Define eligible faults and checks for persistent causes; keep outputs stopped during reset, retain appropriate settings/reference, and require a fresh movement command rather than resuming the old one. Coordinate with UI-02. | Reported / planned |
 | FW-05 | Firmware / motion settings | Make maximum run time configurable | Reported: run time cannot be configured, limiting deliberately slow travel. Source currently fixes preset run time at 120 s. Add a persisted user setting; agree range, units/default and whether manual motion is included. Review the separate 1-second no-progress guard for intentionally slow movement while retaining independent command/current freshness stops. | Reported / planned |
+| FW-06 | Firmware / operating mode | Support operation without an encoder | Use elapsed travel time to estimate height and move to presets, with limit switches as the requested travel-protection mechanism. Calibrate by moving between both extremes and measuring travel time; consider occasional recalibration prompts. See FW-06 details below. | Planned |
 
 ## FW-03: two-point height calibration requirements
 
@@ -61,6 +62,33 @@ Implementation/design checks to resolve when this item starts:
   Define persistence and confirmation of the completed pair. Decide whether these
   physical taught heights also update the configurable Min/Max height settings;
   that behaviour was not specified by the user and must not be assumed.
+
+## FW-06: encoder-free timed-height operating mode
+
+Requested on 2026-11-28. **Future development only; not implemented.**
+
+- Firmware must be usable with no encoder fitted. Height/preset movement uses
+  elapsed movement time rather than encoder counts; limit switches provide the
+  requested end-of-travel protection. Coordinate switch/relay/diode hardware
+  with HW-02 rather than treating inferred time as a physical end stop.
+- Calibration moves between the lower and upper extremes while measuring travel
+  time. Associate that travel with the physical height span; consider recording
+  separate raising/lowering times. Exact guided/automatic traversal controls and
+  endpoint-height entry are to be designed, not assumed to match FW-03.
+- Estimate intermediate height and time needed for a target from that calibration.
+  Review effects of speed settings, ramp-up/deceleration, load and supply changes
+  on the timing model and its uncertainty; calibration at one duty is not assumed
+  valid for all motion profiles.
+- Consider occasional prompts to repeat full-travel calibration. Trigger/interval,
+  how an endpoint re-establishes the reference, and saved timing/reference data
+  remain to be agreed.
+- Define mode selection and encoder-loss behaviour explicitly. Review mode-specific
+  progress checks (the current 1-s encoder-progress guard cannot be used unchanged)
+  and how existing current/command-freshness safeguards coexist with the requested
+  limit-switch-based protection. This backlog entry does not disable any safeguards.
+
+The UI must accommodate encoder-based and timed height calibration; see
+[UI_MENU_PROPOSAL.md](UI_MENU_PROPOSAL.md). Decide that structure before firmware work.
 
 ## Issue evidence and scope
 
