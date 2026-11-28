@@ -60,6 +60,8 @@ void ILI9341_WaitForIdle(void){}
 /* Run the real controller with a motor I/O seam; hardware GPIO/TIM ordering
    is exercised independently by test_motor_control.py. */
 static bool motor_output;
+static uint8_t physical_limits;
+uint8_t MotorIO_Limits(void){return physical_limits;}
 static MotorDirection motor_direction;
 static unsigned motor_duty, motor_runs, motor_raises, motor_lowers;
 static uint32_t motor_last_off, motor_first_lower;

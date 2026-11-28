@@ -828,8 +828,12 @@ static void format_signed(int64_t value, char text[24])
 
 static void encoder_value(uint16_t y, const char *text, uint16_t colour)
 {
-    ILI9341_FillRect(110, y, 198, 23, ui_background);
-    ILI9341_DrawStringNoDMA(110, y, strlen(text)>18 ? "COUNT OVERFLOW" : text, colour, ui_background);
+    const char *shown=strlen(text)>18?"COUNT OVERFLOW":text;
+    unsigned width=strlen(shown)*CHARWIDTH;
+    /* Each glyph paints its own background: never blank visible digits first.
+       Only erase the unused tail when the new value is shorter. */
+    ILI9341_DrawStringNoDMA(110, y, shown, colour, ui_background);
+    if(width<198)ILI9341_FillRect(110+width,y,198-width,23,ui_background);
 }
 
 enum { TEST_NONE = -1, TEST_BACK, TEST_RAISE, TEST_LOWER, TEST_NEXT, TEST_HEIGHT };
@@ -1067,31 +1071,33 @@ static void encoder_test(DeviceSettings *draft, bool motor_mode)
 static void edit_directions(DeviceSettings *draft)
 {
     Motor_Stop();
-    DeviceSettings local = *draft;
-    while (1) {
+    DeviceSettings local=*draft;
+    while(1) {
         ILI9341_FillScreen(ui_background);
-        ILI9341_DrawStringNoDMA(8, 5, "DIRECTIONS", ui_text, ui_background);
-        for (unsigned row = 0; row < 2; ++row) {
-            uint16_t y = SETTINGS_TOP + row * SETTINGS_PITCH;
-            bool reversed = row ? local.encoder_reversed : local.motor_reversed;
-            ILI9341_DrawRect(4, y, 312, SETTINGS_HEIGHT, 1, ui_box);
-            ILI9341_DrawStringNoDMA(14, y + 20, row ? "ENCODER" : "MOTOR", ui_text, ui_background);
-            const char *value = reversed ? "REVERSED" : "NORMAL";
-            ILI9341_DrawStringNoDMA(304 - strlen(value) * CHARWIDTH, y + 20, value, ui_value, ui_background);
+        ILI9341_DrawStringNoDMA(8,2,"DIRECTIONS",ui_text,ui_background);
+        const char *labels[]={"MOTOR","ENCODER","LIMIT SWAP","SWITCH TYPE"};
+        for(unsigned i=0;i<4;++i) {
+            unsigned x=4+(i%2)*162,y=34+(i/2)*76;
+            const char *value=i==3?(local.limits_nc?"NC":"NO"):
+                (i==0?local.motor_reversed:i==1?local.encoder_reversed:local.limits_swapped)?"REVERSED":"NORMAL";
+            ILI9341_DrawRect(x,y,150,64,1,ui_box);
+            ILI9341_DrawStringNoDMA(x+(150-strlen(labels[i])*CHARWIDTH)/2,y+8,labels[i],ui_text,ui_background);
+            ILI9341_DrawStringNoDMA(x+(150-strlen(value)*CHARWIDTH)/2,y+33,value,ui_value,ui_background);
         }
-        text_button(4, 194, 100, 46, "BACK", ui_box);
-        text_button(216, 194, 100, 46, "OK", ui_box);
-        uint16_t x, y;
-        if (!next_tap(&x, &y)) continue;
-        if (y >= 194 && y < 240) {
-            if (x >= 4 && x < 104) return;
-            if (x >= 216 && x < 316) { *draft = local; return; }
+        text_button(4,194,100,46,"BACK",ui_box);text_button(216,194,100,46,"OK",ui_box);
+        uint16_t x,y;if(!next_tap(&x,&y))continue;
+        if(y>=194&&y<240) {
+            if(x>=4&&x<104)return;
+            if(x>=216&&x<316){*draft=local;return;}
         }
-        if (x < 4 || x >= 316 || y < SETTINGS_TOP) continue;
-        unsigned row = (y - SETTINGS_TOP) / SETTINGS_PITCH;
-        if (row < 2 && (y - SETTINGS_TOP) % SETTINGS_PITCH < SETTINGS_HEIGHT) {
-            if (row) local.encoder_reversed ^= 1;
-            else local.motor_reversed ^= 1;
+        if(x<4||y<34)continue;
+        unsigned col=(x-4)/162,row=(y-34)/76;
+        if(col>=2||row>=2||(x-4)%162>=150||(y-34)%76>=64)continue;
+        switch(row*2+col){
+        case 0:local.motor_reversed^=1;break;
+        case 1:local.encoder_reversed^=1;break;
+        case 2:local.limits_swapped^=1;break;
+        case 3:local.limits_nc^=1;break;
         }
     }
 }
@@ -1105,7 +1111,7 @@ typedef enum {
 } MenuPage;
 typedef enum { ITEM_PAGE, ITEM_FIELD, ITEM_COLOUR, ITEM_THEME, ITEM_SAVER_TYPE,
     ITEM_DIRECTIONS, ITEM_MODE, ITEM_TOUCH, ITEM_HEIGHT, ITEM_MOTOR,
-    ITEM_ENCODER, ITEM_TEACH, ITEM_RESULTS, ITEM_RESTORE, ITEM_UNFINISHED, ITEM_SCALE, ITEM_FAULT } MenuAction;
+    ITEM_EMPTY, ITEM_SWITCHES, ITEM_ENCODER, ITEM_TEACH, ITEM_RESULTS, ITEM_RESTORE, ITEM_UNFINISHED, ITEM_SCALE, ITEM_FAULT } MenuAction;
 typedef struct { const char *label; MenuAction action; unsigned value; } MenuItem;
 #define LINK(label,page) {label,ITEM_PAGE,page}
 #define FIELD(label,field) {label,ITEM_FIELD,field}
@@ -1114,19 +1120,19 @@ static const MenuItem root_items[] = {LINK("HEIGHT PRESETS",PAGE_PRESETS),LINK("
 static const MenuItem ui_items[] = {LINK("COLOURS",PAGE_COLOURS),{"THEME",ITEM_THEME,0},LINK("SCREENSAVER",PAGE_SAVER),PLANNED("SOUNDS")};
 static const MenuItem preset_items[] = {FIELD("M1",SET_M1),FIELD("M2",SET_M2),FIELD("M3",SET_M3)};
 static const MenuItem colour_items[] = {{"BOXES",ITEM_COLOUR,THEME_BOXES},{"TEXT",ITEM_COLOUR,THEME_TEXT},{"HIGHLIGHTS",ITEM_COLOUR,THEME_HIGHLIGHT},{"VALUES",ITEM_COLOUR,THEME_VALUES}};
-static const MenuItem calibration_items[] = {{"HEIGHT",ITEM_TEACH,0},{"TOUCH SCREEN",ITEM_TOUCH,0},{"CURRENT HEIGHT",ITEM_HEIGHT,0},{"RESULTS",ITEM_RESULTS,0}};
+static const MenuItem calibration_items[] = {{"HEIGHT",ITEM_TEACH,0},{"TOUCH SCREEN",ITEM_TOUCH,0},{"",ITEM_EMPTY,0},{"RESULTS",ITEM_RESULTS,0}};
 static const MenuItem motion_items[] = {LINK("SPEED PROFILE",PAGE_SPEED),{"DIRECTIONS",ITEM_DIRECTIONS,0},LINK("CURRENT ENVELOPE",PAGE_ENVELOPE),{"MODE",ITEM_MODE,0},LINK("HEIGHT LIMITS",PAGE_LIMITS),FIELD("MAX RUN TIME",SET_MAX_RUN_TIME),LINK("CALIBRATION OVERRIDES",PAGE_OVERRIDES),LINK("DIAGNOSTICS",PAGE_DIAGNOSTICS)};
 static const MenuItem speed_items[] = {FIELD("LOWER SPEED",SET_LOWER),FIELD("RAISE SPEED",SET_RAISE),FIELD("RAMP UP TIME",SET_RAMP_UP),LINK("DECELERATION",PAGE_DECEL)};
 static const MenuItem decel_items[] = {FIELD("DISTANCE",SET_DECEL_DISTANCE),FIELD("MINIMUM PWM",SET_MIN_PWM)};
 static const MenuItem saver_items[] = {{"TYPE",ITEM_SAVER_TYPE,0},FIELD("TIME",SET_SAVER_TIME)};
-static const MenuItem envelope_items[] = {LINK("RAISE ENVELOPE",PAGE_RAISE_ENV),LINK("LOWER ENVELOPE",PAGE_LOWER_ENV)};
+static const MenuItem envelope_items[] = {LINK("LOWER ENVELOPE",PAGE_LOWER_ENV),LINK("RAISE ENVELOPE",PAGE_RAISE_ENV)};
 static const MenuItem raise_env_items[] = {PLANNED("POINT 1"),PLANNED("POINT 2"),LINK("POINT 3",PAGE_RAISE_P3)};
 static const MenuItem lower_env_items[] = {PLANNED("POINT 1"),PLANNED("POINT 2"),LINK("POINT 3",PAGE_LOWER_P3)};
 static const MenuItem raise_p3_items[] = {FIELD("STEADY CURRENT",SET_RAISE_CURRENT)};
 static const MenuItem lower_p3_items[] = {FIELD("STEADY CURRENT",SET_LOWER_CURRENT)};
 static const MenuItem limit_items[] = {FIELD("MINIMUM HEIGHT",SET_MIN),FIELD("MAXIMUM HEIGHT",SET_MAX)};
-static const MenuItem override_items[] = {{"ENCODER",ITEM_SCALE,0},{"RESTORE CAL",ITEM_RESTORE,0}};
-static const MenuItem diagnostic_items[] = {{"MOTOR TEST",ITEM_MOTOR,0},{"ENCODER TEST",ITEM_ENCODER,0},PLANNED("LIMIT SWITCH"),{"FAULT / RESET",ITEM_FAULT,0}};
+static const MenuItem override_items[] = {{"ENCODER",ITEM_SCALE,0},{"RESTORE CAL",ITEM_RESTORE,0},{"SET CURRENT HEIGHT",ITEM_HEIGHT,0}};
+static const MenuItem diagnostic_items[] = {{"MOTOR TEST",ITEM_MOTOR,0},{"ENCODER TEST",ITEM_ENCODER,0},{"LIMIT SWITCHES",ITEM_SWITCHES,0},{"FAULT / RESET",ITEM_FAULT,0}};
 typedef struct { const char *title; const MenuItem *items; uint8_t count; bool tiles; } MenuDefinition;
 #define MENU(title,items,tiles) {title,items,sizeof(items)/sizeof(items[0]),tiles}
 static const MenuDefinition menu_definitions[PAGE_COUNT] = {
@@ -1188,6 +1194,7 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
     menu_header(menu->title, page, pages, settings_dirty(draft));
     for (unsigned slot = 0, index = page * per_page; slot < per_page && index < menu->count; ++slot, ++index) {
         const MenuItem *item = &menu->items[index];
+        if(item->action==ITEM_EMPTY)continue;
         unsigned x = menu->tiles ? 4 + (slot % 2) * 162 : 4;
         unsigned y = 34 + (menu->tiles ? slot / 2 : slot) * 76;
         ILI9341_DrawRect(x, y, menu->tiles ? 150 : 312, 64, 1, ui_box);
@@ -1206,6 +1213,10 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
             bool planned=item->action==ITEM_UNFINISHED || (item->action==ITEM_RESTORE && !draft->cal_valid);
             bool grouped=planned;
             unsigned top = y + (64 - (grouped ? 2 * CHARHEIGHT + 2 : CHARHEIGHT)) / 2;
+            if(item->action==ITEM_HEIGHT) {
+                ILI9341_DrawStringNoDMA(160-18*CHARWIDTH/2,top,"SET CURRENT HEIGHT",ui_text,ui_background);
+                continue;
+            }
             ILI9341_DrawStringNoDMA(14,top,item->label,ui_text,ui_background);
             if (item->action == ITEM_SCALE) {
                 char number[SETTINGS_TEXT_CAPACITY];
@@ -1385,6 +1396,7 @@ static void teach_height(DeviceSettings *draft)
     bool old_idle=ui_idle_enabled; ui_idle_enabled=false; teaching_view=true;
     EncoderSnapshot points[2]; unsigned heights[2]={0,0},stage=0;
     bool entered=false,redraw=true,finished=false,installed=false;
+    char old_teach_count[24]="",old_teach_height[24]="";
     MotorTestTouch touch={.candidate=TEST_NONE,.origin=TEST_NONE,.action=TEST_NONE};
     uint32_t refreshed=HAL_GetTick()-200U;
     while(!finished) {
@@ -1398,15 +1410,17 @@ static void teach_height(DeviceSettings *draft)
             text_button(4,130,150,58,"LOWER",ui_box); text_button(166,130,150,58,"RAISE",ui_box);
             text_button(4,194,100,46,"CANCEL",ui_box); text_button(110,194,100,46,"NEXT",ui_box);
             text_button(216,194,100,46,"HEIGHT",ui_box);
-            redraw=false; refreshed=HAL_GetTick()-200U;
+            redraw=false; old_teach_count[0]=old_teach_height[0]=0; refreshed=HAL_GetTick()-200U;
         }
         motor_test_poll(&touch);
         if((uint32_t)(HAL_GetTick()-refreshed)>=200U) {
             EncoderSnapshot e; Encoder_Read(&e); char text[24]; format_signed(e.counts,text);
-            encoder_value(28,text,ui_value); motor_test_poll(&touch);
+            if(strcmp(text,old_teach_count)) {encoder_value(28,text,ui_value);strcpy(old_teach_count,text);}
+            motor_test_poll(&touch);
             if(entered && !teach_same(&points[stage]))entered=false;
             if(entered)Settings_Format(SET_MIN,heights[stage],text); else strcpy(text,"NOT SET");
-            encoder_value(53,text,ui_value); refreshed=HAL_GetTick();
+            if(strcmp(text,old_teach_height)) {encoder_value(53,text,ui_value);strcpy(old_teach_height,text);}
+            refreshed=HAL_GetTick();
         }
         if(touch.action!=TEST_NONE) {
             int action=touch.action; touch=(MotorTestTouch){.candidate=TEST_NONE,.origin=TEST_NONE,.action=TEST_NONE};
@@ -1435,22 +1449,34 @@ static void teach_height(DeviceSettings *draft)
                     menu_notice("CAL INVALID","CHECK HEIGHTS / ENC SIGN");
                     entered=false;stage=0;redraw=true;continue;
                 }
-                bool review=true;
+                bool review=true,review_redraw=true;
                 while(review) {
-                    ILI9341_FillScreen(ui_background); menu_header("REVIEW CALIBRATION",0,1,true);
-                    char number[SETTINGS_TEXT_CAPACITY];
-                    Settings_Format(SET_ENCODER_SCALE,candidate.learned_scale_centi,number);
-                    ILI9341_DrawStringNoDMA(8,40,"cnt/cm",ui_text,ui_background);encoder_value(40,number,ui_value);
                     const char *error=Settings_Error(&candidate);
-                    ILI9341_DrawStringNoDMA(8,90,error?error:"LIMITS / PRESETS VALID",error?ui_text:ui_value,ui_background);
-                    ILI9341_DrawStringNoDMA(8,130,"ADJUST LIMITS / PRESETS",ui_text,ui_background);
+                    if(review_redraw) {
+                    ILI9341_FillScreen(ui_background); menu_header("REVIEW CALIBRATION",0,1,true);
+                    char number[SETTINGS_TEXT_CAPACITY],line[28],first[SETTINGS_TEXT_CAPACITY],second[SETTINGS_TEXT_CAPACITY];
+                    Settings_Format(SET_ENCODER_SCALE,candidate.learned_scale_centi,number);
+                    ILI9341_DrawStringNoDMA(8,28,"cnt/cm",ui_text,ui_background);encoder_value(28,number,ui_value);
+                    Settings_Format(SET_MIN,heights[0],first);Settings_Format(SET_MAX,heights[1],second);
+                    strcpy(line,"LOW ");strcat(line,first);strcat(line,"  HIGH ");strcat(line,second);strcat(line," cm");
+                    ILI9341_DrawStringNoDMA(8,55,line,ui_value,ui_background);
+                    Settings_Format(SET_MIN,candidate.min_cm,first);Settings_Format(SET_MAX,candidate.max_cm,second);
+                    strcpy(line,"LIMITS ");strcat(line,first);strcat(line," - ");strcat(line,second);strcat(line," cm");
+                    ILI9341_DrawStringNoDMA(8,82,line,ui_text,ui_background);
+                    strcpy(line,"M1 ");Settings_Format(SET_M1,candidate.memory_cm[0],number);strcat(line,number);
+                    strcat(line," M2 ");Settings_Format(SET_M2,candidate.memory_cm[1],number);strcat(line,number);
+                    strcat(line," M3 ");Settings_Format(SET_M3,candidate.memory_cm[2],number);strcat(line,number);
+                    ILI9341_DrawStringNoDMA(8,109,line,ui_value,ui_background);
+                    ILI9341_DrawStringNoDMA(8,145,error?error:"LIMITS / PRESETS VALID",error?ui_text:ui_value,ui_background);
                     text_button(4,194,100,46,"CANCEL",ui_box);text_button(110,194,100,46,"ADJUST",ui_box);text_button(216,194,100,46,"SAVE",ui_box);
+                    review_redraw=false;
+                    }
                     uint16_t x,y;if(!next_tap(&x,&y))continue;
                     if(y<194 || y>=240)continue;
                     if(x>=4 && x<104) {finished=true;break;}
-                    if(x>=110 && x<210) {teach_adjust(&candidate);continue;}
+                    if(x>=110 && x<210) {teach_adjust(&candidate);review_redraw=true;continue;}
                     if(x>=216 && x<316) {
-                        if(error) {menu_notice("CANNOT SAVE",error);continue;}
+                        if(error) {menu_notice("CANNOT SAVE",error);review_redraw=true;continue;}
                         if(!teach_same(&points[1]) || Motor_GetFault()) {
                             menu_notice("POSITION CHANGED","RETEACH HIGH POSITION");entered=false;redraw=true;break;
                         }
@@ -1484,6 +1510,28 @@ static void teach_height(DeviceSettings *draft)
     *draft=ui_settings; teaching_view=false;ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
 }
 
+static void switch_test(void)
+{
+    Motor_Stop();bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
+    ILI9341_FillScreen(ui_background);menu_header("LIMIT SWITCHES",0,1,false);
+    ILI9341_DrawStringNoDMA(8,30,ui_settings.limits_nc?"CONTACT: NC / OPEN=STOP":"CONTACT: NO / GND=STOP",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(8,62,ui_settings.limits_swapped?"MAPPING: SWAPPED":"MAPPING: NORMAL",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(8,98,"LOWER",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(8,133,"UPPER",ui_text,ui_background);
+    text_button(4,194,100,46,"BACK",ui_box);
+    unsigned old=4;
+    while(1) {
+        unsigned active=Motor_Limits();
+        if(old!=active) {
+            encoder_value(98,active&1?"ACTIVE":"CLEAR",ui_value);
+            encoder_value(133,active&2?"ACTIVE":"CLEAR",ui_value);old=active;
+        }
+        uint16_t x,y;
+        if(next_tap_timed(&x,&y,100)&&x>=4&&x<104&&y>=194&&y<240)break;
+    }
+    ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
+}
+
 static void settings_menu(void)
 {
     Motor_Stop();
@@ -1513,6 +1561,7 @@ static void settings_menu(void)
         unsigned index=pages[depth]*per_page+slot; if (index>=menu->count) continue;
         const MenuItem *item=&menu->items[index];
         switch (item->action) {
+        case ITEM_EMPTY: break;
         case ITEM_PAGE: if (depth+1<sizeof(stack)/sizeof(stack[0])) { stack[++depth]=(MenuPage)item->value; pages[depth]=0; } break;
         case ITEM_FIELD: edit_setting(&draft,(SettingField)item->value); break;
         case ITEM_COLOUR: edit_colour(&draft,(ThemeRole)item->value); break;
@@ -1531,6 +1580,7 @@ static void settings_menu(void)
             break;
         case ITEM_MOTOR: encoder_test(&draft,true); break;
         case ITEM_ENCODER: encoder_test(&draft,false); break;
+        case ITEM_SWITCHES: switch_test(); break;
         case ITEM_SCALE:
             menu_notice("MANUAL ENCODER SCALE","EDIT WILL CLEAR HEIGHT");
             edit_setting(&draft,SET_ENCODER_SCALE); break;

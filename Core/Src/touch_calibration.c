@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 15U
+#define CONFIG_VERSION 16U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 15U
 typedef struct {
@@ -116,6 +116,8 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, text_colour_index) == 28 &&
                offsetof(DeviceSettings, light_mode) == 31 &&
                offsetof(DeviceSettings, motor_reversed) == 32 &&
+               offsetof(DeviceSettings, limits_swapped) == 34 &&
+               offsetof(DeviceSettings, limits_nc) == 35 &&
                offsetof(DeviceSettings, saved_height_centi_cm) == 36 &&
                offsetof(DeviceSettings, decel_distance_mm) == 44 &&
                offsetof(DeviceSettings, min_pwm_pct) == 46 &&
@@ -227,7 +229,7 @@ static bool latest_config(ConfigRecord *record)
         }
         if (record->version < 10U) {
             record->settings.motor_reversed = record->settings.encoder_reversed = 0;
-            record->settings.direction_reserved[0] = record->settings.direction_reserved[1] = 0;
+            record->settings.limits_swapped = record->settings.limits_nc = 0;
         }
         if (record->version < 11U) {
             record->settings.saved_height_centi_cm = 0;
@@ -249,6 +251,7 @@ static bool latest_config(ConfigRecord *record)
             record->settings.cal_valid=record->settings.scale_manual=0;
             record->settings.learned_scale_centi=0;
         }
+        if (record->version < 16U) record->settings.limits_swapped = record->settings.limits_nc = 0;
         if (Settings_Error(&record->settings) == NULL) return true;
     }
     return false;

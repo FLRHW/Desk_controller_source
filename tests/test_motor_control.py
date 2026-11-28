@@ -10,8 +10,9 @@ mock = r'''
 #include <stdint.h>
 #include <stdio.h>
 #include "motor_control.h"
+uint8_t MotorIO_Limits(void);
 #include "encoder.h"
-typedef struct {unsigned id, latch, mode, af, speed;} GPIO_TypeDef;
+typedef struct {unsigned id, latch, mode, af, speed, input;} GPIO_TypeDef;
 typedef struct {unsigned CCR1,ARR,PSC,CNT,mode,polarity;bool enabled,channel,preload;} TIM_TypeDef;
 extern GPIO_TypeDef ga,gb;
 extern TIM_TypeDef tim;
@@ -24,6 +25,11 @@ extern unsigned irq_mask,apb,updates,init_calls;
 #define PWM_Pin (1U<<15)
 #define SEL0_GPIO_Port GPIOA
 #define SEL0_Pin (1U<<1)
+#define BOT_filt_Pin (1U<<9)
+#define TOP_filt_Pin (1U<<10)
+
+#define limit_levels ga.input
+static inline uint32_t LL_GPIO_ReadInputPort(GPIO_TypeDef *p){return p->input;}
 #define INa_GPIO_Port GPIOB
 #define INa_Pin (1U<<5)
 #define INb_GPIO_Port GPIOB
@@ -95,7 +101,11 @@ static void held(MotorDirection dir,unsigned percent,unsigned ms){
 static void off(void){assert(!output() && !ga.latch && !gb.latch);}
 int main(void){
     Motor_ReadStatus(NULL);Motor_Tick1ms(0);Motor_Stop();Motor_EmergencyStop();assert(init_calls==0);
+    limit_levels=BOT_filt_Pin|TOP_filt_Pin;
     Motor_Init();off();assert(Motor_GetState()==MOTOR_STOPPED && !Motor_GetFault());
+    assert(!MotorIO_Limits());limit_levels=TOP_filt_Pin;assert(MotorIO_Limits()==1);
+    limit_levels=BOT_filt_Pin;assert(MotorIO_Limits()==2);limit_levels=0;assert(MotorIO_Limits()==3);
+    limit_levels=BOT_filt_Pin|TOP_filt_Pin;
     assert(tim.ARR==9999 && tim.PSC==0 && tim.mode==6 && tim.preload);
     assert(SystemCoreClock/(tim.ARR+1)==MOTOR_PWM_HZ);
     Motor_Request(MOTOR_RAISE,50);step(1);

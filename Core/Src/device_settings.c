@@ -82,7 +82,7 @@ const char *Settings_Error(const DeviceSettings *s)
     if (s->height_saved > 1 || s->height_dirty > 1 || s->height_reserved[0] || s->height_reserved[1] ||
         s->saved_height_centi_cm < -18000 || s->saved_height_centi_cm > 36000) return "INVALID SAVED HEIGHT";
     if (s->motor_reversed > 1 || s->encoder_reversed > 1 ||
-        s->direction_reserved[0] || s->direction_reserved[1]) return "INVALID DIRECTIONS";
+        s->limits_swapped > 1 || s->limits_nc > 1) return "INVALID DIRECTIONS";
     if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
         s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
     if (s->counts_configured > 1 || s->counts_per_cm_centi < SETTINGS_SCALE_MIN_CENTI ||

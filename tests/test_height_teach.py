@@ -12,6 +12,25 @@ static void held(MotorDirection d,unsigned ms){while(ms--){Motor_Request(d,50);+
 typedef struct {unsigned at,duration,x,y;} Event;
 static Event events[100];static unsigned n,next_at;
 static bool inject_save_failure;
+static int cal_view;static char last_count[24],last_height[24];
+static bool saw_endpoint_summary,saw_limit_summary,saw_preset_summary;
+static void cal_glyph(uint16_t x,uint16_t y,const char *s){
+ if(y==2&&x==8){
+  cal_view=(!strcmp(s,"HEIGHT / LOW")||!strcmp(s,"HEIGHT / HIGH"))?1:!strcmp(s,"REVIEW CALIBRATION")?2:0;
+  last_count[0]=last_height[0]=0;
+ }
+ if(cal_view==1&&x==110&&(y==28||y==53)){
+  char *last=y==28?last_count:last_height;assert(strcmp(last,s));strcpy(last,s);
+ }
+ if(cal_view==2){
+  if(!strcmp(s,"LOW 20  HIGH 150 cm"))saw_endpoint_summary=true;
+  if(!strcmp(s,"LIMITS 20 - 150 cm"))saw_limit_summary=true;
+  if(!strcmp(s,"M1 70 M2 100 M3 120"))saw_preset_summary=true;
+ }
+}
+static void cal_clear(uint16_t x,uint16_t y,uint16_t w,uint16_t h){
+ if(cal_view==1&&x==110&&(y==28||y==53))assert(w!=198); /* No blank-before-value. */
+}
 static bool moving_sim,saw_invalid,saw_results,saw_cal,saw_encoder_test;
 static unsigned jog_calls,entry_count,teach_stage;static bool entry_seen[2];static int64_t entered_counts[2];
 static void tap(unsigned x,unsigned y){events[n++]=(Event){next_at,90,x,y};next_at+=700;}
@@ -77,6 +96,7 @@ int main(void){
  DeviceSettings loaded;assert(TouchCal_LoadSettings(&loaded)&&loaded.cal_valid&&!loaded.scale_manual);
  assert(loaded.cal_low_cm==20&&loaded.cal_high_cm==150&&loaded.min_cm==20&&loaded.max_cm==150);
  assert(saw_invalid&&saw_results&&saw_cal&&entry_count==2&&jog_calls);
+ assert(saw_endpoint_summary&&saw_limit_summary&&saw_preset_summary);
  uint32_t expected=(uint32_t)(((entered_counts[1]-entered_counts[0])*100+65)/130);
  assert(loaded.learned_scale_centi==expected&&loaded.counts_per_cm_centi==expected);
  assert(loaded.height_saved&&!loaded.height_dirty&&loaded.saved_height_centi_cm==15000);
@@ -109,4 +129,8 @@ int main(void){
 if __name__=='__main__':
  source=fixture.replace('int main(void){','int calibration_suite_main(void){')
  source=source.replace('void HAL_Delay(uint32_t ms){','static void simulate(void);\nvoid HAL_Delay(uint32_t ms){').replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;simulate();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
+ source=source.replace('void ILI9341_DrawStringNoDMA(', 'static void cal_glyph(uint16_t,uint16_t,const char*);\nvoid ILI9341_DrawStringNoDMA(')
+ source=source.replace('    if(label_override)label_override(s);','    cal_glyph(x,y,s);\n    if(label_override)label_override(s);')
+ source=source.replace('void ILI9341_FillRect(', 'static void cal_clear(uint16_t,uint16_t,uint16_t,uint16_t);\nvoid ILI9341_FillRect(')
+ source=source.replace('    assert(x+w<=320 && y+h<=240);','    assert(x+w<=320 && y+h<=240);cal_clear(x,y,w,h);')
  run_test(source+extra)

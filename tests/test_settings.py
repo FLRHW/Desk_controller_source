@@ -209,7 +209,7 @@ int main(void){
     previous.light_mode=1;memcpy(v9+48,&previous,32);memset(v9+80,0xa5,32);
     crc=record_crc(v9,112);memcpy(v9+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v9,128);
     assert(TouchCal_LoadSettings(&loaded)&&loaded.light_mode&&!loaded.motor_reversed&&!loaded.encoder_reversed&&
-           !loaded.direction_reserved[0]&&!loaded.direction_reserved[1]&&loaded.counts_configured&&loaded.counts_per_cm_centi==2100000);
+           !loaded.limits_swapped&&!loaded.limits_nc&&loaded.counts_configured&&loaded.counts_per_cm_centi==2100000);
     assert(TouchCal_SaveSettings(&cal,&s));
     loaded=s;loaded.motor_reversed=2;assert(Settings_Error(&loaded));loaded=s;
     loaded.encoder_reversed=2;assert(Settings_Error(&loaded));
@@ -217,7 +217,7 @@ int main(void){
     /* Version 10 has arbitrary padding where saved-height metadata now lives. */
     uint8_t v10[128];memcpy(v10,v9,128);version=10;memcpy(v10+4,&version,4);
     previous.motor_reversed=1;previous.encoder_reversed=1;
-    previous.direction_reserved[0]=previous.direction_reserved[1]=0;
+    previous.limits_swapped=previous.limits_nc=0;
     memcpy(v10+48,&previous,36);memset(v10+84,0xa5,28);
     crc=record_crc(v10,112);memcpy(v10+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v10,128);
     assert(TouchCal_LoadSettings(&loaded)&&loaded.motor_reversed&&loaded.encoder_reversed&&
@@ -280,6 +280,18 @@ int main(void){
     assert(TouchCal_LoadSettings(&loaded)&&loaded.scale_manual&&loaded.learned_scale_centi==10000&&loaded.counts_per_cm_centi==20000);
     assert(Settings_RestoreScale(&loaded)&&TouchCal_SaveSettings(&cal,&loaded));
     assert(TouchCal_LoadSettings(&s)&&!s.scale_manual&&s.counts_per_cm_centi==10000&&s.ramp_up_ds==50);
+
+    /* v15 reserved direction bytes cannot turn into switch settings on upgrade.
+       Preserve ramp/calibration/height and the complete legacy prefix. */
+    uint8_t v15[128];memcpy(v15,v14,128);version=15;memcpy(v15+4,&version,4);
+    DeviceSettings prior=s;prior.limits_swapped=prior.limits_nc=0;
+    memcpy(v15+48,&prior,64);crc=record_crc(v15,112);memcpy(v15+112,&crc,4);
+    memset(flash+128,255,1920);memcpy(flash+128,v15,128);
+    assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&prior,sizeof prior));
+    loaded.limits_swapped=loaded.limits_nc=1;assert(TouchCal_SaveSettings(&cal,&loaded));
+    assert(TouchCal_LoadSettings(&s)&&s.limits_swapped&&s.limits_nc&&s.cal_valid&&s.ramp_up_ds==50);
+    loaded.limits_nc=2;assert(Settings_Error(&loaded));loaded.limits_nc=1;
+    loaded.limits_swapped=2;assert(Settings_Error(&loaded));loaded.limits_swapped=1;
 
     /* Touch navigation is now exercised by test_layered_hmi.py. Preserve all
        storage/range/migration cases above and interruption/rollover cases below. */

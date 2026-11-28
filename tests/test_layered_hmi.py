@@ -26,7 +26,7 @@ static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=men
 }
 static void root(void){tap(20,20);}
 static void motion(void){root();tap(60,140);}
-static void envelope(unsigned lower){motion();tap(60,140);tap(lower?240:60,64);tap(60,140);tap(30,64);}
+static void envelope(unsigned lower){motion();tap(60,140);tap(lower?60:240,64);tap(60,140);tap(30,64);}
 static void palette(unsigned role){root();tap(240,64);tap(60,64);tap(role%2?240:60,role/2?140:64);}
 int main(void){
  flash=mmap((void*)0x0800f000,4096,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);

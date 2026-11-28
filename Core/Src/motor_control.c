@@ -11,6 +11,8 @@ static MotorDirection requested, active, previous;
 static unsigned duty, applied_duty;
 static uint32_t renewed_at, stopped_at, prepared_at;
 static bool supervised, over_current, teaching;
+static uint8_t limit_blocked, limit_filter;
+static uint32_t limit_release_at[2];
 static volatile bool height_valid, moving_to;
 static DeviceSettings config;
 static volatile uint32_t service_at, current_at;
@@ -47,6 +49,41 @@ static unsigned ramp_duty(unsigned requested_duty, uint32_t now)
     elapsed=elapsed>MOTOR_SETUP_MS?elapsed-MOTOR_SETUP_MS:0;
     return !span || elapsed>=span ? requested_duty : (unsigned)((uint32_t)requested_duty*elapsed/span);
 }
+uint8_t Motor_Limits(void)
+{
+    uint8_t physical=MotorIO_Limits();
+    if(config.limits_nc)physical^=3U; /* NC opens GND at the stop; NO closes it. */
+    return config.limits_swapped ? ((physical & 1U)<<1) | ((physical & 2U)>>1) : physical;
+}
+static uint8_t direction_limit(MotorDirection direction)
+{
+    return direction==MOTOR_RAISE?2U:direction==MOTOR_LOWER?1U:0U;
+}
+/* Stop at the first asserted sample. Inactive must stay stable for 20 ms before
+   a released/new command can re-enable that direction. The opposite stays usable. */
+static uint8_t held_limits(uint32_t now)
+{
+    uint8_t active=Motor_Limits();
+    for(unsigned i=0;i<2;++i) {
+        uint8_t bit=1U<<i;
+        if(active & bit) {limit_release_at[i]=now;limit_filter|=bit;}
+        else if(limit_filter & bit) {
+            if((uint32_t)(now-limit_release_at[i])<20U)active|=bit;
+            else limit_filter&=(uint8_t)~bit;
+        }
+    }
+    return active;
+}
+static unsigned limit_approach(unsigned cruise,int64_t count,MotorDirection direction)
+{
+    uint64_t span=((uint64_t)config.decel_distance_mm*config.counts_per_cm_centi+999U)/1000U;
+    if(!span)return cruise;
+    uint64_t remaining=direction==MOTOR_RAISE?(uint64_t)high_count-(uint64_t)count:
+                                               (uint64_t)count-(uint64_t)low_count;
+    if(remaining>=span)return cruise;
+    unsigned floor=config.min_pwm_pct<cruise?config.min_pwm_pct:cruise;
+    return floor+(unsigned)((remaining*(cruise-floor)+span-1U)/span);
+}
 static void trip(MotorFault reason, uint32_t now);
 static bool position_sample(EncoderSnapshot *e);
 static void supervise_tick(uint32_t now);
@@ -71,6 +108,8 @@ void Motor_Init(void)
     requested = active = previous = MOTOR_STOP;
     duty = applied_duty = 0;
     renewed_at = stopped_at = prepared_at = MotorIO_Millis();
+    limit_blocked=limit_filter=0;
+    limit_release_at[0]=limit_release_at[1]=MotorIO_Millis()-20U;
     fault = MotorIO_Init() ? MOTOR_FAULT_NONE : MOTOR_FAULT_CLOCK;
     MotorIO_Off();
     state = fault == MOTOR_FAULT_NONE ? MOTOR_STOPPED : MOTOR_FAULT;
@@ -106,6 +145,7 @@ void Motor_Stop(void)
 void Motor_Release(void)
 {
     uint32_t key = MotorIO_Lock();
+    limit_blocked=0;
     moving_to = false;
     requested = MOTOR_STOP;
     if (initialized) {
@@ -163,7 +203,11 @@ void Motor_Request(MotorDirection direction, unsigned percent)
             requested = MOTOR_STOP;
             stop_at(MotorIO_Millis());
         } else {
-            requested = direction; duty = percent; renewed_at = MotorIO_Millis();
+            uint32_t now=MotorIO_Millis();
+            uint8_t bit=direction_limit(direction);
+            if((held_limits(now)|limit_blocked)&bit) {
+                limit_blocked|=bit;requested=MOTOR_STOP;moving_to=false;stop_at(now);
+            } else {requested = direction; duty = percent; renewed_at = now;}
         }
     }
     MotorIO_Unlock(key);
@@ -172,6 +216,10 @@ void Motor_Request(MotorDirection direction, unsigned percent)
 void Motor_Tick1ms(uint32_t now)
 {
     if (!initialized || fault != MOTOR_FAULT_NONE) return;
+    uint8_t limits=held_limits(now);
+    if(requested!=MOTOR_STOP && (limits & direction_limit(requested))) {
+        limit_blocked|=direction_limit(requested);requested=MOTOR_STOP;moving_to=false;stop_at(now);return;
+    }
     if (requested == MOTOR_STOP) { if (active != MOTOR_STOP) stop_at(now); return; }
     if (supervised) {
         supervise_tick(now);
@@ -199,6 +247,12 @@ void Motor_Tick1ms(uint32_t now)
     if ((uint32_t)(now - prepared_at) >= MOTOR_SETUP_MS) {
         unsigned output=ramp_duty(moving_to?preset_cruise_duty:duty,now);
         if (moving_to && output>duty) output=duty; /* Approach curve has priority. */
+        if(supervised && !teaching && height_valid) {
+            EncoderSnapshot e;
+            if(!position_sample(&e)) {trip(MOTOR_FAULT_ENCODER,now);return;}
+            unsigned approach=limit_approach(moving_to?preset_cruise_duty:duty,e.counts,requested);
+            if(output>approach)output=approach;
+        }
         if (output && !applied_duty) current_at=now;
         if (output || applied_duty) MotorIO_PWM(output);
         applied_duty = output;
@@ -287,7 +341,8 @@ void Motor_Configure(const DeviceSettings *settings)
 {
     Motor_Stop();
     uint32_t key = MotorIO_Lock();
-    teaching=false;
+    teaching=false; limit_blocked=limit_filter=0;
+    limit_release_at[0]=limit_release_at[1]=MotorIO_Millis()-20U;
     if (!settings || Settings_Error(settings)) {
         supervised = true; height_valid = false;
         trip(MOTOR_FAULT_EMERGENCY, MotorIO_Millis());
@@ -365,6 +420,8 @@ static const char *move_error(unsigned cm, EncoderSnapshot *e)
     bool raising = target > e->counts;
     if ((raising && e->counts >= high_count) || (!raising && e->counts <= low_count))
         return "MOVE TOWARD LIMITS";
+    if((held_limits(MotorIO_Millis())|limit_blocked)&direction_limit(raising?MOTOR_RAISE:MOTOR_LOWER))
+        return raising?"UPPER SWITCH ACTIVE":"LOWER SWITCH ACTIVE";
     if (!current_ready) return "ADC NOT READY";
     if (!(raising ? config.raise_pct : config.lower_pct))
         return raising ? "RAISE SPEED IS ZERO" : "LOWER SPEED IS ZERO";
@@ -383,6 +440,7 @@ bool Motor_MoveTo(unsigned cm)
 {
     uint32_t key = MotorIO_Lock();
     EncoderSnapshot e;
+    limit_blocked=0;
     bool valid = move_error(cm, &e) == NULL;
     if (valid) {
         target_count = reference_count + ((int64_t)cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;

@@ -34,6 +34,14 @@ bool MotorIO_Init(void)
     return true;
 }
 
+uint8_t MotorIO_Limits(void)
+{
+    /* External 10k pull-ups and RC filters; report GND level, before NO/NC mapping.
+       One GPIO snapshot samples both inputs without changing their configuration. */
+    uint32_t levels=LL_GPIO_ReadInputPort(GPIOA);
+    return ((levels & BOT_filt_Pin) ? 0U : 1U) | ((levels & TOP_filt_Pin) ? 0U : 2U);
+}
+
 void MotorIO_Off(void)
 {
     if (!ready) return;

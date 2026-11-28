@@ -48,6 +48,8 @@ typedef struct {
    It samples current every 20 ms. Configured limits trip; they do not regulate PWM. */
 void Motor_Configure(const DeviceSettings *settings);
 void Motor_Service(void);
+/* Logical active switches after saved swap: bit0 Lower, bit1 Upper. */
+uint8_t Motor_Limits(void);
 /* Explicit held-jog calibration mode: ignores soft position bounds only.
    Caller must invalidate the persisted height before entering, and always exit. */
 bool Motor_BeginTeach(void);

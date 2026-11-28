@@ -4,6 +4,8 @@
 bool MotorIO_Init(void);
 bool MotorIO_CurrentInit(void);
 bool MotorIO_ReadCurrent(uint16_t *raw, bool *clipped);
+/* Grounded physical BOT/TOP pins: bit0 BOT, bit1 TOP; controller decodes NO/NC. */
+uint8_t MotorIO_Limits(void);
 void MotorIO_Off(void);
 void MotorIO_Direction(MotorDirection direction);
 void MotorIO_PWM(unsigned percent);

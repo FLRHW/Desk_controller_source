@@ -32,17 +32,21 @@ int main(void){
  assert(TouchCal_Build(&cal,raw,target));DeviceSettings s,loaded;Settings_Default(&s);
  assert(TouchCal_SaveSettings(&cal,&s));unsigned writes=programs;
  /* Both local BACK and parent Cancel discard flips, including runtime state. */
- reset();open_direction();tap(30,64);tap(30,140);tap(40,217);tap(40,217);tap(40,217);run_ui();
+ reset();open_direction();tap(30,64);tap(240,64);tap(40,217);tap(40,217);tap(40,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&!loaded.motor_reversed&&!loaded.encoder_reversed&&programs==writes);encoder_step(4);
- reset();open_direction();tap(30,64);tap(30,140);tap(260,217);tap(40,217);tap(40,217);run_ui();
+ reset();open_direction();tap(30,64);tap(240,64);tap(260,217);tap(40,217);tap(40,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&!loaded.motor_reversed&&!loaded.encoder_reversed&&programs==writes);
  /* Check all four combinations after Save and on a following reboot. */
- for(unsigned motor=0;motor<2;++motor)for(unsigned encoder=0;encoder<2;++encoder){
+ for(unsigned motor=0;motor<2;++motor)for(unsigned encoder=0;encoder<2;++encoder)
+ for(unsigned nc=0;nc<2;++nc)for(unsigned swap=0;swap<2;++swap){
   assert(TouchCal_LoadSettings(&loaded));reset();open_direction();
   if(loaded.motor_reversed!=motor)tap(30,64);
-  if(loaded.encoder_reversed!=encoder)tap(30,140);
+  if(loaded.encoder_reversed!=encoder)tap(240,64);
+  if(loaded.limits_swapped!=swap)tap(30,140);
+  if(loaded.limits_nc!=nc)tap(240,140);
+  physical_limits=nc?3:0;
   tap(260,217);tap(260,217);tap(260,50);run_ui();
-  assert(TouchCal_LoadSettings(&loaded)&&loaded.motor_reversed==motor&&loaded.encoder_reversed==encoder);
+  assert(TouchCal_LoadSettings(&loaded)&&loaded.motor_reversed==motor&&loaded.encoder_reversed==encoder&&loaded.limits_swapped==swap&&loaded.limits_nc==nc);
   assert(motor?motor_lowers>0&&motor_raises==0:motor_raises>0&&motor_lowers==0);encoder_step(encoder?-4:4);
   reset();open_direction();tap(40,217);tap(40,217);tap(40,217);tap(260,50);run_ui();
   assert(motor?motor_lowers>0&&motor_raises==0:motor_raises>0&&motor_lowers==0);encoder_step(encoder?-4:4);
