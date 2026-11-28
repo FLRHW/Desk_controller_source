@@ -24,6 +24,21 @@ against configured Min/Max, which remain separate from taught physical travel.
 Expose the applicable configured bounds/preset value when diagnosing this warning.
 No validation bug is confirmed; firmware changes remain deferred with UI-06.
 
+Additional pending refinements (firmware unchanged):
+
+- FW-07: existing deceleration distance/approach minimum PWM should also apply
+  near configured Min/Max height, including held Lower/Raise. Stop at the bound;
+  immediate release/fault stops retained. Apply only toward the approached limit,
+  with a valid position, and combine with startup/preset approach using the lower
+  duty. Teaching's explicit software-bound bypass remains separate.
+- UI-08: move Current height from Calibration to Motion control / Calibration
+  overrides; suggested wording Set current height. Retain the referencing action,
+  immediate NVM save and all learned calibration/limits/preset settings.
+- UI-09: swap directional envelope tiles to Lower left / Raise right, preserving
+  directional current fields and shutdown behavior.
+
+Documentation-only update; no firmware tests/build/CI run for these notes.
+
 ## Authorized scope and implemented changes
 
 User authorized pending refinements, ramp-up and two-point height calibration.

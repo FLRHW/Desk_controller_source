@@ -189,6 +189,16 @@ does not automatically replace those limits. Entered/saved values and flashed SH
 are unconfirmed. Display validation context without conflating physical travel
 with configured height limits; no confirmed validation defect or fix yet.
 
+Further next-revision requests: extend distance deceleration/minimum approach
+PWM to configured height-limit approaches during held Lower/Raise as well as
+presets (FW-07). Bound/release/fault stops override the floor; move-away commands
+are unaffected by the limit behind them. Valid position is required; startup and
+preset approach combine conservatively, teaching retains its explicit bypass.
+Move Current height to Calibration overrides (UI-08; suggested Set current height)
+without changing reference/NVM behavior. Swap current-envelope tiles to Lower
+left / Raise right (UI-09), retaining each direction's settings/protection. These
+are recorded requirements, not implemented or tested firmware changes.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,
