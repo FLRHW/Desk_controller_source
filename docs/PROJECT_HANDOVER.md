@@ -254,5 +254,7 @@ not equivalent to a visual/hardware test. No firmware source or NVM was changed.
 
 Motor test preview correction, 2026-11-28: user requires Lower left / Raise right.
 This is recorded in the preview and UI proposal only. Manual jogs are hold-to-run;
-release stops movement. The redundant explicit Stop is retained until its removal
-is agreed. No firmware behavior changed.
+release stops movement. The user subsequently approved removing the redundant
+Stop: the Motor test footer contains Back only. Home must display "Touch to stop"
+only during automatic M1/M2/M3 moves, not manual Raise/Lower holds or idle. These
+rules are implemented in the preview only. No firmware behavior changed.

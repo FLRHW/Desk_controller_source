@@ -8,12 +8,14 @@ source still matches a63764f8 above. `git log -1` identifies the documentation t
 
 ## Latest update: Motor test preview layout
 
-User requested Lower on the left and Raise on the right in Motor test. Updated
-both button labels and their action positions in the preview. Hold-to-run release
-already stops movement; the explicit Stop remains pending a decision on its
-removal. Firmware is unchanged. Re-ran syntax and the 66-state DOM/geometry check,
-plus a targeted assertion for the button/action positions and release-to-stop.
-No browser screenshot or hardware validation was performed for this correction.
+Motor test retains Lower left / Raise right. User approved removal of the redundant
+Stop button; its footer now contains Back only. Home shows "Touch to stop" only
+while a preset is moving, not during manual holds or while idle. This update
+changes the preview only; firmware is unchanged. Syntax and the 66-state
+DOM/geometry checks passed, plus targeted checks for button placement, release
+stopping jogs, no Motor test Stop, manual/idle hints absent, all preset hints
+present, and hints cleared after cancellation/completion. No browser screenshot
+or hardware validation was performed for this correction.
 
 ## UI structure review
 
