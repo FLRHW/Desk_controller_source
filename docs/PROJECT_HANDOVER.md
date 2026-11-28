@@ -203,3 +203,14 @@ The beep item includes firmware/hardware feasibility and motion/current effects.
 These are planned items, not changes to the current firmware or hardware. Their
 ordering and detailed design remain to be agreed. Consult this backlog before
 selecting the next development task, and update it alongside both handover files.
+
+
+User-reported issues added on 2026-11-28: live home-height updates during manual
+holds (UI-03), retaining the home screen during presets with optional movement
+status (UI-04), on-screen fault-state Reset after a continuous 3-second hold
+(UI-05), and configurable maximum run time for deliberately slow motion (FW-05).
+Current source still refreshes main height only while stopped, opens a separate
+preset screen, requires reset for protection faults and fixes preset run time at
+120 s. The separate 1-s progress guard also needs consideration for slow travel.
+These desired changes are not implemented; UI-05 refines recovery requirements
+for the earlier current-limit UI item UI-02. See BACKLOG.md for scope and evidence.

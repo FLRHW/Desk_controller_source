@@ -1,6 +1,6 @@
 # Current session state
 
-Date: 2026-11-27. Repository: FLRHW/Touch. Active branch: `driver`.
+Date: 2026-11-28. Repository: FLRHW/Touch. Active branch: `driver`.
 Implementation commit: a63764f8a002327be2af754afeb1c22c09b6ee30.
 Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). The latest update adds backlog documentation only;
@@ -8,15 +8,24 @@ source still matches a63764f8 above. `git log -1` identifies the documentation t
 
 ## Latest update: backlog only
 
-Added motor-generated beeps (FW-04) to [BACKLOG.md](BACKLOG.md), using the motor
-as a speaker. Feasibility, tone/timing/level, UI events/mute, unintended motion,
-current/heating and driver/protection compatibility remain to be assessed.
-The backlog now has eight planned items, also retaining the settings-menu revamp,
-current envelope, speed ramp-up, motor-terminal TVS, end-of-travel relay/diode
-circuitry, height calibration and changed current-limit UI behaviour. No priority
-or detailed design has been agreed; no beep generation is implemented.
-Hardware changes target FLRHW/Desk_controller; no hardware files were changed.
-Firmware behaviour is unchanged. Documentation links/content and diff were
+Added four user-reported latest-revision issues to [BACKLOG.md](BACKLOG.md):
+- UI-03: height must update on the home screen while Lift/Lower is held.
+- UI-04: keep the home screen during M1/M2/M3 moves; extra "Moving to Mx" status
+  is acceptable instead of replacing the layout.
+- UI-05: display a Reset button, held continuously for 3 seconds, to reset the
+  fault/control state and permit fresh movement commands without a power cycle.
+  Fault eligibility/persistent-cause handling remains a design task. This also
+  refines the recovery requirement in the earlier current-limit UI item UI-02.
+- FW-05: make maximum run time configurable for deliberately slow travel. Current
+  source hard-codes presets to 120 s; separately review the 1-s progress guard.
+
+There are now twelve backlog entries, including prior firmware/UI/hardware work
+and motor-generated beeps. All remain planned; none of these fixes is implemented.
+The user reported these on the latest revision, without an exact flashed commit.
+Source inspection confirms stopped-only main-height drawing, a separate preset
+screen, reset-required fault text and fixed 120-s maximum preset run time.
+No new validation of deceleration, minimum PWM or protection accuracy is implied.
+Firmware/hardware are unchanged. Documentation content and git diff --check were
 checked; no tests or CI were manually run for this documentation-only update.
 
 ## Latest implemented firmware
