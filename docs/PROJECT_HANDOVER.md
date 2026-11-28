@@ -323,3 +323,10 @@ Page indicator decision, 2026-11-28: retain * to indicate unsaved settings chang
 hide 1/1 on single-page menus and pickers. Keep page counts on multi-page screens
 and wizard progress indicators. Pagination must not suppress the unsaved marker.
 Preview-only implementation; firmware remains unchanged.
+
+
+Envelope UI revision, 2026-11-28: each direction opens one three-tile page with
+Point 1 top-left, Point 2 top-right, Point 3 bottom-left. Selecting a point opens
+its input page. Points 1/2 have Current/Time; point 3 retains Steady current only
+from the original requirement pending clarification of the latest "each point"
+wording. No timing/interpolation policy is chosen. Preview only, firmware unchanged.

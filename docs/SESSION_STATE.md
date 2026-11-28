@@ -6,7 +6,17 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Hide redundant single-page indicators
+## Latest update: Envelope point selection tiles
+
+Raise and Lower envelope now open a single three-box page: Point 1 top-left,
+Point 2 top-right, Point 3 bottom-left. Each point opens its own input page with
+Current/Time for points 1/2 and Steady current for point 3. The earlier current-only
+point 3 definition is retained pending clarification of the latest "each point"
+wording. Timing/interpolation remains deferred until hardware measurements.
+Syntax, DOM/geometry and point/direction isolation, editors and Back navigation
+checks passed. Firmware and NVM unchanged; no browser/hardware validation.
+
+## Previous update: Hide redundant single-page indicators
 
 User confirms keeping * for unsaved settings. Preview menus and choice pickers
 now omit 1/1 on single pages, retain counters for multiple pages, and preserve

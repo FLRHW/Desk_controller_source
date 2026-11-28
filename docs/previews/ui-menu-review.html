@@ -63,7 +63,7 @@ const f=(label,key,unit,min,max,dec=0)=>({label,key,unit,min,max,dec});
 const link=(label,id,note='')=>({label,id,note});
 const choice=(label,key,options)=>({label,key,options});
 // Envelope values are illustrative. Timing semantics/interpolation await agreement.
-const envelopeItems=dir=>[f('Point 1 current',dir+'I1','A',.1,5,1),{...f('Point 1 time',dir+'T1','s',0,3600,1),note:'Range to agree'},f('Point 2 current',dir+'I2','A',.1,5,1),{...f('Point 2 time',dir+'T2','s',0,3600,1),note:'Range to agree'},f('Steady current',dir+'I3','A',.1,5,1)];
+const envelopePointItems=(dir,point)=>[f(point===3?'Steady current':'Current',dir+'I'+point,'A',.1,5,1),...(point<3?[{...f('Time',dir+'T'+point,'s',0,3600,1),note:'Range to agree'}]:[])];
 const menus={
 settings:{title:'Settings',tiles:true,items:()=>[link('Height presets','presets'),link('UI','ui'),link('Motion control','motion'),link('Calibration','calibration')]},
 ui:{title:'UI',parent:'settings',tiles:true,items:()=>[link('Colours','colours'),choice('Theme','theme',['Dark','Light']),link('Screensaver','saver'),link('Sounds','sounds','Planned')]},
@@ -77,8 +77,14 @@ presets:{title:'Height presets',parent:'settings',tiles:true,items:()=>[f('M1','
 limits:{title:'Motion / Height limits',parent:'motion',items:()=>[{...f('Minimum height','opMin','cm',cal.low,Math.min(cal.high,draft.opMax-.1),1),source:'USER',note:`Physical: ${cal.low}–${cal.high} cm`},{...f('Maximum height','opMax','cm',Math.max(cal.low,draft.opMin+.1),cal.high,1),source:'USER',note:`Physical: ${cal.low}–${cal.high} cm`}]},
 speed:{title:'Motion / Speed profile',parent:'motion',items:()=>[f('Raise speed','raiseSpeed','%',0,100),f('Lower speed','lowerSpeed','%',0,100),f('Minimum PWM','minPWM','%',0,100),f('Ramp up time','rampUpTime','s',0,5,1),f('Decel distance','decel','cm',0,180,1)]},
 protection:{title:'Motion / Protection',parent:'motion',items:()=>[link('Raise envelope','raiseEnvelope'),link('Lower envelope','lowerEnvelope'),{...f('Maximum run time','runTime','s',1,3600),note:'Range to agree'}]},
-raiseEnvelope:{title:'Raise envelope',parent:'protection',items:()=>envelopeItems('raise')},
-lowerEnvelope:{title:'Lower envelope',parent:'protection',items:()=>envelopeItems('lower')},
+raiseEnvelope:{title:'Raise envelope',parent:'protection',tiles:true,items:()=>[1,2,3].map(p=>link('Point '+p,'raisePoint'+p))},
+lowerEnvelope:{title:'Lower envelope',parent:'protection',tiles:true,items:()=>[1,2,3].map(p=>link('Point '+p,'lowerPoint'+p))},
+raisePoint1:{title:'Raise / Point 1',parent:'raiseEnvelope',items:()=>envelopePointItems('raise',1)},
+raisePoint2:{title:'Raise / Point 2',parent:'raiseEnvelope',items:()=>envelopePointItems('raise',2)},
+raisePoint3:{title:'Raise / Point 3',parent:'raiseEnvelope',items:()=>envelopePointItems('raise',3)},
+lowerPoint1:{title:'Lower / Point 1',parent:'lowerEnvelope',items:()=>envelopePointItems('lower',1)},
+lowerPoint2:{title:'Lower / Point 2',parent:'lowerEnvelope',items:()=>envelopePointItems('lower',2)},
+lowerPoint3:{title:'Lower / Point 3',parent:'lowerEnvelope',items:()=>envelopePointItems('lower',3)},
 feedback:{title:'Motion / Feedback',parent:'motion',items:()=>[choice('Operating mode','mode',['Encoder','Timed']),choice('Motor direction','motorDir',['Normal','Reversed']),...(draft.mode==='Encoder'?[choice('Encoder direction','encoderDir',['Normal','Reversed'])]:[])]},
 overrides:{title:'Motion / Overrides',parent:'motion',items:()=>draft.mode==='Encoder'?[{...f('Encoder scale','scale','cnt/cm',.1,1000000,2),override:true,base:cal.scale}]:[{...f('Full-travel up','upTime','s',.1,3600,1),override:true,base:cal.upTime},{...f('Full-travel down','downTime','s',.1,3600,1),override:true,base:cal.downTime}]},
 diagnostics:{title:'Diagnostics',parent:'motion',items:()=>[{label:'Motor test',action:'motorTest'},...(draft.mode==='Encoder'?[{label:'Encoder inputs',info:['A: 0    B: 1    X4','Decoded counts: 12000']}]:[]),{label:'Current sensing',info:['Measured current: 0.00 A','ADC / nominal scaling']},{label:'Limit switches',info:['LOWER: inactive','UPPER: inactive'],note:'Planned'},{label:'Fault / recovery',action:'fault'}]}

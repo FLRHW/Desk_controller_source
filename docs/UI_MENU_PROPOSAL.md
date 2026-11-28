@@ -89,8 +89,11 @@ silently substitute timed estimates on an unexpected encoder failure.
 User requires two independent user-defined three-point envelopes: Raise and Lower.
 Each replaces its previous standalone current-limit setting. Points 1 and 2 each
 have current and time; point 3 has only the steady-state current. In the preview,
-each editor uses three pages: point 1 current/time, point 2 current/time, then
-steady current. Current retains the previous 0.1–5 A, 0.1 A input range pending
+each envelope opens one tile page: Point 1 top-left, Point 2 top-right, Point 3
+bottom-left. Each point opens its own inputs: Current and Time for points 1/2;
+Steady current only for point 3 per the earlier requirement. A clarification is
+pending whether the latest wording also requests time for point 3. Point pages
+retain Back/Save and have no page count since they fit on one page. Current retains the previous 0.1–5 A, 0.1 A input range pending
 any requested change. Times use provisional preview bounds 0–3600 s and 0.1 s
 precision, explicitly marked Range to agree. All displayed defaults are examples.
 Timing interpretation, interpolation, transition to steady current and the start
