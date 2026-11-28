@@ -16,6 +16,24 @@ The user now requests the full UI structure rendered for approval before changin
 firmware. The screens, subgroup/field order and editing flows below remain a
 proposal awaiting that review; these approvals do not authorize firmware changes.
 
+## Motion control pages
+
+Motion control contains two four-tile pages in reading order:
+
+| Position | Page 1 | Page 2 |
+| --- | --- | --- |
+| Top-left | Speed profile | Height limits |
+| Top-right | Directions | Maximum run time |
+| Bottom-left | Mode | Calibration overrides |
+| Bottom-right | Envelope | Diagnostics |
+
+Directions contains only Motor direction and Encoder direction (the latter only
+active in Encoder mode, as before). Mode opens the Encoder/Timed selector directly.
+Envelope contains Raise envelope and Lower envelope; Maximum run time is now a
+direct numeric entry on page 2. Back/Next/Save remain in the footer, with 1/2 or
+2/2 and an independent unsaved asterisk. Returning from a child keeps the parent
+page selected. Timed mode is a preview/future requirement, not firmware behavior.
+
 ## Speed profile layout
 
 Motion / Speed profile uses the shared four-box grid. Lower speed, Raise speed
@@ -88,8 +106,10 @@ This changes the preview only, not the firmware.
 | Height presets | M1, M2, M3 | Preset heights. |
 | Motion control | Height limits | Minimum height; Maximum height; display the calibrated physical range separately. |
 | Motion control | Speed profile | Four tiles: Lower speed top-left; Raise speed top-right; Ramp up time bottom-left (0–5 s, 0.1 s steps; all motion starts); Deceleration bottom-right. Deceleration opens Distance (top-left) and Minimum PWM (top-right). |
-| Motion control | Protection | Raise envelope; Lower envelope; Max run time (range/units policy pending). Each envelope replaces its standalone directional current limit: Point 1 current/time, Point 2 current/time, Point 3 steady current only. |
-| Motion control | Feedback / directions | Encoder or Timed operating mode; Motor direction; Encoder direction only in encoder mode. |
+| Motion control | Envelope | Raise envelope; Lower envelope. Each envelope replaces its standalone directional current limit: Point 1 current/time, Point 2 current/time, Point 3 steady current only. |
+| Motion control | Directions | Motor direction; Encoder direction only in encoder mode. |
+| Motion control | Mode | Encoder or Timed selector. |
+| Motion control | Maximum run time | Direct numeric entry; range/units policy pending. |
 | Motion control | Calibration overrides | Encoder counts/cm in encoder mode; full-travel up/down time in timed mode. Learned versus active values; Override and Restore calibration actions. |
 | Motion control / Diagnostics | Motor Test | Held Raise/Lower, height/current and mode-appropriate observations; Lower left / Raise right, hold-to-run, Back only. |
 | Motion control / Diagnostics | Encoder inputs | A/B, decoded counts; only in encoder mode. |

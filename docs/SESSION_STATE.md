@@ -6,7 +6,20 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Speed profile and Deceleration tiles
+## Latest update: Two Motion control tile pages
+
+Motion control now has two four-box pages: page 1 Speed profile / Directions /
+Mode / Envelope; page 2 Height limits / Maximum run time / Calibration overrides /
+Diagnostics (reading order). Directions contains motor and encoder direction
+only, with encoder direction conditional on Encoder mode. Mode opens Encoder/Timed
+selection directly. Envelope contains Raise/Lower; runtime moved to page 2.
+Fixed tile pagination to render only four items and dispatch correct item indices;
+Next cycles two pages; child Back preserves parent page. Syntax/DOM/geometry and
+targeted pagination, destination, mode/direction and parent-return checks passed.
+Firmware/NVM unchanged; no browser screenshot/hardware validation. Envelope timing
+and point 3 clarification remain pending as recorded below.
+
+## Previous update: Speed profile and Deceleration tiles
 
 Speed profile is now a single four-box page: Lower speed top-left, Raise speed
 top-right, Ramp up time bottom-left, Deceleration bottom-right. Deceleration opens

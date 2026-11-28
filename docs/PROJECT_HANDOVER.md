@@ -344,3 +344,12 @@ Deceleration submenu has Distance top-left and Minimum PWM top-right (bottom
 row empty), opening existing numeric fields. Relocation does not alter minimum
 PWM behavior or decide ramp-up/floor interactions. Preview and docs only; firmware
 and NVM are unchanged.
+
+
+Motion control page agreement, 2026-11-28: two four-tile pages. Page 1 reading
+order: Speed profile, Directions, Mode, Envelope. Page 2: Height limits, Maximum
+run time, Calibration overrides, Diagnostics. Directions now holds only motor/
+encoder directions (encoder conditional as before); Mode separately selects
+Encoder/Timed. Envelope contains Raise/Lower, with runtime removed to page 2.
+Child Back preserves parent page; Next cycles two pages with correct dispatch.
+Preview-only, with no firmware/NVM changes or new timing/protection decisions.
