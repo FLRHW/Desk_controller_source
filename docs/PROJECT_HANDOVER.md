@@ -237,6 +237,17 @@ against configured Min/Max, not Low alone. Review now exposes all relevant value
 no separate range-validation defect was confirmed or silently changed.
 UI-06/07/08/09 and FW-07 are implemented; BACKLOG.md records remaining work.
 
+## Planned screensaver refinement
+
+2026-11-28, UI-10: user requests replacing Blank with a Time travel screensaver
+if device memory permits. Target link/flash (62-KB firmware limit), RAM/stack and
+animation working storage must be checked; no actual memory fit established here.
+Exact visual effect and migration of saved Blank selection remain to specify.
+User clarified timeout0 means screensaver DISABLED (UI stays on), not blanking
+immediately. Existing positive10–300s and default60s otherwise retained. Planned
+only: current firmware still has Blank and10–300s. Keep wake-touch consumption,
+motion/calibration gating and no flash writes during motion in any later change.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,

@@ -91,6 +91,17 @@ User-reported prior calibration flicker/usecase are observations of earlier code
 not validation of this fix or switch/motion/current safety. Earlier basic fitted
 motor operation, M2/M3 and height persistence remain historical evidence only.
 
+## Next-revision screensaver request (documentation only)
+
+UI-10: replace Blank screensaver with a Time travel animation if target flash/RAM
+allows. Verify actual ARM link/62-KB code region, RAM/stack and animation working
+storage before claiming it fits; animation visuals and saved Blank-ID handling
+remain to specify. User explicitly clarified screensaver time0 means DISABLED:
+keep the normal UI on, not an immediate blank screen. Existing positive10–300s
+range/default60s otherwise retained. Label0 clearly as OFF/disabled in next UI;
+preserve wake-touch consumption and motion/calibration safety gates. Firmware
+unchanged; no build/test/CI run for this documentation-only update.
+
 ## Known limitations and planned work
 
 - Physical switch cutoff removes drive; inertia/coasting still determines physical
