@@ -1,14 +1,37 @@
 # Current session state
 
 Date: 2026-11-28. Repository: FLRHW/Touch, branch `driver`.
-Implementation source commit: `3775f295d2a8d00e2cfc776ba907b244ccbc2319`.
+Implementation source commit: `7878d680a4a5de34511a085f44faeba1cfb4a3e1`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent fc1c10ff (collected requirements); previous firmware bf83ca1b.
+tip. Parent a94a3949 (collected requirements); previous firmware 3775f295.
 Draft PR #3 targets `port/desk-controller`; do not merge without user instruction.
 PROJECT_HANDOVER.md contains architecture/requirements/decisions/safety/history;
 BACKLOG.md distinguishes remaining work. Update both after hardware results.
 
-## Implemented in this revision
+## Latest delivery: combined test, menu Reset and home hint
+
+- Source confirmed both diagnostic tests differed only in title. Keep one Motor
+  test top-left with count/current/absolute height/PWM and A/B/x4, held Lower/Raise
+  and passive external encoder observation. Remove duplicate Encoder test/action
+  and unreachable relative-only mode. Top-right empty; Limit switches/Fault remain
+  bottom-left/bottom-right. Saved motion settings and all protection paths retained.
+- Fault / Reset now has RESET - HOLD 3s, not a read-only notice. Uses the same
+  Motor_ResetFault eligibility as Home; valid continuous 3-s hold, immediate success
+  repaint without reset button, consume full remaining contact through release,
+  fresh command required. Short/interrupted/invalid/outside holds do not count.
+  Persistent bad ADC/encoder and clock/emergency refuse; RESET BLOCKED keeps retry
+  available after release. No motor fault: status/Back only. Screensaver suppressed.
+- Home preset TOUCH TO STOP moves y130->125 exactly; manual stop semantics unchanged.
+- New test_fault_menu.py covers actual overcurrent -> menu -> reset, health refusal,
+  short/interrupted/invalid/outside holds, immediate hide and no held-drag restart.
+  Existing combined-test slow LCD, lease/current/reversal/passive encoder checks
+  pass; blank former Encoder tile is exercised as non-interactive.
+- No NVM/.ioc/hardware/pin/clock/controller-protection changes. User reports the old
+  tile lacked a reset action; new code is offline-tested, not hardware-validated.
+- UI-10/11/12/13 and FW-09 remain queued: screensaver, title cleanup, four-tile
+  Overrides/provenance, test height-unit alignment, proportional preset runtime.
+
+## Retained preceding implementation
 
 User authorized all collected refinements plus limit-switch support, independently
 swappable roles and selectable NO/NC contacts, all under Directions. User confirmed
@@ -49,7 +72,7 @@ fitted switches close to GND at end stop. NO is the default/migration choice.
   Filter state handles tick wrap; current/lease/encoder/reversal safeguards remain.
 - Diagnostics / Limit switches is implemented, motor-stopped/live read-only:
   saved NO/NC, saved mapping, logical Lower/Upper ACTIVE/CLEAR. Draft changes do
-  not affect motion/diagnostics until saved. Other two tests still held jog.
+  not affect motion/diagnostics until saved. Combined Motor test remains the held-jog diagnostic.
 - Config v16 reuses former reserved bytes 34/35 for swap/NC, both0/1. Settings64,
   record 128, CRC 112, 15 slots/final 2 KB/62 KB firmware region unchanged. v1–15 default
   normal mapping/NO; touch/calibration/palette/ramp/reference/current fields kept.
@@ -69,8 +92,8 @@ No closed-loop speed regulation, active braking or automatic homing introduced.
 
 ## Validation evidence
 
-All 24 Python/GCC host suites passed, plus STM32/CMSIS/LL-header syntax using host
-atomic-intrinsic stubs. New test_limit_switches.py and test_switch_hmi.py exercise
+All 25 Python/GCC host suites passed, plus STM32/CMSIS/LL-header syntax using host
+atomic-intrinsic stubs. test_limit_switches.py and test_switch_hmi.py exercise
 actual motor controller/HMI; updated direction tests exercise all 16 combinations
 of motor/encoder/switch-swap/NO-NC through saved and rebooted UI settings.
 

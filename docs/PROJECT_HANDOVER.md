@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `3775f295d2a8d00e2cfc776ba907b244ccbc2319` (2026-11-28).
+Implementation source: `7878d680a4a5de34511a085f44faeba1cfb4a3e1` (2026-11-28).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -50,8 +50,9 @@ Motion page 1:
 Speed profile, Directions, Current envelope, Mode. Page 2: Height limits,
 Max run time, Calibration overrides, Diagnostics. Speed profile: Lower/Raise
 speed, Ramp up time, Deceleration; Deceleration: Distance/Minimum PWM.
-Diagnostics is one four-tile page: Motor test/Encoder test/Limit switches/
-Fault / Reset. Both tests now provide held Lower left/Raise right and Back only,
+Diagnostics is one four-tile page: Motor test top-left, top-right empty,
+Limit switches bottom-left, Fault / Reset bottom-right. The combined Motor test
+provides held Lower left/Raise right and Back only,
 with left-justified COUNT/CURRENT/HEIGHT/PWM, live A/B/x4/status. Motor test
 uses saved motion settings; an unsaved settings draft does not drive hardware.
 Very long diagnostic counts show COUNT OVERFLOW instead of drawing off-screen.
@@ -123,7 +124,7 @@ specifications cover 7–18 V but board rail is labelled S19V5. PWM winding curr
 is not supply-input current. Plausible stuck-zero sensing is not detected. Default
 0.1 A is retained and can stop startup; do not silently raise it.
 
-Home Reset requires a continuous valid 3-s hold. Successful acknowledgement hides
+Home and Diagnostics / Fault / Reset both provide a continuous valid 3-s hold. Successful acknowledgement hides
 Reset immediately, then consumes contact until release; no movement resumes.
 Fresh unclipped ADC and healthy encoder required. Clock/emergency or persistent
 sensor faults refuse reset. It does not zero counts or repair an invalid reference.
@@ -285,6 +286,31 @@ cm unit, reserving the unit from value redraw/tail clearing and allowing negativ
 values/SET HEIGHT. Recorded hardware observation and source geometry finding;
 firmware fix remains planned, not implemented/hardware-validated.
 
+## Combined diagnostics and menu fault acknowledgement (2026-11-28)
+
+Source comparison confirmed Motor test and Encoder test were identical except
+for title: the shared function forced motor_mode=true. Consolidated into Motor
+test, retaining count/current/height/PWM, A/B/x4, external encoder observation,
+held Lower/Raise and fresh-touch/current/encoder/physical/software-limit/lease
+protection. Removed unreachable relative-only code and duplicate menu action.
+Top-right diagnostic tile is empty/non-interactive so switch/fault positions stay.
+
+Fault / Reset previously only displayed a notice, requiring Home for recovery.
+It now has the same stopped Motor_ResetFault health gates and 3-s continuous valid
+hold as Home, with Back. Success immediately removes the button and consumes
+remaining contact through release; no old motion resumes. Short, interrupted,
+invalid/outside holds do not accumulate. Failed resets show RESET BLOCKED and keep
+the button; healthy unclipped ADC/encoder required, clock/emergency still refused.
+With no motor fault it shows NO MOTOR FAULT, no Reset button. Screensaver disabled
+while this diagnostic is open. Flash errors are not cleared by motor reset.
+
+Home preset TOUCH TO STOP moved up exactly 5 pixels (y130->125), without changing
+manual/preset stop semantics. Pending UI-10/11/12/13 and FW-09 remain planned;
+current consolidation does not claim those separate changes are implemented.
+All 25 host suites and STM32-header syntax pass; no target build or new hardware
+validation. User report of menu reset missing is evidence for old notice-only
+behavior, not a claim of bench validation for this implementation.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,
@@ -297,7 +323,7 @@ Violet near-full-red sometimes looked blue; pure F81F appeared magenta. RGBSET
 startup LUT programming was added; its hardware effect remains inconclusive.
 Preserve the user's tuned palette unless asked to change it.
 
-Current delivery has 24 passing host suites plus STM32-header syntax with host
+Current delivery has 25 passing host suites plus STM32-header syntax with host
 intrinsic stubs. They exercise actual controllers/UI/storage with mocks. No ARM
 compiler/target build/link or new hardware validation here. Actual 62-KB image fit,
 current accuracy, motion smoothness and stopping distance need CubeIDE/bench checks.

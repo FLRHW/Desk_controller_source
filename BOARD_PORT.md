@@ -283,7 +283,7 @@ applies both flags; CANCEL discards the draft. Motion remains stopped in setting
 Motor reversal maps logical Raise/Lower to opposite physical INa/INb polarities,
 retaining the logical speed setting, state labels, sense-leg selection and
 250-ms reversal guard. Encoder reversal changes future decoded deltas/rate/sign,
-without jumping accumulated counts. Motor/Encoder tests provide held jog; Limit switches diagnostics is read-only. Manual scale remains under Calibration overrides.
+without jumping accumulated counts. Combined Motor test provides held jog; Limit switches diagnostics is read-only. Manual scale remains under Calibration overrides.
 
 MOTOR TEST shows CURRENT in the former cnt/s row; COUNT, REL cm, A/B/X4,
 output/encoder status and all large controls remain. Current is an ADC measurement
@@ -355,3 +355,11 @@ NC disconnected contacts appear active. Check mapping/polarity stationary first.
 Calibration flicker/review details, moved Current height and envelope swap are
 implemented/offline-tested. See docs/SESSION_STATE.md for current evidence and
 bench steps; earlier bring-up sections are historical where superseded.
+
+
+Latest diagnostics refinement: one combined Motor test (former Encoder entry was
+identical apart from title), top-right Diagnostics tile empty. Fault / Reset now
+has a guarded 3-second held reset using the same eligibility as Home, immediate
+button removal on success and release/fresh-command gating. Preset home hint
+TOUCH TO STOP moves y130->125. No pins, .ioc, clocks or NVM-format changes.
+25 host suites/header syntax pass; target build and bench verification pending.

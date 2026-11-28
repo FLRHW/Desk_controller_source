@@ -92,7 +92,8 @@ here. Smoothness/current accuracy/stopping margin still need board measurements.
 ## Combined test screen
 
 Open Settings -> Motion control -> Next (page 2) -> Diagnostics -> Motor test.
-Encoder test uses the same held jog controls too. Lower is on the left and
+The duplicate Encoder test was removed; Motor test contains both motor and
+encoder readouts and supports passive external encoder observation. Lower is on the left and
 Raise on the right. Hold-to-run uses the saved speeds and startup ramp;
 unsaved drafts do not drive the hardware. Releasing/dragging/invalid touch stops.
 Back is the only footer action, and stops outputs. The readout shows current,
@@ -101,8 +102,8 @@ ZERO/SCALE test footer controls are removed. Directions is on Motion page 1;
 manual scale is under Calibration overrides on page 2.
 
 Fresh-coordinate polling between display regions, the 50-ms independent lease,
-reversal interval and current shutdown remain active. Return home after a fault
-to use RESET - HOLD 3s. Full release and a new movement press are required.
+reversal interval and current shutdown remain active. Use Home or Diagnostics / Fault / Reset after a fault
+to hold RESET for 3 seconds. Full release and a new movement press are required.
 
 ## Current shutdown and preset supervision (implemented, bench validation pending)
 
@@ -118,7 +119,7 @@ Failed reads do not refresh the measurement age. Missing service or commands for
 when motor polarity is flipped. Cutoff timing constants are in motor_control.h.
 
 These are stop-and-latch responses, not constant-current PWM regulation. Protection
-faults can be acknowledged on home by holding RESET for 3 seconds after
+faults can be acknowledged on Home or Diagnostics / Fault / Reset by holding RESET for 3 seconds after
 investigation. Healthy fresh ADC/encoder checks are required; clock/emergency and
 persistent sensor failures refuse reset. Reset leaves PWM off and consumes the
 contact through release; only a fresh movement press can run. Command timeout
@@ -287,7 +288,7 @@ use compare preload and do not restart each period. Stops disable the timer
 channel and restore PA15 as a driven-low GPIO, including from 100% duty.
 
 Ordinary menus, flash saves and screensavers start with the motor stopped.
-Motor/Encoder test and explicit height teaching are held-jog exceptions.
+Combined Motor test and explicit height teaching are held-jog exceptions.
 Screensavers can start only in the stopped state. Wake contact still cannot
 activate motion. Error_Handler, NMI and the Cortex fault handlers request an
 emergency stop before entering their existing loops. Reset starts again with
@@ -399,3 +400,16 @@ seconds 1–3600. It starts at the command (including setup/reversal), stops/lat
 on expiry, and excludes manual holds. The separate 1-s no-progress guard remains.
 Successful on-screen Reset removes the button immediately after the 3-s hold;
 release and a fresh press are still required before another movement.
+
+
+## Combined test and menu Reset refinement (2026-11-28)
+
+Motor test is the only motor/encoder readout/control diagnostic. Former Encoder
+entry was functionally identical; top-right slot is now empty, preserving the
+Limit switches and Fault / Reset locations. All fresh-touch/current/lease/limit
+protection and readouts remain. Fault / Reset now offers the same guarded 3-s hold
+as Home; successful acknowledgement hides before release, consumes the remaining
+contact and never resumes an old command. Failed health checks keep Reset and
+show RESET BLOCKED. Home TOUCH TO STOP is 5px higher at y125.
+25 host suites/STM32-header syntax pass; ARM build/actual flash fit and hardware
+validation pending. Pending height-unit placement is still tracked as UI-13.
