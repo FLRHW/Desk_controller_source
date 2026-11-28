@@ -1,66 +1,104 @@
-# Layered settings menu proposal
+# Layered settings menu and screen review
 
-Date: 2026-11-28. **Design discussion only: not approved or implemented.**
-The user asked to decide the UI before any further firmware changes. Their
-preferred top-level groups include UI, Calibration and Motion parameters, with
-calibration overrides highlighted to prevent inadvertent changes. The proposal
-below adds Diagnostics as a fourth group; this addition awaits agreement.
+Date: 2026-11-28. **Design preview; no firmware changes.**
 
-## Settings landing page
+## Agreement status
 
-Use a 2-by-2 grid of large tiles: UI, Calibration, Motion, Diagnostics. On the
-320-by-240 display, retain roughly 150-by-64-pixel tile targets and large spacing;
-do not shrink targets merely to fit more entries. Child lists can retain two
-large rows per page with local paging. Use short titles/breadcrumbs, e.g.
-Settings > Motion > Speed profile, and an obvious Back action at every level.
+The user explicitly agreed to:
 
-## Proposed grouping
+- Diagnostics as the fourth top-level section alongside UI, Calibration and Motion.
+- Keeping calibrated physical travel separate from user operating limits.
+- An additional grouping layer within motion settings.
+- The shorter section name **Motion control** instead of Motion parameters.
 
-| Top level | Subgroups / contents |
-| --- | --- |
-| UI | Colours (boxes, text, highlights, values); Light/Dark theme; Screensaver (type and time together); Sounds/beeps when implemented. |
-| Calibration | Touch-screen calibration; Height calibration wizard appropriate to encoder or timed mode; Set/check current height/reference; read-only results from completed calibration. |
-| Motion parameters | Presets (M1/M2/M3); Speed profile (raise/lower duty, minimum PWM, ramp-up, deceleration distance); Protection (raise/lower current, current envelope, maximum run time); Operating mode/directions; Calibration overrides. |
-| Diagnostics | Motor Test; encoder/current observations; fault details and recovery controls when implemented. |
+The user now requests the full UI structure rendered for approval before changing
+firmware. The screens, subgroup/field order and editing flows below remain a
+proposal awaiting that review; these approvals do not authorize firmware changes.
 
-These are future destinations, not claims that all listed functionality exists.
-The hierarchy must support the planned encoder-free timed mode without showing
-encoder-only fields as active options in that mode. Its height-calibration wizard
-will differ from the encoder-count two-point wizard. Mode selection/automatic
-fallback policy is not decided by this proposal.
+## Preview and layout
+
+[previews/ui-menu-review.html](previews/ui-menu-review.html) is the self-contained
+HTML fragment used for the in-conversation clickable review. It uses example data
+only and has no network/hardware access. The LCD view is 320 by 240 pixels; root
+settings use four large 150-by-64-pixel tiles in a 2-by-2 grid. Child lists retain
+two 312-by-64-pixel rows per page and 46-pixel edge footer buttons. Numeric entry,
+palette, override/restore, home motion/fault states and encoder teach steps are
+represented. Full structure reveals all branches, including conditional fields.
+
+This is a navigation/layout mockup, not pixel-identical ILI9341 font rendering or
+firmware/motor simulation. Values, timing and provisional input ranges are
+illustrative, not measured board data or agreed runtime/calibration parameters.
+Timed calibration, ramp-up and current-envelope details are explicitly undefined
+where the backlog has not yet specified them. Local Save is preview-only memory.
+
+## Full proposed hierarchy
+
+| Top level | Subgroup | Fields / destinations |
+| --- | --- | --- |
+| UI | Colours | Boxes; Text; Highlights; Values; 3-by-4 colour picker. |
+| UI | Theme | Light; Dark. |
+| UI | Screensaver | Type; Time. |
+| UI | Sounds (future) | Motor-beep enable; Events/tones (definition pending). |
+| Calibration | Touch-screen calibration | Existing touch-point procedure; guided screen layout to review. |
+| Calibration | Height calibration | Encoder: lowest point + height, highest point + height, review/save; Timed: full-travel timing wizard, detailed flow still to agree. |
+| Calibration | Current height/reference | Set/check current reference. Home readout remains a shortcut. |
+| Calibration | Calibration results | Physical travel, read-only; encoder counts/cm in encoder mode; full-travel up/down times in timed mode. |
+| Motion control | Presets | M1, M2, M3 heights. |
+| Motion control | Operating limits | Minimum height; Maximum height; display the calibrated physical range separately. |
+| Motion control | Speed profile | Raise speed; Lower speed; Min PWM; Ramp-up (shape/units pending); Decel distance. |
+| Motion control | Protection | Raise current; Lower current; Current envelope (profile pending); Max run time (range/units policy pending). |
+| Motion control | Feedback / directions | Encoder or Timed operating mode; Motor direction; Encoder direction only in encoder mode. |
+| Motion control | Calibration overrides | Encoder counts/cm in encoder mode; full-travel up/down time in timed mode. Learned versus active values; Override and Restore calibration actions. |
+| Diagnostics | Motor Test | Held Raise/Lower, height/current and mode-appropriate observations; Stop/Back. |
+| Diagnostics | Encoder inputs | A/B, decoded counts; only in encoder mode. |
+| Diagnostics | Current sensing | Current reading and sense/scaling information. |
+| Diagnostics | Limit switches (future) | Lower/upper input status. |
+| Diagnostics | Fault / recovery | Fault details; review of the home-screen Reset control held for 3 seconds. |
+
+Subgroups/page order, Diagnostics details and Sounds settings are proposed, not
+newly agreed features. Encoder-free operation is still FW-06 future work; do not
+silently substitute timed estimates on an unexpected encoder failure.
 
 ## Calibrated values and manual overrides
 
-- Preserve learned calibration separately from editable effective settings. Show
-  a text badge such as CAL or USER OVERRIDE; use an amber semantic accent for
-  overrides as an additional cue, never colour alone. It must remain readable
-  under custom colours and Light/Dark themes.
-- Sensitive derived values belong in a clearly labelled Calibration overrides
-  page, rather than ordinary everyday controls. Show learned value, active value
-  and unit. Require an explicit Override action to begin editing and provide
-  Restore calibration. Avoid adding generic confirmation dialogs to every edit.
-- Encoder counts/cm (or the corresponding timed travel model) is a calibration
-  override. Changing scale must communicate the resulting reference/calibration
-  invalidation before applying it; existing source already invalidates height
-  when encoder scale changes.
-- Distinguish taught physical travel limits from user operating min/max limits.
-  Tighter user limits should not overwrite physical calibration. Show their source
-  and calibrated range. Whether/how physical calibration itself can be overridden
-  remains to be agreed; do not silently allow user limits beyond physical travel.
-- The earlier FW-03 specification did not decide whether teaching endpoints
-  automatically updates operating limits. That remains open, not implicitly
-  resolved by grouping the fields in Motion parameters.
+- Keep learned calibration separate from editable effective values. Show CAL or
+  USER OVERRIDE text; an amber semantic accent is an additional cue, not the only
+  warning. Keep it readable under colour customisation and both themes.
+- Operating limits are user settings within taught physical travel. Display their
+  source/range, but do not overwrite physical calibration when they change.
+- Derived scale/timing values are under Calibration overrides. The detail screen
+  shows learned value, active value and unit, then explicit Override and Restore
+  calibration controls. Avoid generic confirmation dialogs for everyday edits.
+- Changing conversion data must communicate the effect on height reference before
+  applying it. Encoder-scale changes currently invalidate height in the firmware;
+  final behavior for timed-model edits remains to be designed.
+- Physical calibration remains read-only in the results view; update it through
+  calibration. Whether physical values may have a separate advanced override is
+  unresolved. Teaching endpoints has not yet been specified to automatically
+  replace operating limits; do not assume that policy from the preview.
 
-## Editing and calibration flow proposal
+## Home screen and editing flow
 
-Back moves up a level; accepted field edits remain in a settings draft. Use a
-clear dirty indicator and explicit Save/Cancel for the settings transaction,
-retaining existing local OK/Back semantics. Completed calibration wizards have
-an explicit completion/save step; aborting one preserves the last valid data.
-The planned home-screen live height, home-preserving preset status, three-second
-Reset and other backlog items remain separate planned behaviour changes.
+The preview keeps home controls/height visible during preset motion and displays
+Moving to Mx status; any stop contact ends the local example. Manual Raise/Lower
+examples update height while held. Fault view includes the requested 3-second
+Reset hold and leaves further moves requiring a new command. These illustrate
+UI-03/UI-04/UI-05; none of those firmware backlog fixes is implemented yet.
 
-Before implementation, agree the four root categories, subgroup names/order,
-override/restore presentation and persistence/editing flow with the user. Then
-produce/review concrete screen layouts at actual display dimensions. No firmware,
-NVM layout, calibration or hardware change is authorized by this document alone.
+Back goes up a level. Numeric OK accepts into a settings draft; local Back cancels
+the field. Draft changes survive navigation; Save/Cancel finish the settings
+transaction. Palette Back restores its entry value. Calibration has a dedicated
+completion step, while physical results and operating settings remain distinct.
+This transaction/calibration presentation remains subject to approval.
+
+## Preview checks and limits
+
+JavaScript syntax and a local DOM harness cover 66 rendered states, menu/field
+navigation, 320-by-240 button geometry, override/restore, theme/mode selection,
+conditional encoder fields, manual calibration-height entry, palette cancellation,
+and fault reset. Source contains no fetch/XHR calls. A browser screenshot/layout
+check could not run: the installed Chromium launcher points to a missing binary,
+and downloading its replacement was blocked (HTTP 403). Do not describe this as
+browser-verified or hardware-validated. The user-facing rendering is for design
+review; final text metrics/touch behavior need browser/hardware checks before
+implementation is accepted. No firmware tests or CI were run for this preview.

@@ -239,3 +239,14 @@ four-category layout (Diagnostics is an assistant proposal, not approved), group
 source badges and explicit override/restore controls. This is not an approved UI
 specification or authorization to implement it. Firmware remains encoder-based;
 no timed mode, new menu or protection policy has been implemented.
+
+
+UI review update, 2026-11-28: the user agrees to Diagnostics, the shorter Motion
+control name, its grouping layer, and separating operating limits from calibrated
+physical travel. They request a full rendered structure before firmware changes.
+UI_MENU_PROPOSAL.md and previews/ui-menu-review.html now contain a clickable
+320-by-240 draft, full hierarchy, conditional encoder/timed fields and override
+presentation. Six Motion control subgroups are proposed, not yet approved.
+Preview data/actions are local examples, not firmware or hardware behavior.
+Browser screenshot QA was unavailable; documented syntax/DOM/geometry checks are
+not equivalent to a visual/hardware test. No firmware source or NVM was changed.

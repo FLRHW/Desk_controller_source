@@ -6,7 +6,26 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). The latest update adds backlog documentation only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: design/backlog only
+## Latest update: UI review only
+
+Confirmed user agreements: Diagnostics as the fourth root group; Motion control
+as the shorter name; an extra grouping layer inside it; calibrated physical travel
+separate from operating limits. The user requests the full UI rendered for
+approval before firmware changes. Added previews/ui-menu-review.html and expanded
+UI_MENU_PROPOSAL.md with the proposed complete hierarchy and clickable 320-by-240
+screens, including home status/reset, colour/field editing, encoder calibration,
+conditional timed fields and explicit Override/Restore. Remaining subgroup order,
+layouts/flows and provisional parameter ranges are not approved.
+
+The preview has only illustrative local state, no hardware/network API. Syntax
+and DOM/geometry checks cover 66 rendered states and key navigation/edit paths.
+Browser screenshot QA could not run: missing Chromium binary and HTTP 403 on its
+download. No firmware tests/CI were run; no source, NVM or hardware changes made.
+Actual firmware remains a63764f8/e5a5f6d as identified above. All planned firmware
+behavior (home-preserving presets/live height/reset/timed mode) remains backlog,
+not implemented merely because it is represented in the preview.
+
+## Prior design/backlog context
 
 Added FW-06 for encoder-free operation: time-based height/preset estimation,
 limit-switch travel protection, full-travel timing calibration and possible
@@ -16,7 +35,7 @@ encoder/reference feedback for automatic presets.
 
 The user asked to decide a layered settings UI before further firmware changes.
 UI_MENU_PROPOSAL.md records their UI / Calibration / Motion parameters concept
-and a draft fourth Diagnostics group, large touch areas, subgroups, CAL / USER
+and the now-agreed fourth Diagnostics group, large touch areas, subgroups, CAL / USER
 OVERRIDE source badges, explicit Override/Restore and separate physical versus
 operating limits. This is a proposal awaiting agreement, not implemented or
 approved. UI-01 links it. No code, NVM format, hardware or protection change made;
