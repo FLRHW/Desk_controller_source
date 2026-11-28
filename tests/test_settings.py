@@ -249,6 +249,20 @@ int main(void){
            loaded.motor_reversed&&loaded.encoder_reversed&&loaded.decel_distance_mm==50&&!loaded.min_pwm_pct);
     assert(TouchCal_SaveSettings(&cal,&s));
 
+    /* Version 13 padding must not become a random time limit. Preserve its prefix. */
+    uint8_t v13[128];memcpy(v13,v12,128);version=13;memcpy(v13+4,&version,4);
+    previous.min_pwm_pct=25;memcpy(v13+48,&previous,48);memset(v13+96,0xa5,16);
+    crc=record_crc(v13,112);memcpy(v13+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v13,128);
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==120&&!loaded.run_reserved&&
+           loaded.min_pwm_pct==25&&loaded.decel_distance_mm==50&&loaded.height_saved&&
+           loaded.saved_height_centi_cm==9000&&loaded.motor_reversed&&loaded.encoder_reversed);
+    assert(TouchCal_SaveSettings(&cal,&loaded));
+    loaded.max_run_seconds=3600;assert(TouchCal_SaveSettings(&cal,&loaded));
+    assert(TouchCal_LoadSettings(&s)&&s.max_run_seconds==3600);
+    loaded.max_run_seconds=0;assert(!TouchCal_SaveSettings(&cal,&loaded));
+    loaded.max_run_seconds=3601;assert(!TouchCal_SaveSettings(&cal,&loaded));
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==3600);
+
     /* Touch navigation is now exercised by test_layered_hmi.py. Preserve all
        storage/range/migration cases above and interruption/rollover cases below. */
     assert(TouchCal_LoadSettings(&loaded));

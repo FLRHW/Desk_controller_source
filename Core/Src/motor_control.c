@@ -397,7 +397,7 @@ static void supervise_tick(uint32_t now)
         requested = MOTOR_STOP; moving_to = false; stop_at(now); return;
     }
     duty = preset_duty(e.counts); /* Tick-level updates also cover LCD delays. */
-    if ((uint32_t)(now - move_at) >= MOTOR_PRESET_MAX_MS) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
+    if ((uint32_t)(now - move_at) >= (uint32_t)config.max_run_seconds * 1000U) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
     /* Require at least one decoded count per second. Track the best count so
        noise/oscillation cannot renew progress by returning to an old position. */
     if ((target_direction == MOTOR_RAISE && e.counts > progress_count) ||

@@ -13,7 +13,7 @@
 #define MOTOR_CURRENT_STALE_MS 100U
 #define MOTOR_OVERCURRENT_MS 40U
 #define MOTOR_NO_PROGRESS_MS 1000U
-#define MOTOR_PRESET_MAX_MS 120000U
+#define MOTOR_PRESET_MAX_MS 120000U /* Legacy/default; configured presets use max_run_seconds. */
 
 typedef enum { MOTOR_STOP, MOTOR_RAISE, MOTOR_LOWER } MotorDirection;
 typedef enum {

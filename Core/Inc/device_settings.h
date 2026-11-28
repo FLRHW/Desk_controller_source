@@ -28,11 +28,13 @@ typedef struct {
     uint16_t decel_distance_mm; /* 0..1800 mm (0.0..180.0 cm); zero disables. */
     uint8_t min_pwm_pct; /* Approach floor, capped at the direction's cruise duty. */
     uint8_t decel_reserved;
+    uint16_t max_run_seconds; /* Presets only: 1..3600 s; default 120. */
+    uint16_t run_reserved;
 } DeviceSettings;
 
 typedef enum {
     SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_ENCODER_SCALE, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
-    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_COUNT
+    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_MAX_RUN_TIME, SET_COUNT
 } SettingField;
 
 typedef enum { THEME_BOXES, THEME_TEXT, THEME_HIGHLIGHT, THEME_VALUES, THEME_ROLES } ThemeRole;

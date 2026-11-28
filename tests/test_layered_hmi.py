@@ -26,7 +26,7 @@ static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=men
 }
 static void root(void){tap(20,20);}
 static void motion(void){root();tap(60,140);}
-static void envelope(unsigned lower){motion();tap(240,140);tap(lower?240:60,64);tap(60,140);tap(30,64);}
+static void envelope(unsigned lower){motion();tap(60,140);tap(lower?240:60,64);tap(60,140);tap(30,64);}
 static void palette(unsigned role){root();tap(240,64);tap(60,64);tap(role%2?240:60,role/2?140:64);}
 int main(void){
  flash=mmap((void*)0x0800f000,4096,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);
@@ -48,7 +48,7 @@ int main(void){
  /* Screensaver Type first / Time second, all four types on one screen. */
  for(unsigned type=0;type<4;++type){reset();root();tap(240,64);tap(60,140);tap(30,64);tap(type%2?240:60,type/2?140:64);tap(260,217);tap(30,140);number("300");tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.saver_type==type&&loaded.saver_seconds==300);}
  /* Mode cannot enable Timed. Ramp and envelope points 1/2 are explicit placeholders. */
- reset();motion();tap(60,140);tap(30,140);tap(40,217);tap(40,217);tap(60,64);tap(60,140);tap(40,217);tap(40,217);tap(240,140);tap(60,64);tap(60,64);tap(40,217);tap(240,64);tap(40,217);tap(260,217);run();assert(not_implemented>=4);
+ reset();motion();tap(240,140);tap(30,140);tap(40,217);tap(40,217);tap(60,64);tap(60,140);tap(40,217);tap(40,217);tap(60,140);tap(60,64);tap(60,64);tap(40,217);tap(240,64);tap(40,217);tap(260,217);run();assert(not_implemented>=4);
  /* Page 2 remembers page when returning from Height limits / overrides. */
  reset();motion();tap(150,217);tap(60,64);tap(30,64);number("10");tap(40,217);tap(60,140);tap(30,64);tap(40,217);number("200.00");tap(40,217);tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.min_cm==10&&loaded.counts_per_cm_centi==20000&&loaded.counts_configured);
  /* Failed write retains the draft. Dismiss error and retry Save. */

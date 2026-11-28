@@ -10,7 +10,7 @@ static bool clear_sensor;
 static bool point(uint16_t *x,uint16_t *y){for(unsigned i=0;i<count;++i)if(tick>=contacts[i].from&&tick<contacts[i].to){*x=contacts[i].x;*y=contacts[i].y;return contacts[i].valid;}return false;}
 static bool pressed(void){for(unsigned i=0;i<count;++i)if(tick>=contacts[i].from&&tick<contacts[i].to)return true;return false;}
 static void label(const char *s){if(!strcmp(s,"RESET - HOLD 3s")){++reset_labels;assert(!motor_output);}}
-static void run(unsigned end){tick=ready_at=0;step=-1;ready_count=0;goal=100;boot_hold=menu_test=0;end_at=end;reset_labels=motor_runs=0;current_adc_raw=1000;
+static void run(unsigned end){tick=ready_at=0;step=-1;ready_count=0;goal=100;boot_hold=menu_test=0;end_at=end;reset_labels=motor_runs=reset_hidden_at=0;current_adc_raw=1000;
  point_override=point;pressed_override=pressed;label_override=label;
  if(setjmp(stop)==0)hmi_main();
  assert(!motor_output&&reset_labels);
@@ -26,7 +26,7 @@ int main(void){
  /* Two interrupted holds cannot accumulate to three seconds. */
  count=3;contacts[1]=(Contact){800,2500,100,125,true};contacts[2]=(Contact){2600,4400,100,125,true};run(4900);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&motor_runs==1);
  /* Full hold clears, its entire contact is consumed; no automatic restart. */
- count=3;contacts[1]=(Contact){800,4100,100,125,true};contacts[2]=(Contact){4100,4400,275,45,true};run(4700);assert(!Motor_GetFault()&&motor_runs==1);
+ count=3;contacts[1]=(Contact){800,4100,100,125,true};contacts[2]=(Contact){4100,4400,275,45,true};run(4700);assert(!Motor_GetFault()&&motor_runs==1&&reset_hidden_at>=3800&&reset_hidden_at<4100);
  /* Only a later, fresh movement press drives. */
  count=4;contacts[3]=(Contact){4700,5100,275,45,true};run(5500);assert(!Motor_GetFault()&&motor_runs==2);
  /* Invalid coordinates cancel/reset the hold timer. */
@@ -36,7 +36,8 @@ int main(void){
 '''
 if __name__ == '__main__':
     source=fixture.replace('int main(void){','int calibration_suite_main(void){')
-    source=source.replace('static uint16_t current_adc_raw;','static bool clear_sensor;\nstatic unsigned end_at;\nstatic uint16_t current_adc_raw;')
+    source=source.replace('static uint16_t current_adc_raw;','static bool clear_sensor;\nstatic unsigned end_at,reset_hidden_at;\nstatic uint16_t current_adc_raw;')
+    source=source.replace('void ILI9341_FillScreen(uint16_t c){}','void ILI9341_FillScreen(uint16_t c){if(tick>=3800 && tick<4100 && !Motor_GetFault() && Touch_IsPressed())reset_hidden_at=tick;}')
     source=source.replace('    *raw=current_adc_raw;', '    *raw=current_adc_raw;')
     source=source.replace('    assert(tick<120000);','    if(clear_sensor&&tick>600)current_adc_raw=0;\n    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
     extra=extra.replace('static bool clear_sensor;','').replace('count,end_at,reset_labels','count,reset_labels')
