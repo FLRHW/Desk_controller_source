@@ -6,7 +6,16 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: UI and Height presets tile layouts
+## Latest update: Calibration tile layout
+
+Calibration now repeats the root tile geometry: Height top-left (height calibration),
+Touch screen top-right, Current height bottom-left, Results bottom-right. It is a
+single page with Back/Save. Updated matching proposal/handover documentation.
+Syntax, 66-state DOM/geometry checks and targeted four-corner/destination/Back
+checks passed. Firmware and NVM remain unchanged; no browser screenshot or
+hardware validation. Commit tip is identified by `git log -1`.
+
+## Previous update: UI and Height presets tile layouts
 
 UI now uses the root screen's 150-by-64 tile geometry: Colours/Theme across the
 top, Screensaver/Sounds across the bottom. Height presets uses M1/M2 across the

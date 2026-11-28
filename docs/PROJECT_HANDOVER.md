@@ -286,3 +286,10 @@ top-left, Theme top-right, Screensaver bottom-left, Sounds bottom-right. Height
 presets uses M1 top-left, M2 top-right, M3 bottom-left; bottom-right empty. These
 are single pages with Back/Save (root alone has Cancel/Save). Preset tiles open
 numeric editors. Preview and documentation updated; firmware remains unchanged.
+
+
+Calibration layout agreement, 2026-11-28: same 2-by-2 tile geometry; Height (height
+calibration) top-left, Touch screen top-right, Current height bottom-left and
+Results bottom-right. Single page, Back/Save footer. Updated preview only; firmware
+and calibration algorithms are unchanged. DOM/geometry checks are not hardware
+or browser visual validation.
