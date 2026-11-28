@@ -63,7 +63,7 @@ Point 3 under each directional Envelope is the previous current limit. Points
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
 | Raise / lower current limits (independent) | 0.1–5.0 A, steps of 0.1 A | 0.1 A |
-| Screensaver | Idle time 10–300 s; blank, bouncing box, drifting rain or stars | 60 s / blank |
+| Screensaver | 0=disabled; otherwise 10–300 s; Time travel, bouncing box, drifting rain or stars | 60 s / Time travel |
 | UI colours | Independent boxes, text, highlights and values; 12-colour palette; Light/Dark mode | Grey / white / green / green; Dark |
 | Encoder scale | 0.10–1,000,000.00 decoded counts/cm, steps of 0.01 | NOT SET |
 | Minimum / maximum height | Whole centimetres, 0–180; maximum greater than minimum | 0 / 180 cm |
@@ -115,7 +115,7 @@ the exact, full-strength selected colours. No colour channels are darkened or
 inverted. White text becomes black in light mode,
 and black foreground adapts to white in dark mode so neutral controls remain
 visible. Swatches always show their original colour. Faults stay red; calibration
-crosses are yellow on dark and blue on light. Blank/animated screensavers
+crosses are yellow on dark and blue on light. Animated screensavers
 always use a black background and the full-strength saved BOXES colour.
 Fresh defaults are grey outlines,
 white text and green highlights/values. OK and SAVE use the normal BOXES outline
@@ -151,7 +151,7 @@ SPI-stream pixel tests now cover white and black backgrounds, preserved content,
 both arrows, all three text paths and degenerate rectangle thicknesses.
 
 UI -> SCREENSAVER opens Type (first) and Time (second). Type uses one four-tile page. Time uses the normal keypad (whole
-seconds, 10–300); type offers BLANK, BOUNCE, RAIN and STARS. Each picker uses
+seconds, 0=OFF or 10–300); type offers TIME TRAVEL, BOUNCE, RAIN and STARS. Each picker uses
 BACK/OK for its local draft; menu SAVE persists the changes and CANCEL discards
 them. The saved timeout applies on the main screen and in menus, colour/type
 pickers and numeric editors. Any raw touch resets inactivity, even if a stable
@@ -185,8 +185,8 @@ is entered by tapping SET HEIGHT on the main screen. The readout is live encoder
 height, not the former static preview. Soft height limits apply once referenced.
 The stopped height is saved to NVM and restored after normal power-up. Encoder
 ZERO/scale/sign changes require a new reference. A dirty marker records unfinished
-movement; interrupted moves require height confirmation after reboot. Physical limit switches and automatic homing are
-still not implemented. See MOTOR_BRINGUP.md for cutoff timing and limitations.
+movement; interrupted moves require height confirmation after reboot. Physical switch role/polarity interlocks are implemented; automatic homing remains
+unimplemented. See MOTOR_BRINGUP.md for cutoff timing and limitations.
 The former ADC setup on PA1–PA3,
 USART on PB6/PB7, and PA0 status-LED writes were removed because those pins have
 different functions on this board.
@@ -221,8 +221,9 @@ reversal flags, defaulting all older versions to Normal while retaining all othe
 configuration. Version 11 appends stopped height and saved/dirty metadata,
 defaulting older versions to unknown height while retaining all existing fields.
 Version 12 adds deceleration distance, defaulting versions 1–11 to off without
-changing their saved height, directions or other settings. New saves use version
-14 in the same 128-byte slots. Version 14 adds a persisted preset run time
+changing their saved height, directions or other settings. New saves use version17 in the same128-byte slots. Version15 extended settings to
+64 bytes, version16 reused role/contact flags, version17 adds OFF/Time travel and
+proportional runtime semantics. Version14 added persisted full-travel reference time
 (1–3600 s, default 120); settings grow to 52 bytes with the old 48-byte prefix preserved. Version 13 uses a former reserved byte for Min PWM;
 versions 1–12 default it to zero while retaining height, deceleration and settings. Normal boot only reads flash;
 referencing and stopped-height checkpoints now also append records. Settings changes and
@@ -363,3 +364,20 @@ has a guarded 3-second held reset using the same eligibility as Home, immediate
 button removal on success and release/fresh-command gating. Preset home hint
 TOUCH TO STOP moves y130->125. No pins, .ioc, clocks or NVM-format changes.
 25 host suites/header syntax pass; target build and bench verification pending.
+
+
+## All collected UI/runtime refinements completed (2026-11-28)
+
+Time travel/type 0 replaces Blank; time 0=OFF, positive 10–300 s. One four-tile Overrides
+page, CAL/MAN-only Encoder tile with ratio/unit inside editor, current height bottom-
+left. COLOURS/SCREENSAVER TIME and other concise titles. Motor test keeps numeric
+x110 and cmx286, value tail bounded before unit. Proportional preset budget uses
+configured Max-Min, actual count distance,10% margin and added ramp/setup/reversal.
+Config v17 preserves64-byte layout/records/CRC and existing settings; former type 0
+intentionally animates now. No pins/.ioc/clocks changes.
+
+Actual Arm GNU 13.2.1 -Os link succeeds at 61180/63488 flash bytes and 21728/32768
+linker RAM bytes. 26 host suites pass; report in docs/ARM_BUILD_REPORT.json and
+reproducible isolated build script in scripts/check_firmware_build.py. Earlier
+no-ARM-build notes are historical. CubeIDE 14.3 image may differ: verify its link
+size and then bench-test. No new hardware validation claimed.

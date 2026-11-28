@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `7878d680a4a5de34511a085f44faeba1cfb4a3e1` (2026-11-28).
+Implementation source: `ad4d07f1a019a601c62b2791ba13108a0f691559` (2026-11-28).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -42,10 +42,11 @@ invalid extra digits. Values right-align at x232, units start at x243.
 UI: Colours/Theme/Screensaver/Sounds. Colours: Boxes/Text/Highlights/Values,
 12 swatches in 3 rows x 4 columns; user-tuned F816 magenta/C81B violet retained.
 Light/Dark preserves chosen colours except a foreground equal to the background
-uses the opposite neutral. Screensavers: Blank/Bounce/Rain/Stars, 10–300 s.
+uses the opposite neutral. Screensavers: Time travel/Bounce/Rain/Stars. Time 0=OFF (UI stays on);
+otherwise 10–300 s, default 60 s. Former saved Blank ID 0 selects Time travel.
 
 Calibration: Height top-left/Touch screen top-right/Results bottom-right;
-bottom-left is empty. Set current height moved to Calibration overrides page 2.
+bottom-left is empty. Set current height is bottom-left on the single-page Calibration overrides.
 Motion page 1:
 Speed profile, Directions, Current envelope, Mode. Page 2: Height limits,
 Max run time, Calibration overrides, Diagnostics. Speed profile: Lower/Raise
@@ -107,8 +108,11 @@ Target/soft bounds and encoder validity are checked each tick. Wrong-way retreat
 from best count >=0.1 cm (minimum 4 counts) faults. No new best count for 1 s faults,
 except that the deliberate startup ramp refreshes the progress timer; the 1-s
 no-progress interval therefore begins after ramp-up finishes. Maximum preset
-runtime is 1–3600 s, default 120, measured from command start including reversal/
-setup/ramp. Manual/teaching holds are excluded from preset runtime/progress guards.
+full-travel time is 1–3600 s, default 120, representing the configured Max-Min span.
+Preset travel budget is ceil(T_full_ms*actual_distance/span*1.10), plus ramp time.
+The runtime clock starts at actual direction-setup completion, including zero-PWM
+startup ramp; actual startup/reversal delay is thus added, not estimated or counted
+twice. Every move captures its budget once. Manual/teaching holds remain excluded.
 
 Current Point 3 per direction is the existing steady threshold, 0.1–5 A in 0.1-A
 steps, active throughout motion. Points 1/2 remain PLANNED; envelope timing and
@@ -166,8 +170,9 @@ after a cancelled teaching run because the desk may have moved. Single-page
 journal rollover still has its existing power-failure limitation.
 
 Results shows taught Low/High and learned scale, with active calibration/manual
-status. Calibration overrides displays ENCODER plus separate MAN/CAL and ratio
-lines. Manual edit keeps learned scale but sets MAN; Restore cal restores learned
+status. Calibration overrides uses four tiles: Encoder/Restore cal across top,
+Set current height bottom-left, bottom-right empty. Encoder shows label+CAL/MAN
+only; its numeric ratio and cnt/cm are inside the editor. Manual edit keeps learned scale but sets MAN; Restore cal restores learned
 scale in the draft. Save of a changed scale clears height; set a measured current
 height afterwards. No calibrated travel is invented for old firmware records.
 
@@ -175,7 +180,7 @@ height afterwards. No calibrated travel is invented for old firmware records.
 
 An incremental encoder needs a measured absolute reference. Current height opens
 a whole-cm measured reference within height limits; configured scale required.
-Find it under Motion control / Calibration overrides / Next / Set current height
+Find it under Motion control / Calibration overrides / Set current height
 (or tap the home height). OK saves the reference immediately, without modifying
 learned scale/physical bounds, presets or configured limits; root Cancel does not
 undo this independently saved reference.
@@ -186,8 +191,10 @@ inhibit starts. No flash while outputs active; fresh held touch required after
 flash. Movement/back-driving while unpowered cannot be tracked.
 
 Config v16: DeviceSettings stays 64 bytes; former reserved direction bytes 34/35
-now hold limits_swapped/limits_nc (0/1). v1–15 migrate these to normal mapping/NO;
-all earlier fields survive. v15 grew settings 52->64: original v14 prefix 52 stayed
+hold limits_swapped/limits_nc (0/1), added in v16. v1–15 migrate normal/NO;
+v17 stamps saver OFF/Time travel and normalized-runtime semantics without adding
+fields or changing offsets/CRC. Existing positive timeout/full-travel time values
+are retained. Former Blank ID 0 becomes Time travel by design. v15 grew settings 52->64: original v14 prefix 52 stayed
 unchanged at that stage. Ramp_up_ds at 52,
 physical low/high at 54/56, cal_valid/scale_manual at 58/59, learned scale at 60.
 Consumes former 12 padding bytes; record remains 128 bytes, CRC 112, commit last,
@@ -238,53 +245,77 @@ against configured Min/Max, not Low alone. Review now exposes all relevant value
 no separate range-validation defect was confirmed or silently changed.
 UI-06/07/08/09 and FW-07 are implemented; BACKLOG.md records remaining work.
 
-## Planned screensaver refinement
+## Delivered recent refinements (2026-11-28)
 
-2026-11-28, UI-10: user requests replacing Blank with a Time travel screensaver
-if device memory permits. Target link/flash (62-KB firmware limit), RAM/stack and
-animation working storage must be checked; no actual memory fit established here.
-Exact visual effect and migration of saved Blank selection remain to specify.
-User clarified timeout0 means screensaver DISABLED (UI stays on), not blanking
-immediately. Existing positive10–300s and default60s otherwise retained. Planned
-only: current firmware still has Blank and10–300s. Keep wake-touch consumption,
-motion/calibration gating and no flash writes during motion in any later change.
+User explicitly authorized all remaining recent refinements together. UI-10/11/12/
+13 and FW-09 are implemented/offline-tested, not pending. Other long-term backlog
+items (envelope Points 1/2, timed mode, sounds, hardware work) are still planned.
 
-## Planned title consistency and distance-proportional runtime
+Time travel replaces Blank at saved type 0. Integer-only squared radial phase moves
+16 star streaks from centre to edges; erase old small rectangles before drawing
+new, no framebuffer or per-star RAM. 32-byte const direction table; 48-byte measured
+function stack frame in Arm GNU 13.2. Flash delta 192 bytes relative to the same
+build with drawing calls removed/unused code collected. Default settings unchanged
+except type 0 is now animated. Time 0 disables inactivity animation and shows OFF;
+1–9 remains invalid,10–300 s valid. Wake contact is still fully consumed. No saver
+motion or flash writes. Range/migration/idle/wake behaviour tested in both themes.
 
-2026-11-28, UI-11: use current-screen names consistently, removing unnecessary
-parent breadcrumbs. Explicit requested changes: UI / COLOURS -> COLOURS (UI COLOURS
-also accepted), SAVER TIME -> SCREENSAVER TIME. Keep essential direction/point/
-calibration progress information rather than removing context indiscriminately.
+Titles name the current screen consistently: COLOURS, THEME, SCREENSAVER TIME,
+SCREENSAVER TYPE, CALIBRATION RESULTS, CALIBRATION ADJUST, LOW/HIGH POSITION,
+RAISE/LOWER POINT 3. No ancestor breadcrumb prefix. Needed direction/step remains.
+Overrides now one four-tile page, no Next/page count. Encoder top-left label+CAL/
+MAN only; Restore cal top-right, Set current height bottom-left, empty bottom-right.
+Ratio/cnt/cm visible in editor; editing warning, provenance, Restore, local/draft
+Save and immediate measured-height persistence retained. With no learned data,
+Restore shows NO CAL rather than implying an unfinished implemented feature.
 
-FW-09: user selected configured Min/Max height span as full travel (not physical
-calibration span) and confirmed adding ramp-up/startup/reversal delays. Proposed
-preset allowance is T_full*abs(H_target-H_start)/(H_max-H_min)*1.10 plus ramp-up
-and startup/actual reversal delay allowances. The10% margin applies to travel;
-account for delays separately and consistently against elapsed time. Retain
-preset-only scope and all current/lease/encoder/progress/target/limit guards.
-Snapshot move parameters; use bounded integer math with subsecond precision and
-check zero/short moves, inward recovery from beyond limits, and deceleration/slow
-motion. Recorded requirements only; current implementation is constant runtime.
+Combined Motor test keeps numeric value x110, separates HEIGHT label at x14 and cm
+at x286. Height tail clear is bounded at x275, leaving an 11px gap before the unit;
+negative/unknown values tested. Other values retain their original wider area.
+No value refresh may erase the unit. This resolves earlier UI-13 overlap in code;
+physical display validation remains pending.
 
-## Planned Calibration overrides consolidation
+Proportional preset timeout uses configured height span (Max-Min), explicitly
+selected by user, not taught physical travel. Full-travel time remains1–3600 s,
+default 120. Integer implementation: travel_ms=ceil(distance_counts*T_full_seconds*
+110000/((max_cm-min_cm)*scale_centi)); budget=travel_ms+ramp_up_ds*100. This keeps
+fractional start positions and rounds up only to 1 ms, with 10% margin once.
+Clock starts on first post-setup drive-phase tick (even if ramp PWM0), so actual
+setup/reversal waiting is added automatically. It does not wait for first nonzero
+PWM or add ramp a second time. Target stop/already-there, physical/software limit,
+current/lease/encoder/wrong-direction/progress guards remain independent. Manual
+holds still excluded. Distance includes inward recovery from small overtravel;
+not clipped to a full-span fraction. Guard distance<=2e9 before multiply and reject
+budgets>UINT32_MAX/2 as MOVE DISTANCE TOO LARGE rather than overflowing. Budget
+captured under lock for each move. Run time error still uses deliberate held Reset.
 
-UI-12 (2026-11-28): user requires one four-tile Overrides page: Encoder top-left,
-Restore cal top-right, Set current height bottom-left, unused bottom-right blank.
-No pagination. To fit the Encoder tile, display only its label plus CAL/MAN;
-move active numeric counts/cm and unit into the editor, retaining provenance,
-manual-edit warning, restoration and existing reference/draft/persistence behavior.
-This supersedes the current two-page Overrides presentation as a requirement,
-not an implemented change. Source still uses rows/pages pending the next revision.
+Changing timeout semantics intentionally shortens nearby-preset budgets. Time is
+a supervision reference, not a speed controller/model; configure measured full-span
+time for the intended duty/load. Deceleration/friction/coasting may require tuning.
+The1-s no-progress guard after deliberate ramp remains and may reject slow/coarse
+encoder movement; no margin silently disables a separate safeguard.
 
-## Pending diagnostic height-unit alignment
+## ARM build and memory evidence
 
-UI-13 (2026-11-28): Encoder test height value overlaps cm. User wants numeric
-position unchanged, cm moved to its right; apply consistently to shared Motor
-test readout. Source confirms HEIGHT cm atx14 spans99px, endingx113 against
-value startx110. Fix should separate HEIGHT label, numeric value and right-side
-cm unit, reserving the unit from value redraw/tail clearing and allowing negative
-values/SET HEIGHT. Recorded hardware observation and source geometry finding;
-firmware fix remains planned, not implemented/hardware-validated.
+Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
+Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
+collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
+
+- FLASH 61180/63488 bytes: 2308 free (96.36% used); text60752 + data428.
+- Linker RAM 21728/32768 bytes:11040 free, including alignment and linker reserved
+  heap/stack in its allocation. size data+bss21724 differs by 4 bytes of alignment.
+- Time travel read-only table 32 bytes/function stack frame 48 bytes; no new per-star
+  static RAM/framebuffer. Caller/interrupt stack depth is not this isolated frame.
+- `docs/ARM_BUILD_REPORT.json` records compiler, memory, per-source hashes, linker
+  hash and animation comparison. `scripts/check_firmware_build.py` builds the
+  tracked Debug source set in isolation and emits ELF/map/.su/BUILD_REPORT.json.
+  From a complete checkout: `python3 scripts/check_firmware_build.py
+  --toolchain-dir /path/to/arm-toolchain/bin --out /tmp/touch-build` (single command).
+  It does not overwrite tracked Debug products or program hardware.
+- This is now an actual ARM build/link, superseding earlier unavailable-toolchain
+  statements. CubeIDE's installed14.3 toolchain may produce different size; retain
+  -Os and verify its own link/62-KB limit too. No target compiler upgrade assumed
+  on the user's machine. No CI run or hardware validation is implied.
 
 ## Combined diagnostics and menu fault acknowledgement (2026-11-28)
 
@@ -305,10 +336,9 @@ With no motor fault it shows NO MOTOR FAULT, no Reset button. Screensaver disabl
 while this diagnostic is open. Flash errors are not cleared by motor reset.
 
 Home preset TOUCH TO STOP moved up exactly 5 pixels (y130->125), without changing
-manual/preset stop semantics. Pending UI-10/11/12/13 and FW-09 remain planned;
-current consolidation does not claim those separate changes are implemented.
-All 25 host suites and STM32-header syntax pass; no target build or new hardware
-validation. User report of menu reset missing is evidence for old notice-only
+manual/preset stop semantics. That preceding consolidation passed 25 host suites; the later delivered
+refinements above now pass 26 host suites and a real ARM link, with new hardware
+validation still pending. User report of menu reset missing is evidence for old notice-only
 behavior, not a claim of bench validation for this implementation.
 
 ## Important evidence and limitations
@@ -323,12 +353,11 @@ Violet near-full-red sometimes looked blue; pure F81F appeared magenta. RGBSET
 startup LUT programming was added; its hardware effect remains inconclusive.
 Preserve the user's tuned palette unless asked to change it.
 
-Current delivery has 25 passing host suites plus STM32-header syntax with host
-intrinsic stubs. They exercise actual controllers/UI/storage with mocks. No ARM
-compiler/target build/link or new hardware validation here. Actual 62-KB image fit,
-current accuracy, motion smoothness and stopping distance need CubeIDE/bench checks.
-No ELF/BIN is supplied. Host linker guards prove the region constraint, not actual
-firmware size. Encoder extension requires <32768 net counts/sample; external motion
+Current delivery has 26 passing host suites and an actual ARM build/link with memory
+report above. Tests exercise actual controllers/UI/storage with mocks; they do not
+validate current accuracy, motion smoothness or stopping distance on the board.
+Tracked source/pins and user palette remain; CubeIDE build-size check and bench
+verification are still needed with the user's toolchain/hardware. Encoder extension requires <32768 net counts/sample; external motion
 while flash/debug stalls can lose counts, and electrical missed edges are not
 universally detected.
 

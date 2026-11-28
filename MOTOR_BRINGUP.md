@@ -56,8 +56,8 @@ counts/cm, configured bounds and M1–M3. Set current height moved to Calibratio
 overrides / Next (immediate NVM reference). Envelope tiles Lower left/Raise right.
 Config v16 reuses old reserved bytes 34/35, leaving 64-byte settings and 128-byte
 journal records unchanged; older firmware migrates normal mapping/NO.
-24 host suites and STM32-header syntax pass; no ARM build/link or hardware
-validation here. Clean/Build CubeIDE and verify 62-KB fit before flashing.
+26 host suites and a real ARM build/link pass; no new hardware validation.
+Measured image 61180/63488B with Arm GNU 13.2.1. CubeIDE must verify its own size.
 
 ## New ramp-up and two-point teaching (2026-11-28; offline-tested only)
 
@@ -155,7 +155,7 @@ The saved 0.1-A default is preserved and may stop the motor immediately on start
 6. Referenced manual and automatic commands stop at configured soft bounds.
    Losing a valid referenced encoder during motion faults. Presets also stop for
    no new best count for 1 s, wrong-way retreat from best count by at least 0.1 cm
-   (minimum four counts), or the configured preset maximum run time (1–3600 s, default 120 s). The 1-s progress guard may
+   (minimum four counts), or the configured preset maximum run time (full-span1–3600 s/default 120, now scaled by distance+10%+startup/ramp). The 1-s progress guard may
    reject extremely slow/coarse encoders; tune only from measured behavior.
 7. Clean stopped-height checkpoints restore on boot, with no 90-cm assumption.
    Encoder ZERO/sign changes or changed scale invalidate height in RAM/NVM;
@@ -230,7 +230,7 @@ See [VNH7070AS current-sense specifications](https://www.st.com/resource/en/data
 Hardware: Desk_controller rev 1.1.0. The MCU net assignments and U3 pin functions
 were checked against the repository schematics. The driver's symbol is VNH7070;
 the matching pinout and behavior are specified in ST's
-[VNH7070AS datasheet, DocID028088 Rev 5](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).
+[VNH7070AS datasheet, DocID 028088 Rev 5](https://www.st.com/resource/en/datasheet/vnh7070as.pdf).
 See Table 3 for pins, Table 8 for PWM frequency, and Table 11 for the truth table.
 The device supports PWM up to 20 kHz; this implementation uses 15 kHz. Its
 standby-exit recommendation is direction first, then PWM after 20 microseconds.
@@ -395,9 +395,10 @@ Observe CURRENT in both directions and compare with an independent measurement;
 check OFF after stopping. Do not confuse desk supply current under PWM with
 motor winding current: the selected high-side sense measures the latter.
 
-Preset runtime is now saved under Motion control page 2 -> Max run time, whole
-seconds 1–3600. It starts at the command (including setup/reversal), stops/latches
-on expiry, and excludes manual holds. The separate 1-s no-progress guard remains.
+Preset full-travel reference time is saved under Motion control page 2 -> Max run
+time, whole seconds1–3600. Per-move travel allowance is distance/configured span
+*full time*1.10, plus ramp; clock starts after actual setup/reversal. Expiry
+stops/latches, manual holds excluded. Separate1-s progress guard remains.
 Successful on-screen Reset removes the button immediately after the 3-s hold;
 release and a fresh press are still required before another movement.
 
@@ -413,3 +414,31 @@ contact and never resumes an old command. Failed health checks keep Reset and
 show RESET BLOCKED. Home TOUCH TO STOP is 5px higher at y125.
 25 host suites/STM32-header syntax pass; ARM build/actual flash fit and hardware
 validation pending. Pending height-unit placement is still tracked as UI-13.
+
+
+## Completed recent refinements and target build (2026-11-28)
+
+All collected recent refinements implemented in the latest source (see handover
+for exact SHA): Time travel replaces Blank; time 0 disables saver; concise titles;
+one four-tile Overrides page with CAL/MAN only on Encoder (numeric cnt/cm inside
+editor); Motor test height value stays x110, cm at x286 with protected tail.
+Current-height action is now the Overrides bottom-left tile, not page2.
+
+MAX RUN TIME is full-travel reference time for configured Max-Min span, 1–3600 s,
+default 120. Each preset gets actual distance/span*full time*1.10, rounded up to ms,
+plus configured ramp time. Clock begins after actual direction setup, so startup/
+reversal is added automatically. Already-reached targets never drive; independent
+progress/current/lease/limits remain. Manual/teaching runtime scope unchanged.
+
+26 host suites and real Arm GNU 13.2.1 -Os Cortex-M4 compilation/link pass. FLASH
+61180/63488B leaves 2308B; linker RAM 21728/32768B leaves 11040B. Time travel flash
+increment 192B, const table 32B, individual function stack48B, no per-star RAM.
+Report: docs/ARM_BUILD_REPORT.json. Reproduce in complete checkout with:
+
+```sh
+python3 scripts/check_firmware_build.py --toolchain-dir /path/to/arm/bin --out /tmp/touch-build
+```
+
+CubeIDE 14.3 may generate different size; Clean/Build/check its actual image before
+flashing. Hardware validation for these changes remains pending. Set realistic
+full-travel time for duty/load/decel and check shorter-preset budgets on bench.
