@@ -214,3 +214,15 @@ preset screen, requires reset for protection faults and fixes preset run time at
 120 s. The separate 1-s progress guard also needs consideration for slow travel.
 These desired changes are not implemented; UI-05 refines recovery requirements
 for the earlier current-limit UI item UI-02. See BACKLOG.md for scope and evidence.
+
+
+FW-03 height-calibration flow was specified on 2026-11-28, documentation only:
+provide held Lower/Raise to teach the lowest position and enter its measured
+height, then teach the highest position with the same controls and enter its
+height. Capture the two stopped encoder counts and calculate decoded counts/cm
+as abs(count difference) / positive height difference. The count sign is needed
+for polarity verification; do not apply x4 twice. The completed calibration also
+establishes absolute height. BACKLOG.md records the exact flow and pending input,
+polarity, persistence and commissioning-limit decisions. Updating user Min/Max
+settings from these taught physical limits has not been specified. No calibration
+wizard or automatic end-stop seeking has been implemented or authorized yet.

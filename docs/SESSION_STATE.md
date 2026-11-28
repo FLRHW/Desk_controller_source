@@ -8,6 +8,16 @@ source still matches a63764f8 above. `git log -1` identifies the documentation t
 
 ## Latest update: backlog only
 
+Refined FW-03 with the user's two-point height calibration requirements: use
+Lower/Raise controls to position at the lowest limit and enter measured height;
+repeat at the highest position, sampling stopped encoder counts at both. Derive
+counts/cm from abs(count difference) / height difference and establish absolute
+height. Full flow/formulas and pending design choices are in BACKLOG.md. The user
+explicitly requested documentation only, not implementation. No wizard, NVM format,
+limit policy or encoder-direction behaviour changed. The twelve backlog entries
+remain planned; this refines FW-03 rather than adding a thirteenth entry.
+
+
 Added four user-reported latest-revision issues to [BACKLOG.md](BACKLOG.md):
 - UI-03: height must update on the home screen while Lift/Lower is held.
 - UI-04: keep the home screen during M1/M2/M3 moves; extra "Moving to Mx" status
