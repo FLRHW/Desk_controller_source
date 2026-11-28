@@ -6,7 +6,8 @@ Date: 2026-11-28. **Design preview; no firmware changes.**
 
 The user explicitly agreed to:
 
-- Diagnostics as the fourth top-level section alongside UI, Calibration and Motion.
+- Four top-level sections: UI, Calibration, Motion control and Height presets.
+- Diagnostics inside Motion control; M1/M2/M3 settings inside Height presets.
 - Keeping calibrated physical travel separate from user operating limits.
 - An additional grouping layer within motion settings.
 - The shorter section name **Motion control** instead of Motion parameters.
@@ -50,17 +51,17 @@ This changes the preview only, not the firmware.
 | Calibration | Height calibration | Encoder: lowest point + height, highest point + height, review/save; Timed: full-travel timing wizard, detailed flow still to agree. |
 | Calibration | Current height/reference | Set/check current reference. Home readout remains a shortcut. |
 | Calibration | Calibration results | Physical travel, read-only; encoder counts/cm in encoder mode; full-travel up/down times in timed mode. |
-| Motion control | Presets | M1, M2, M3 heights. |
+| Height presets | M1, M2, M3 | Preset heights. |
 | Motion control | Operating limits | Minimum height; Maximum height; display the calibrated physical range separately. |
 | Motion control | Speed profile | Raise speed; Lower speed; Min PWM; Ramp-up (shape/units pending); Decel distance. |
 | Motion control | Protection | Raise current; Lower current; Current envelope (profile pending); Max run time (range/units policy pending). |
 | Motion control | Feedback / directions | Encoder or Timed operating mode; Motor direction; Encoder direction only in encoder mode. |
 | Motion control | Calibration overrides | Encoder counts/cm in encoder mode; full-travel up/down time in timed mode. Learned versus active values; Override and Restore calibration actions. |
-| Diagnostics | Motor Test | Held Raise/Lower, height/current and mode-appropriate observations; Stop/Back. |
-| Diagnostics | Encoder inputs | A/B, decoded counts; only in encoder mode. |
-| Diagnostics | Current sensing | Current reading and sense/scaling information. |
-| Diagnostics | Limit switches (future) | Lower/upper input status. |
-| Diagnostics | Fault / recovery | Fault details; review of the home-screen Reset control held for 3 seconds. |
+| Motion control / Diagnostics | Motor Test | Held Raise/Lower, height/current and mode-appropriate observations; Lower left / Raise right, hold-to-run, Back only. |
+| Motion control / Diagnostics | Encoder inputs | A/B, decoded counts; only in encoder mode. |
+| Motion control / Diagnostics | Current sensing | Current reading and sense/scaling information. |
+| Motion control / Diagnostics | Limit switches (future) | Lower/upper input status. |
+| Motion control / Diagnostics | Fault / recovery | Fault details; review of the home-screen Reset control held for 3 seconds. |
 
 Subgroups/page order, Diagnostics details and Sounds settings are proposed, not
 newly agreed features. Encoder-free operation is still FW-06 future work; do not

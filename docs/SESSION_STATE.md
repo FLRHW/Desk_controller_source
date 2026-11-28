@@ -6,7 +6,17 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Motor test preview layout
+## Latest update: Settings hierarchy correction
+
+User moved Diagnostics under Motion control and Height presets to the root beside
+UI, Calibration and Motion control. Updated root tiles, submenu links, parent/Back
+navigation, full structure tree and UI_MENU_PROPOSAL.md. Root order remains UI,
+Calibration, Motion control, Height presets. Firmware remains unchanged. Syntax,
+66-state DOM/geometry and targeted hierarchy/Back-navigation checks passed; no
+browser screenshot or hardware validation performed. Current committed preview
+is identified by `git log -1`; firmware baseline remains the hashes above.
+
+## Previous update: Motor test preview layout
 
 Motor test retains Lower left / Raise right. User approved removal of the redundant
 Stop button; its footer now contains Back only. Home shows "Touch to stop" only
@@ -19,7 +29,8 @@ or hardware validation was performed for this correction.
 
 ## UI structure review
 
-Confirmed user agreements: Diagnostics as the fourth root group; Motion control
+Confirmed user agreements: Height presets as the fourth root group, Diagnostics
+inside Motion control; Motion control
 as the shorter name; an extra grouping layer inside it; calibrated physical travel
 separate from operating limits. The user requests the full UI rendered for
 approval before firmware changes. Added previews/ui-menu-review.html and expanded
@@ -46,7 +57,7 @@ encoder/reference feedback for automatic presets.
 
 The user asked to decide a layered settings UI before further firmware changes.
 UI_MENU_PROPOSAL.md records their UI / Calibration / Motion parameters concept
-and the now-agreed fourth Diagnostics group, large touch areas, subgroups, CAL / USER
+and the Diagnostics group (now under Motion control), large touch areas, subgroups, CAL / USER
 OVERRIDE source badges, explicit Override/Restore and separate physical versus
 operating limits. This is a proposal awaiting agreement, not implemented or
 approved. UI-01 links it. No code, NVM format, hardware or protection change made;

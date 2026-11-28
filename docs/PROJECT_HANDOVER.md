@@ -258,3 +258,11 @@ release stops movement. The user subsequently approved removing the redundant
 Stop: the Motor test footer contains Back only. Home must display "Touch to stop"
 only during automatic M1/M2/M3 moves, not manual Raise/Lower holds or idle. These
 rules are implemented in the preview only. No firmware behavior changed.
+
+
+Settings hierarchy revision, 2026-11-28 (supersedes the earlier root-Diagnostics
+proposal): user places Height presets at root alongside UI, Calibration and Motion
+control, with M1/M2/M3 under it. Diagnostics is inside Motion control, replacing
+the former Presets link as its sixth subgroup. Preview links, parents/Back and
+full structure are updated, with syntax/DOM/geometry validation only. Firmware
+menus remain unchanged pending approval of the full design.

@@ -7,7 +7,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |
-| UI-01 | Firmware / UI | Revamp settings menu | User agrees to Diagnostics as the fourth group, the name Motion control, a grouping layer inside it, and separate physical/operating limits. Full structure and clickable screen draft are in UI_MENU_PROPOSAL.md and previews/ui-menu-review.html; remaining hierarchy/layouts await approval before firmware changes. | Planned |
+| UI-01 | Firmware / UI | Revamp settings menu | User agrees to UI, Calibration, Motion control and Height presets as root groups, Diagnostics inside Motion control, a grouping layer inside motion, and separate physical/operating limits. Full structure and clickable screen draft are in UI_MENU_PROPOSAL.md and previews/ui-menu-review.html; remaining hierarchy/layouts await approval before firmware changes. | Planned |
 | FW-01 | Firmware / motor protection | Add current envelope | Define the envelope/profile, how it is configured or acquired, and its intended monitoring/protection behaviour. | Planned |
 | FW-02 | Firmware / motion | Add speed ramp-up | Add configurable acceleration from standstill toward programmed raise/lower duty. Define ramp shape, parameters and interaction with minimum PWM, current limits and existing deceleration. | Planned |
 | HW-01 | Hardware revision | Add TVS diode across motor terminals | Review motor-terminal transient protection and select TVS type, ratings and placement for the reversible drive. Part and implementation are not yet selected. | Planned |
