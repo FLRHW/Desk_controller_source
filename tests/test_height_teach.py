@@ -31,7 +31,7 @@ static void cal_glyph(uint16_t x,uint16_t y,const char *s){
 static void cal_clear(uint16_t x,uint16_t y,uint16_t w,uint16_t h){
  if(cal_view==1&&x==110&&(y==28||y==53))assert(w!=198); /* No blank-before-value. */
 }
-static bool moving_sim,saw_invalid,saw_results,saw_cal,saw_encoder_test;
+static bool moving_sim,saw_invalid,saw_results,saw_cal,saw_combined_test;
 static unsigned jog_calls,entry_count,teach_stage;static bool entry_seen[2];static int64_t entered_counts[2];
 static void tap(unsigned x,unsigned y){events[n++]=(Event){next_at,90,x,y};next_at+=700;}
 static void jog(unsigned x){events[n++]=(Event){next_at,300,x,155};next_at+=700;}
@@ -45,13 +45,13 @@ static void label(const char *s){
  if(inject_save_failure&&!strcmp(s,"REVIEW CALIBRATION"))fail_after=3;
  if(!strcmp(s,"CAL SAVE FAILED")){fail_after=-1;inject_save_failure=false;}
  if(!strcmp(s,"CAL"))saw_cal=true;
- if(!strcmp(s,"ENCODER TEST"))saw_encoder_test=true;
+ if(!strcmp(s,"MOTOR TEST"))saw_combined_test=true;
  if(!strcmp(s,"HEIGHT / LOW"))teach_stage=0;
  if(!strcmp(s,"HEIGHT / HIGH"))teach_stage=1;
  if(!strcmp(s,"SET CURRENT HEIGHT")&&!entry_seen[teach_stage]){EncoderSnapshot e;Encoder_Read(&e);entered_counts[teach_stage]=e.counts;entry_seen[teach_stage]=true;++entry_count;}
 }
 static void simulate(void){if(moving_sim&&motor_output){encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?5:-5));++jog_calls;}}
-static void reset_events(void){n=0;next_at=100;saw_invalid=saw_results=saw_cal=saw_encoder_test=false;entry_count=jog_calls=teach_stage=0;entry_seen[0]=entry_seen[1]=false;}
+static void reset_events(void){n=0;next_at=100;saw_invalid=saw_results=saw_cal=saw_combined_test=false;entry_count=jog_calls=teach_stage=0;entry_seen[0]=entry_seen[1]=false;}
 static void open_cal(void){tap(20,20);tap(240,140);tap(60,64);tap(150,217);}
 static void run_ui(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=menu_test=0;
  point_override=point;pressed_override=pressed;label_override=label;moving_sim=true;
@@ -108,9 +108,9 @@ int main(void){
  reset_events();open_cal();jog(60);tap(40,217);tap(260,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&loaded.cal_valid&&loaded.learned_scale_centi==expected&&!loaded.height_saved);
  assert(!Motor_GetHeight(&height));
- /* Encoder test is now a guarded motor jog page, with Lower left / Raise right. */
- reset_events();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(240,64);
- jog(60);jog(240);tap(40,217);tap(260,217);run_ui();assert(saw_encoder_test&&jog_calls);
+ /* The single combined diagnostic has Lower left / Raise right. */
+ reset_events();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(60,64);
+ jog(60);jog(240);tap(40,217);tap(260,217);run_ui();assert(saw_combined_test&&jog_calls);
  /* Interrupted calibration append preserves the previous learned result. */
  assert(TouchCal_LoadSettings(&cfg));memset(flash+128,255,1920);assert(TouchCal_SaveSettings(&cal,&cfg));
  reset_events();open_cal();jog(60);tap(260,217);number("20");tap(150,217);
@@ -123,7 +123,7 @@ int main(void){
  assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);
  assert(TouchCal_LoadSettings(&loaded)&&loaded.learned_scale_centi==expected&&!loaded.height_saved);
  current_adc_raw=0;
- puts("PASS: taught scale/provenance, soft-limit bypass with current/lease, count-anchored reference, actual low/high wizard, correction gate, NVM/reboot, cancellation and Encoder test jogging");
+ puts("PASS: taught scale/provenance, soft-limit bypass with current/lease, count-anchored reference, actual low/high wizard, correction gate, NVM/reboot, cancellation and combined test jogging");
 }
 '''
 if __name__=='__main__':

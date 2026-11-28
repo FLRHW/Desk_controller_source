@@ -2,11 +2,12 @@
 from test_touch_calibration import fixture,run_test
 extra=r'''
 typedef struct{unsigned at,x,y;}Event;
-static Event events[80];static unsigned n,next_at,view,saw_switches,saw_contact,saw_lower,saw_upper,saw_reference;
+static Event events[80];static unsigned n,next_at,view,saw_switches,saw_contact,saw_lower,saw_upper,saw_reference,saw_test;
 static void tap(unsigned x,unsigned y){events[n++]=(Event){next_at,x,y};next_at+=300;}
 static bool point(uint16_t*x,uint16_t*y){for(unsigned i=0;i<n;++i)if(tick>=events[i].at&&tick<events[i].at+90){*x=events[i].x;*y=events[i].y;return true;}return false;}
 static bool pressed(void){uint16_t x,y;return point(&x,&y);}
 static void label(uint16_t x,uint16_t y,const char*s){
+ assert(strcmp(s,"ENCODER TEST"));if(y==2&&!strcmp(s,"MOTOR TEST"))++saw_test;
  if(x==8&&y==2)view=!strcmp(s,"LIMIT SWITCHES")?1:!strcmp(s,"CALIBRATION")?2:!strcmp(s,"CALIBRATION OVERRIDES")?3:!strcmp(s,"ENVELOPE")?4:0;
  if(view==1){++saw_switches;if(!strncmp(s,"CONTACT:",8))++saw_contact;if(y==98&&!strcmp(s,"ACTIVE"))++saw_lower;if(y==133&&!strcmp(s,"CLEAR"))++saw_upper;}
  if(view==2)assert(strcmp(s,"CURRENT HEIGHT")&&strcmp(s,"SET CURRENT HEIGHT"));
@@ -23,8 +24,8 @@ int main(void){
  uint16_t raw[3][2];TouchCalibration cal;for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);assert(TouchCal_Build(&cal,raw,target));
  DeviceSettings cfg,loaded;Settings_Default(&cfg);Settings_Set(&cfg,SET_ENCODER_SCALE,10000);assert(Settings_Teach(&cfg,0,180,18000));assert(TouchCal_SaveSettings(&cal,&cfg));
  /* Diagnostics lower active/upper clear from saved polarity and mapping. */
- physical_limits=1;reset();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(60,140);tap(40,217);tap(260,217);run();
- assert(saw_switches&&saw_contact&&saw_lower&&saw_upper);
+ physical_limits=1;reset();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(240,64);tap(60,140);tap(40,217);tap(260,217);run();
+ assert(saw_switches&&saw_contact&&saw_lower&&saw_upper&&!saw_test);
  /* Calibration retains Results bottom-right with an empty lower-left space. */
  physical_limits=0;reset();tap(20,20);tap(240,140);tap(60,140);tap(40,217);tap(60,140);tap(150,217);tap(60,140);tap(150,217);
  /* Overrides page2: Set current height is no longer under Calibration. */
