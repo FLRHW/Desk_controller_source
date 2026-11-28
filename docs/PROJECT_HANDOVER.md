@@ -250,3 +250,9 @@ presentation. Six Motion control subgroups are proposed, not yet approved.
 Preview data/actions are local examples, not firmware or hardware behavior.
 Browser screenshot QA was unavailable; documented syntax/DOM/geometry checks are
 not equivalent to a visual/hardware test. No firmware source or NVM was changed.
+
+
+Motor test preview correction, 2026-11-28: user requires Lower left / Raise right.
+This is recorded in the preview and UI proposal only. Manual jogs are hold-to-run;
+release stops movement. The redundant explicit Stop is retained until its removal
+is agreed. No firmware behavior changed.

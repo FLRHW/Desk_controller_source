@@ -31,6 +31,12 @@ illustrative, not measured board data or agreed runtime/calibration parameters.
 Timed calibration, ramp-up and current-envelope details are explicitly undefined
 where the backlog has not yet specified them. Local Save is preview-only memory.
 
+Motor test layout correction: Lower is on the left and Raise on the right.
+Both are hold-to-run controls; releasing stops the simulated movement. Stop is
+currently retained as an explicit cancel action, but is redundant for these
+manual jogs. Removing it is a recommendation awaiting the user's decision.
+This changes the preview only, not the firmware.
+
 ## Full proposed hierarchy
 
 | Top level | Subgroup | Fields / destinations |

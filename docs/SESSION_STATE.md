@@ -3,10 +3,19 @@
 Date: 2026-11-28. Repository: FLRHW/Touch. Active branch: `driver`.
 Implementation commit: a63764f8a002327be2af754afeb1c22c09b6ee30.
 Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
-implementation plus handover). The latest update adds backlog documentation only;
+implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: UI review only
+## Latest update: Motor test preview layout
+
+User requested Lower on the left and Raise on the right in Motor test. Updated
+both button labels and their action positions in the preview. Hold-to-run release
+already stops movement; the explicit Stop remains pending a decision on its
+removal. Firmware is unchanged. Re-ran syntax and the 66-state DOM/geometry check,
+plus a targeted assertion for the button/action positions and release-to-stop.
+No browser screenshot or hardware validation was performed for this correction.
+
+## UI structure review
 
 Confirmed user agreements: Diagnostics as the fourth root group; Motion control
 as the shorter name; an extra grouping layer inside it; calibrated physical travel
