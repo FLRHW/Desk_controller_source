@@ -102,6 +102,23 @@ range/default60s otherwise retained. Label0 clearly as OFF/disabled in next UI;
 preserve wake-touch consumption and motion/calibration safety gates. Firmware
 unchanged; no build/test/CI run for this documentation-only update.
 
+## Further next-revision requests (documentation only)
+
+UI-11: consolidate menu titles using concise current-screen names. Change
+UI / COLOURS to COLOURS (UI COLOURS also accepted), SAVER TIME to SCREENSAVER TIME.
+Review other headings consistently without losing needed direction/point/step cues.
+
+FW-09: user confirmed proportional preset timeout uses configured height span
+(Max-Min), not calibrated physical travel. Full configured time represents that
+whole span. Travel allowance=T_full*abs(target-start)/(Max-Min)*1.10; add ramp-up
+and startup/actual reversal delay allowances separately. Do not silently include
+those delays inside the proportional travel allowance or apply the10% twice.
+Keep timer/elapsed accounting consistent, preserve preset-only scope and all
+independent protection guards. Integer precision and short/decelerated/slow moves,
+zero-distance and inward recovery from outside limits need explicit tests.
+Current firmware still uses a constant max_run_seconds from preset command start.
+No firmware/build/test/CI changes for these recorded requirements.
+
 ## Known limitations and planned work
 
 - Physical switch cutoff removes drive; inertia/coasting still determines physical

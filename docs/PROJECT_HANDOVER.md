@@ -248,6 +248,23 @@ immediately. Existing positive10–300s and default60s otherwise retained. Plann
 only: current firmware still has Blank and10–300s. Keep wake-touch consumption,
 motion/calibration gating and no flash writes during motion in any later change.
 
+## Planned title consistency and distance-proportional runtime
+
+2026-11-28, UI-11: use current-screen names consistently, removing unnecessary
+parent breadcrumbs. Explicit requested changes: UI / COLOURS -> COLOURS (UI COLOURS
+also accepted), SAVER TIME -> SCREENSAVER TIME. Keep essential direction/point/
+calibration progress information rather than removing context indiscriminately.
+
+FW-09: user selected configured Min/Max height span as full travel (not physical
+calibration span) and confirmed adding ramp-up/startup/reversal delays. Proposed
+preset allowance is T_full*abs(H_target-H_start)/(H_max-H_min)*1.10 plus ramp-up
+and startup/actual reversal delay allowances. The10% margin applies to travel;
+account for delays separately and consistently against elapsed time. Retain
+preset-only scope and all current/lease/encoder/progress/target/limit guards.
+Snapshot move parameters; use bounded integer math with subsecond precision and
+check zero/short moves, inward recovery from beyond limits, and deceleration/slow
+motion. Recorded requirements only; current implementation is constant runtime.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,
