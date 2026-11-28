@@ -14,7 +14,7 @@ static bool contact_point(uint16_t *x,uint16_t *y){
     if(!raw_contact())return false;
     *x=20;*y=20;return true; /* Wake contact is over the gear: must not open it. */
 }
-static void check_label(const char *s){if(strncmp(s,"SETTINGS ",9)==0)++menu_labels;}
+static void check_label(const char *s){if(strcmp(s,"SETTINGS")==0)++menu_labels;}
 int main(void){
     flash=mmap((void *)0x0800f000,4096,PROT_READ|PROT_WRITE,
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);

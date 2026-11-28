@@ -6,7 +6,7 @@ static Event events[80];static unsigned n,next_at;
 static unsigned direction_headers;
 static void tap(unsigned x,unsigned y){events[n++]=(Event){next_at,x,y};next_at+=300;}
 static void reset(void){n=0;next_at=100;direction_headers=0;motor_raises=motor_lowers=0;}
-static void open_direction(void){tap(20,20);for(unsigned i=0;i<7;++i)tap(150,217);tap(30,64);}
+static void open_direction(void){tap(20,20);tap(60,140);tap(240,64);}
 static bool point(uint16_t *x,uint16_t *y){
  for(unsigned i=0;i<n;++i)if(tick>=events[i].at&&tick<events[i].at+90){*x=events[i].x;*y=events[i].y;return true;}
  return false;
@@ -32,9 +32,9 @@ int main(void){
  assert(TouchCal_Build(&cal,raw,target));DeviceSettings s,loaded;Settings_Default(&s);
  assert(TouchCal_SaveSettings(&cal,&s));unsigned writes=programs;
  /* Both local BACK and parent Cancel discard flips, including runtime state. */
- reset();open_direction();tap(30,64);tap(30,140);tap(40,217);tap(40,217);run_ui();
+ reset();open_direction();tap(30,64);tap(30,140);tap(40,217);tap(40,217);tap(40,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&!loaded.motor_reversed&&!loaded.encoder_reversed&&programs==writes);encoder_step(4);
- reset();open_direction();tap(30,64);tap(30,140);tap(260,217);tap(40,217);run_ui();
+ reset();open_direction();tap(30,64);tap(30,140);tap(260,217);tap(40,217);tap(40,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&!loaded.motor_reversed&&!loaded.encoder_reversed&&programs==writes);
  /* Check all four combinations after Save and on a following reboot. */
  for(unsigned motor=0;motor<2;++motor)for(unsigned encoder=0;encoder<2;++encoder){
@@ -44,7 +44,7 @@ int main(void){
   tap(260,217);tap(260,217);tap(260,50);run_ui();
   assert(TouchCal_LoadSettings(&loaded)&&loaded.motor_reversed==motor&&loaded.encoder_reversed==encoder);
   assert(motor?motor_lowers>0&&motor_raises==0:motor_raises>0&&motor_lowers==0);encoder_step(encoder?-4:4);
-  reset();open_direction();tap(40,217);tap(40,217);tap(260,50);run_ui();
+  reset();open_direction();tap(40,217);tap(40,217);tap(40,217);tap(260,50);run_ui();
   assert(motor?motor_lowers>0&&motor_raises==0:motor_raises>0&&motor_lowers==0);encoder_step(encoder?-4:4);
  }
  puts("PASS: directions replace encoder entry, local/parent rollback, independent flips, all four saved/rebooted motor and encoder signs");

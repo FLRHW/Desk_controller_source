@@ -7,8 +7,8 @@ static Contact contacts[8];
 static unsigned contact_count,menu_count,timeout_count;
 static bool stall,stalled;
 static void label(const char *s){
-    if(strncmp(s,"SETTINGS ",9)==0)++menu_count;
-    if(strcmp(s,"RELEASE TO RETRY")==0)++timeout_count;
+    if(strcmp(s,"SETTINGS")==0)++menu_count;
+    if(strcmp(s,"COMMAND TIMEOUT")==0)++timeout_count;
 }
 static bool raw_touch(void){
     for(unsigned i=0;i<contact_count;++i)if(tick>=contacts[i].start && tick<contacts[i].end)return true;
@@ -75,3 +75,4 @@ if __name__ == '__main__':
     source=source.replace('void HAL_Delay(uint32_t ms){','static uint32_t motor_test_end;\nvoid HAL_Delay(uint32_t ms){')
     source=source.replace('    assert(tick<120000);','    if(motor_test_end && tick>=motor_test_end)longjmp(stop,1);\n    assert(tick<120000);')
     run_test(source+extra)
+

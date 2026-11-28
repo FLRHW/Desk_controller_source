@@ -121,6 +121,30 @@ void Motor_EmergencyStop(void)
     MotorIO_Unlock(key);
 }
 
+bool Motor_ResetFault(void)
+{
+    Motor_Stop();
+    MotorFault reason = fault;
+    if (!initialized || reason == MOTOR_FAULT_CLOCK || reason == MOTOR_FAULT_EMERGENCY) return false;
+    EncoderSnapshot encoder; Encoder_Read(&encoder);
+    uint16_t raw; bool clipped;
+    /* Read fresh samples with PWM off; do not clear the encoder's own fault or
+       silently zero its count. Ongoing sensor trouble leaves the latch intact. */
+    if (!encoder.ready || encoder.fault || !current_ready ||
+        !MotorIO_ReadCurrent(&raw, &clipped) || raw > 4095U || clipped) return false;
+    uint32_t key = MotorIO_Lock();
+    Encoder_Read(&encoder);
+    bool safe = fault == reason && encoder.ready && !encoder.fault &&
+        requested == MOTOR_STOP && active == MOTOR_STOP && !applied_duty;
+    if (safe) {
+        uint32_t now = MotorIO_Millis();
+        moving_to = over_current = false; requested = MOTOR_STOP; duty = applied_duty = 0;
+        renewed_at = service_at = sampled_at = current_at = now;
+        fault = MOTOR_FAULT_NONE; state = MOTOR_STOPPED;
+    }
+    MotorIO_Unlock(key); return safe;
+}
+
 void Motor_Request(MotorDirection direction, unsigned percent)
 {
     uint32_t key = MotorIO_Lock();

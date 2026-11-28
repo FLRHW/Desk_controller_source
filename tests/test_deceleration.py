@@ -41,10 +41,10 @@ static void run_ui(void){
  assert(!motor_output&&ready_count==2);point_override=NULL;pressed_override=NULL;label_override=NULL;
 }
 static void open_decel(void){
- n=0;next_at=100;editor=saw_cm=false;tap(20,20);for(unsigned i=0;i<5;++i)tap(150,217);tap(30,90);
+ n=0;next_at=100;editor=saw_cm=false;tap(20,20);tap(60,140);tap(60,64);tap(240,140);tap(60,64);
 }
 static void open_floor(void){
- n=0;next_at=100;saw_percent=false;tap(20,20);for(unsigned i=0;i<5;++i)tap(150,217);tap(30,170);
+ n=0;next_at=100;saw_percent=false;tap(20,20);tap(60,140);tap(60,64);tap(240,140);tap(240,64);
 }
 int main(void){
  uint32_t value;DeviceSettings defaults;Settings_Default(&defaults);assert(!defaults.decel_distance_mm);
@@ -146,16 +146,16 @@ int main(void){
  DeviceSettings loaded;int32_t height;
  assert(editor&&saw_cm&&TouchCal_LoadSettings(&loaded)&&loaded.decel_distance_mm==50);
  assert(loaded.height_saved&&!loaded.height_dirty&&loaded.saved_height_centi_cm==9000&&Motor_GetHeight(&height)&&height==9000);
- open_decel();tap(43,95);tap(43,212);tap(43,217);run_ui();
+ open_decel();tap(43,95);tap(43,212);tap(43,217);tap(43,217);tap(43,217);tap(43,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&loaded.decel_distance_mm==50);
- open_decel();tap(43,95);tap(277,173);tap(43,217);run_ui();
+ open_decel();tap(43,95);tap(277,173);tap(43,217);tap(43,217);tap(43,217);tap(43,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&loaded.decel_distance_mm==50);
  open_floor();tap(121,95);tap(121,212);tap(277,173);tap(260,217);run_ui();
  assert(saw_percent&&TouchCal_LoadSettings(&loaded)&&loaded.min_pwm_pct==20&&loaded.decel_distance_mm==50);
  assert(loaded.height_saved&&loaded.saved_height_centi_cm==9000&&Motor_GetHeight(&height)&&height==9000);
- open_floor();tap(43,95);tap(43,212);tap(43,217);run_ui();
+ open_floor();tap(43,95);tap(43,212);tap(43,217);tap(43,217);tap(43,217);tap(43,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&loaded.min_pwm_pct==20);
- open_floor();tap(43,95);tap(277,173);tap(43,217);run_ui();
+ open_floor();tap(43,95);tap(277,173);tap(43,217);tap(43,217);tap(43,217);tap(43,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&loaded.min_pwm_pct==20);
  puts("PASS: up/down linear ramp to configurable minimum, cap/no-boost and zero-speed rules, short/disabled/coarse/high-scale cases, flips/manual duties, stop/fault guards and real keypad/NVM/cancel");
 }

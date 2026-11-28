@@ -2,7 +2,7 @@
 from test_touch_calibration import fixture, run_test
 extra=r'''
 typedef struct {unsigned at,end,x,y;bool valid;} Event;
-static Event ev[80];static unsigned n,next_at,end_at,seen_presets,seen_reference,denied;
+static Event ev[80];static unsigned n,next_at,end_at,seen_presets,seen_reference,denied,home_m1,home_m2,home_m3,stop_hints;
 static bool stall_sim;
 static void tap(unsigned x,unsigned y){ev[n++]=(Event){next_at,next_at+90,x,y,true};next_at+=300;}
 static bool point(uint16_t *x,uint16_t *y){
@@ -15,11 +15,15 @@ static bool pressed(void){
 }
 static void labels(const char *s){
  if(!strncmp(s,"MOVING TO M",11))++seen_presets;
+ if(!strcmp(s,"M1"))++home_m1;
+ if(!strcmp(s,"M2"))++home_m2;
+ if(!strcmp(s,"M3"))++home_m3;
+ if(!strcmp(s,"TOUCH TO STOP"))++stop_hints;
  if(!strcmp(s,"SET CURRENT HEIGHT"))++seen_reference;
  if(!strcmp(s,"PRESET NOT STARTED"))++denied;
 }
 static void reset(void){
- n=seen_presets=seen_reference=denied=0;next_at=100;
+ n=seen_presets=seen_reference=denied=home_m1=home_m2=home_m3=stop_hints=0;next_at=100;
  motor_runs=motor_raises=motor_lowers=0;stall_sim=false;
 }
 static void reference(void){tap(100,85);tap(199,173);tap(121,212);tap(277,173);} /* 90 cm. */
@@ -39,6 +43,7 @@ int main(void){
  assert(TouchCal_SaveSettings(&cal,&s));unsigned writes=programs;int32_t height;
  reset();tap(40,180);run_ui(2000);assert(denied==1&&!motor_runs&&!Motor_GetHeight(&height));
  reset();reference();tap(40,180);next_at=4400;tap(115,180);next_at=8300;tap(190,180);run_ui(11500);
+ assert(home_m1>=4&&home_m2>=4&&home_m3>=4&&stop_hints==3);
  assert(seen_reference&&seen_presets==3&&motor_raises&&motor_lowers&&!Motor_GetFault());
  assert(Motor_GetHeight(&height)&&height==12000&&programs==writes);
  /* Any raw touch cancels, even with invalid coordinates; held stop contact is consumed. */
@@ -55,6 +60,7 @@ int main(void){
 '''
 if __name__=='__main__':
  source=fixture.replace('int main(void){','int calibration_suite_main(void){')
+ source=source.replace('void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){','void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(label_override)label_override(s);')
  source=source.replace('void HAL_Delay(uint32_t ms){','static unsigned end_at;static bool stall_sim;\nvoid HAL_Delay(uint32_t ms){')
  source=source.replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&!stall_sim)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
  source=source.replace('    assert(tick<120000);','    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')

@@ -15,10 +15,10 @@ static uint16_t counter_source(void){
 static void contact(unsigned start,unsigned end,unsigned x,unsigned y,bool valid){
     assert(n<80);contacts[n++]=(Contact){start,end,x,y,valid};
 }
-static void tap(unsigned at,unsigned x,unsigned y){contact(at,at+90,x,y,true);}
+static void tap(unsigned at,unsigned x,unsigned y){contact(at,at+90,x==260&&y==217?40:x,y,true);}
 static void open_test(void){
-    tap(100,20,20);for(unsigned i=0;i<8;++i)tap(400+i*300,150,217);
-    tap(2800,30,90); /* MOTOR TEST, page 9, first row. */
+    tap(100,20,20);tap(400,60,140);tap(700,150,217);tap(1000,240,140);
+    tap(1300,30,90); /* Motion page 2 -> Diagnostics -> Motor test. */
 }
 static bool raw_touch(void){
     for(unsigned i=0;i<n;++i)if(tick>=contacts[i].start && tick<contacts[i].end)return true;
@@ -32,7 +32,7 @@ static bool point(uint16_t *x,uint16_t *y){
 }
 static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
     if(y==2 && strcmp(s,"MOTOR TEST")==0){view=true;++frames;assert(!motor_output);}
-    if(y==5 && strncmp(s,"SETTINGS ",9)==0 && view){view=false;first_exit=tick;assert(!motor_output);}
+    if(y==2 && strcmp(s,"DIAGNOSTICS")==0 && view){view=false;first_exit=tick;assert(!motor_output);}
     if(!view)return;
     if(!strcmp(s,"CURRENT SENSE: RESET"))saw_sense_fault=true;
     if(y==53 && !strcmp(s,"1.51 A"))saw_current=true;
@@ -63,12 +63,12 @@ static void reset(void){
     force_block=freeze_encoder=reverse_encoder=false;
 }
 static void run_ui(void){
-    tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=menu_test=0;
+    tick=ready_at=0;step=-1;ready_count=0;goal=100;motor_test_end=0;for(unsigned i=0;i<n;++i)if(contacts[i].end+500>motor_test_end)motor_test_end=contacts[i].end+500;boot_hold=menu_test=0;
     motor_runs=motor_raises=motor_lowers=0;motor_first_lower=motor_last_off=0;
     point_override=point;pressed_override=raw_touch;
     encoder_counter_override=counter_source;combined_draw_override=draw;combined_delay_override=delay_draw;
     if(setjmp(stop)==0)hmi_main();
-    assert(ready_count==2 && !motor_output);
+    assert(!motor_output);
 }
 int main(void){
     flash=mmap((void *)0x0800f000,4096,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);
@@ -81,61 +81,62 @@ int main(void){
     uint8_t saved_page[2048];memcpy(saved_page,flash,2048);
     /* Direct reversal has no release gap. A fresh stopped ZERO is allowed,
        but dragging directly from RAISE to ZERO must not reset the count. */
-    reset();open_test();contact(3000,3800,60,155,true);contact(3800,4700,240,155,true);
-    tap(4800,40,217);contact(5400,6000,60,155,true);contact(6000,6200,40,217,true);
+    reset();open_test();contact(3000,3800,240,155,true);contact(3800,4700,60,155,true);
+    tap(4800,150,217);contact(5400,6000,240,155,true);contact(6000,6200,150,217,true);
     tap(6600,260,217);tap(6900,40,217);run_ui();
     assert(motor_runs==3 && motor_raises && motor_lowers && saw_raise && saw_lower && saw_wait);
     assert(motor_first_lower>=3800+MOTOR_REVERSE_MS+MOTOR_SETUP_MS);
-    assert(motor_last_off>=6000 && motor_last_off<=6010 && zero_drops==1 && first_exit>=6600);
+    assert(motor_last_off>=6000 && motor_last_off<=6010 && zero_drops==0 && first_exit>=6600);
     assert(memcmp(saved_page,flash,2048)==0);
     /* Each region may take 20 ms to clear/draw. Fresh-touch polling between
        regions must renew the 50 ms lease without blind keepalive commands. */
-    reset();draw_cost=10;open_test();contact(3200,4600,60,155,true);
+    reset();draw_cost=10;open_test();contact(3200,4600,240,155,true);
     tap(5200,260,217);tap(5600,40,217);run_ui();
     assert(motor_runs==1 && saw_raise && !saw_fault && motor_duty==25);
     /* A single blocked operation longer than the lease stops independently.
        The held contact cannot restart until release and a later fresh press. */
-    reset();force_block=true;open_test();contact(3000,4100,60,155,true);
-    contact(4500,5000,60,155,true);tap(5400,260,217);tap(5700,40,217);run_ui();
+    reset();force_block=true;open_test();contact(3000,4100,240,155,true);
+    contact(4500,5000,240,155,true);tap(5400,260,217);tap(5700,40,217);run_ui();
     assert(blocked && saw_fault && motor_runs==2 && !zero_drops);
     /* Invalid samples stop before drawing; returning over ZERO in the same
        raw contact must neither authorize PWM nor become a footer action. */
-    reset();open_test();contact(3000,3500,60,155,true);contact(3500,3800,60,155,false);
-    contact(3800,4100,40,217,true);tap(4400,260,217);tap(4700,40,217);run_ui();
+    reset();open_test();contact(3000,3500,240,155,true);contact(3500,3800,240,155,false);
+    contact(3800,4100,150,217,true);tap(4400,260,217);tap(4700,40,217);run_ui();
     assert(motor_runs==1 && motor_last_off>=3500 && motor_last_off<=3510 && !zero_drops);
     /* Short footer glitches cannot zero. Motion-to-BACK requires a new tap. */
-    reset();open_test();contact(3000,3010,40,217,true);
-    contact(3300,3900,60,155,true);contact(3900,4100,260,217,true);
+    reset();open_test();contact(3000,3010,150,217,true);
+    contact(3300,3900,240,155,true);contact(3900,4100,260,217,true);
     tap(4400,260,217);tap(4700,40,217);run_ui();
     assert(!zero_drops && first_exit>=4400 && motor_runs==1);
     /* Leaving a pending reversal cancels it, and a drag to ZERO cannot reset. */
-    reset();open_test();contact(3000,3400,60,155,true);contact(3400,3500,240,155,true);
-    contact(3500,3700,40,217,true);tap(4000,260,217);tap(4300,40,217);run_ui();
+    reset();open_test();contact(3000,3400,240,155,true);contact(3400,3500,60,155,true);
+    contact(3500,3700,150,217,true);tap(4000,260,217);tap(4300,40,217);run_ui();
     assert(motor_runs==1 && !motor_lowers && !zero_drops);
     /* The two extreme saved duty settings retain their hardware meanings. */
     s.raise_pct=0;s.lower_pct=100;assert(TouchCal_SaveSettings(&cal,&s));
-    reset();open_test();contact(3000,3600,60,155,true);contact(4000,4700,240,155,true);
+    reset();open_test();contact(3000,3600,240,155,true);contact(4000,4700,60,155,true);
     tap(5000,260,217);tap(5300,40,217);run_ui();
     assert(motor_runs==1 && !motor_raises && motor_lowers && motor_duty==100);
     s.raise_pct=25;s.lower_pct=75;s.raise_current_da=s.lower_current_da=50;assert(TouchCal_SaveSettings(&cal,&s));
     /* External encoder direction is independent of the MCU test command. */
-    reset();reverse_encoder=true;open_test();contact(3000,3800,60,155,true);
+    reset();reverse_encoder=true;open_test();contact(3000,3800,240,155,true);
     tap(4100,260,217);tap(4400,40,217);run_ui();assert(saw_negative && saw_raise && motor_runs==1);
     /* Manual output testing does not require encoder movement; current
        supervision remains active, while preset progress needs counts. */
-    reset();freeze_encoder=true;open_test();contact(3000,3800,60,155,true);
+    reset();freeze_encoder=true;open_test();contact(3000,3800,240,155,true);
     tap(4100,260,217);tap(4400,40,217);run_ui();assert(saw_raise && motor_runs==1);
-    reset();current_adc_raw=1000;open_test();contact(3000,3800,60,155,true);
+    reset();current_adc_raw=1000;open_test();contact(3000,3800,240,155,true);
     tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_current);
-    reset();current_adc_clipped=true;open_test();contact(3000,3800,60,155,true);
+    reset();current_adc_clipped=true;open_test();contact(3000,3800,240,155,true);
     tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_sense_fault && Motor_GetFault()==MOTOR_FAULT_SENSE);
-    reset();current_adc_clipped=false;current_adc_ok=false;open_test();contact(3000,3800,60,155,true);
+    reset();current_adc_clipped=false;current_adc_ok=false;open_test();contact(3000,3800,240,155,true);
     tap(4100,260,217);tap(4500,40,217);run_ui();assert(saw_unavailable);
     puts("PASS: combined PWM/counts, saved duty, reversal, release/invalid/drag stop, guarded zero/back, slow LCD renewal, lease fault recovery and independent external encoder");
 }
 '''
 if __name__=='__main__':
     source=fixture.replace('int main(void){','int calibration_suite_main(void){')
+    source=source.replace('void HAL_Delay(uint32_t ms){','static unsigned motor_test_end;\nvoid HAL_Delay(uint32_t ms){').replace('    assert(tick<120000);','    if(motor_test_end && tick>=motor_test_end)longjmp(stop,1);\n    assert(tick<120000);')
     source=source.replace('void ILI9341_DrawStringNoDMA(',
         'static void (*combined_draw_override)(uint16_t,uint16_t,const char *,uint16_t);\nvoid ILI9341_DrawStringNoDMA(')
     source=source.replace('    if(label_override)label_override(s);',

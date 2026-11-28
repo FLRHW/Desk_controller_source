@@ -69,6 +69,9 @@ void Motor_Stop(void);
 /* A real release acknowledges a timeout; a fresh press is then required. */
 void Motor_Release(void);
 void Motor_EmergencyStop(void);
+/* Stopped-only acknowledgement. Never resumes a command. Refuses clock/emergency,
+   unhealthy encoder and unavailable/clipped ADC. Preserve reversal dead time. */
+bool Motor_ResetFault(void);
 /* Called from SysTick after HAL_IncTick; no display/SPI calls or delays. */
 void Motor_Tick1ms(uint32_t now);
 MotorState Motor_GetState(void);

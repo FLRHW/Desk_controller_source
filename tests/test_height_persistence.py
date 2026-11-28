@@ -82,9 +82,9 @@ int main(void){
  run_ui(2000,false);assert(Motor_GetHeight(&height)&&height>9000);
  assert(TouchCal_LoadSettings(&loaded)&&!loaded.height_dirty&&loaded.saved_height_centi_cm==height);
  /* Scale changes explicitly invalidate the stored position on SAVE. */
- reset_events();tap(20,20);for(unsigned i=0;i<7;++i)tap(150,217);tap(30,170);
+ reset_events();tap(20,20);tap(60,140);tap(150,217);tap(60,140);tap(30,64);tap(40,217);
  tap(277,134);tap(121,95);tap(121,212);tap(121,212);tap(277,173);tap(260,217);
- run_ui(5100,false);assert(TouchCal_LoadSettings(&loaded)&&loaded.counts_per_cm_centi==20000&&!loaded.height_saved);
+ run_ui(6500,false);assert(TouchCal_LoadSettings(&loaded)&&loaded.counts_per_cm_centi==20000&&!loaded.height_saved);
  reset_events();run_ui(1000,false);assert(!Motor_GetHeight(&height)&&prompts==1);
  /* Interrupted clean checkpoint appends leave the committed dirty marker. */
  for(int interrupted=0;interrupted<16;++interrupted){
@@ -107,6 +107,6 @@ if __name__=='__main__':
  source=source.replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&simulate_motion)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
  source=source.replace('    assert(tick<120000);','    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
  source=source.replace('    assert(x+w<=320 && y+h<=240);','    assert(x+w<=320 && y+h<=240);if(x==53&&y==62&&w==180&&h==64)++clears;')
- source=source.replace('void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){','void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(x==53&&y==68)++numbers;')
+ source=source.replace('void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){','void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(x==53&&y==58)++numbers;')
  extra=extra.replace(',end_at;', ';').replace('prompts,numbers,clears,denied','prompts,denied').replace('static bool simulate_motion=true;','')
  run_test(source+extra)
