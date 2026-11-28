@@ -38,7 +38,7 @@ represented. Full structure reveals all branches, including conditional fields.
 This is a navigation/layout mockup, not pixel-identical ILI9341 font rendering or
 firmware/motor simulation. Values, timing and provisional input ranges are
 illustrative, not measured board data or agreed runtime/calibration parameters.
-Timed calibration and current-envelope details are explicitly undefined
+Timed calibration and current-envelope timing/interpolation details remain undefined
 where the backlog has not yet specified them. Local Save is preview-only memory.
 
 Motor test layout correction: Lower is on the left and Raise on the right.
@@ -63,7 +63,7 @@ This changes the preview only, not the firmware.
 | Height presets | M1, M2, M3 | Preset heights. |
 | Motion control | Height limits | Minimum height; Maximum height; display the calibrated physical range separately. |
 | Motion control | Speed profile | Raise speed; Lower speed; Min PWM; Ramp up time (0–5 s, 0.1 s steps; all motion starts); Decel distance. |
-| Motion control | Protection | Raise current; Lower current; Current envelope (profile pending); Max run time (range/units policy pending). |
+| Motion control | Protection | Raise envelope; Lower envelope; Max run time (range/units policy pending). Each envelope replaces its standalone directional current limit: Point 1 current/time, Point 2 current/time, Point 3 steady current only. |
 | Motion control | Feedback / directions | Encoder or Timed operating mode; Motor direction; Encoder direction only in encoder mode. |
 | Motion control | Calibration overrides | Encoder counts/cm in encoder mode; full-travel up/down time in timed mode. Learned versus active values; Override and Restore calibration actions. |
 | Motion control / Diagnostics | Motor Test | Held Raise/Lower, height/current and mode-appropriate observations; Lower left / Raise right, hold-to-run, Back only. |
@@ -75,6 +75,20 @@ This changes the preview only, not the firmware.
 Subgroups/page order, Diagnostics details and Sounds settings are proposed, not
 newly agreed features. Encoder-free operation is still FW-06 future work; do not
 silently substitute timed estimates on an unexpected encoder failure.
+
+## Directional current envelopes
+
+User requires two independent user-defined three-point envelopes: Raise and Lower.
+Each replaces its previous standalone current-limit setting. Points 1 and 2 each
+have current and time; point 3 has only the steady-state current. In the preview,
+each editor uses three pages: point 1 current/time, point 2 current/time, then
+steady current. Current retains the previous 0.1–5 A, 0.1 A input range pending
+any requested change. Times use provisional preview bounds 0–3600 s and 0.1 s
+precision, explicitly marked Range to agree. All displayed defaults are examples.
+Timing interpretation, interpolation, transition to steady current and the start
+of the envelope are not yet agreed. No protection curve is simulated or enforced;
+firmware still uses its existing fixed directional current limits. These are
+protection thresholds, not a commanded current waveform.
 
 ## Ramp up time requirement
 

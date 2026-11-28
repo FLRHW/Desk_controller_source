@@ -54,7 +54,7 @@
 <script>
 (()=>{
 const root=document.getElementById('desk-ui-review-v1'),lcd=root.querySelector('#desk-lcd'),loc=root.querySelector('#desk-location'),tree=root.querySelector('#desk-tree');
-const initial={theme:'system',boxes:10,text:11,highlight:4,values:4,saverType:'Rain',saverTime:60,beeps:'Off',m1:70,m2:90,m3:110,opMin:65,opMax:115,raiseSpeed:50,lowerSpeed:50,minPWM:20,rampUpTime:0,decel:5,raiseCurrent:1.5,lowerCurrent:1.0,runTime:120,mode:'Encoder',motorDir:'Normal',encoderDir:'Normal',scale:400,upTime:20,downTime:18};
+const initial={theme:'system',boxes:10,text:11,highlight:4,values:4,saverType:'Rain',saverTime:60,beeps:'Off',m1:70,m2:90,m3:110,opMin:65,opMax:115,raiseSpeed:50,lowerSpeed:50,minPWM:20,rampUpTime:0,decel:5,raiseI1:2,raiseT1:.2,raiseI2:1.8,raiseT2:1,raiseI3:1.5,lowerI1:1.5,lowerT1:.2,lowerI2:1.2,lowerT2:1,lowerI3:1,runTime:120,mode:'Encoder',motorDir:'Normal',encoderDir:'Normal',scale:400,upTime:20,downTime:18};
 let saved={...initial},draft={...initial},dirty=false,nav=[{id:'settings',page:0}],editor=null,picker=null,wizard=null,overrideKey=null,overrides={},savedOverrides={},height=90,moving='',fault=false,holdTimer=null,motionTimer=null;
 const cal={low:60,high:120,scale:400,upTime:20,downTime:18};
 function colour(i){const dark=draft.theme==='Dark'||((draft.theme==='system'||draft.theme==='System')&&matchMedia('(prefers-color-scheme:dark)').matches);return i===4?(dark?'#43e170':'#087936'):palette[i];}
@@ -62,6 +62,8 @@ const palette=['#ff00b5','#ff0010','#ffaa00','#ffff00','#00d900','#00e5ef','#003
 const f=(label,key,unit,min,max,dec=0)=>({label,key,unit,min,max,dec});
 const link=(label,id,note='')=>({label,id,note});
 const choice=(label,key,options)=>({label,key,options});
+// Envelope values are illustrative. Timing semantics/interpolation await agreement.
+const envelopeItems=dir=>[f('Point 1 current',dir+'I1','A',.1,5,1),{...f('Point 1 time',dir+'T1','s',0,3600,1),note:'Range to agree'},f('Point 2 current',dir+'I2','A',.1,5,1),{...f('Point 2 time',dir+'T2','s',0,3600,1),note:'Range to agree'},f('Steady current',dir+'I3','A',.1,5,1)];
 const menus={
 settings:{title:'Settings',tiles:true,items:()=>[link('Height presets','presets'),link('UI','ui'),link('Motion control','motion'),link('Calibration','calibration')]},
 ui:{title:'UI',parent:'settings',tiles:true,items:()=>[link('Colours','colours'),choice('Theme','theme',['Dark','Light']),link('Screensaver','saver'),link('Sounds','sounds','Planned')]},
@@ -74,7 +76,9 @@ motion:{title:'Motion control',parent:'settings',items:()=>[link('Height limits'
 presets:{title:'Height presets',parent:'settings',tiles:true,items:()=>[f('M1','m1','cm',draft.opMin,draft.opMax,1),f('M2','m2','cm',draft.opMin,draft.opMax,1),f('M3','m3','cm',draft.opMin,draft.opMax,1)]},
 limits:{title:'Motion / Height limits',parent:'motion',items:()=>[{...f('Minimum height','opMin','cm',cal.low,Math.min(cal.high,draft.opMax-.1),1),source:'USER',note:`Physical: ${cal.low}–${cal.high} cm`},{...f('Maximum height','opMax','cm',Math.max(cal.low,draft.opMin+.1),cal.high,1),source:'USER',note:`Physical: ${cal.low}–${cal.high} cm`}]},
 speed:{title:'Motion / Speed profile',parent:'motion',items:()=>[f('Raise speed','raiseSpeed','%',0,100),f('Lower speed','lowerSpeed','%',0,100),f('Minimum PWM','minPWM','%',0,100),f('Ramp up time','rampUpTime','s',0,5,1),f('Decel distance','decel','cm',0,180,1)]},
-protection:{title:'Motion / Protection',parent:'motion',items:()=>[f('Raise current','raiseCurrent','A',.1,5,1),f('Lower current','lowerCurrent','A',.1,5,1),{label:'Current envelope',info:['Profile definition: TBD','Planned setting'],note:'Planned'},{...f('Maximum run time','runTime','s',1,3600),note:'Range to agree'}]},
+protection:{title:'Motion / Protection',parent:'motion',items:()=>[link('Raise envelope','raiseEnvelope'),link('Lower envelope','lowerEnvelope'),{...f('Maximum run time','runTime','s',1,3600),note:'Range to agree'}]},
+raiseEnvelope:{title:'Raise envelope',parent:'protection',items:()=>envelopeItems('raise')},
+lowerEnvelope:{title:'Lower envelope',parent:'protection',items:()=>envelopeItems('lower')},
 feedback:{title:'Motion / Feedback',parent:'motion',items:()=>[choice('Operating mode','mode',['Encoder','Timed']),choice('Motor direction','motorDir',['Normal','Reversed']),...(draft.mode==='Encoder'?[choice('Encoder direction','encoderDir',['Normal','Reversed'])]:[])]},
 overrides:{title:'Motion / Overrides',parent:'motion',items:()=>draft.mode==='Encoder'?[{...f('Encoder scale','scale','cnt/cm',.1,1000000,2),override:true,base:cal.scale}]:[{...f('Full-travel up','upTime','s',.1,3600,1),override:true,base:cal.upTime},{...f('Full-travel down','downTime','s',.1,3600,1),override:true,base:cal.downTime}]},
 diagnostics:{title:'Diagnostics',parent:'motion',items:()=>[{label:'Motor test',action:'motorTest'},...(draft.mode==='Encoder'?[{label:'Encoder inputs',info:['A: 0    B: 1    X4','Decoded counts: 12000']}]:[]),{label:'Current sensing',info:['Measured current: 0.00 A','ADC / nominal scaling']},{label:'Limit switches',info:['LOWER: inactive','UPPER: inactive'],note:'Planned'},{label:'Fault / recovery',action:'fault'}]}

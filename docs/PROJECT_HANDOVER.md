@@ -299,3 +299,14 @@ UI / Colours layout agreement, 2026-11-28: Boxes top-left, Text top-right,
 Highlights bottom-left, Values bottom-right, using the shared 2-by-2 tiles with
 Back/Save and no pagination. Each tile retains its corresponding palette action.
 Preview/documentation only; no firmware or NVM changes.
+
+
+Current envelope requirement, 2026-11-28: replace standalone Raise/Lower current
+limits with two independent user-defined three-point protection envelopes.
+Points 1/2 each have current and time; point 3 has steady-state current only.
+Preview contains five editable fields per direction; firmware still uses its
+existing fixed directional limits, with no NVM migration yet. Time interpretation,
+interpolation, steady transition and time range/resolution await agreement.
+Preview currents retain 0.1–5 A/0.1 A; time bounds/steps and all examples are
+provisional. Preserve existing protection behavior until the replacement design
+is settled and implemented; these envelopes are limits, not current commands.

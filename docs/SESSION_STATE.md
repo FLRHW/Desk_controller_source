@@ -6,7 +6,20 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: UI / Colours tile layout
+## Latest update: Directional current-envelope design
+
+Replaced preview Raise/Lower current fields and generic envelope placeholder with
+Raise envelope and Lower envelope editors under Motion control / Protection.
+Each has five inputs over three pages: point 1 current/time, point 2 current/time,
+point 3 steady current only. Values are local illustrative examples. Existing
+0.1–5 A in 0.1 A increments retained for preview input; time bounds/steps are
+provisional and labelled Range to agree. Timing/interpolation/steady transition
+remain pending clarification; no curve enforcement is simulated. Firmware/NVM
+are unchanged and still use fixed directional limits. Updated proposal, backlog
+and handover. Syntax and DOM/geometry checks plus directional-field independence,
+editing/cancel and navigation checks passed; no hardware/browser visual validation.
+
+## Previous update: UI / Colours tile layout
 
 UI / Colours now uses four 150-by-64 tiles: Boxes top-left, Text top-right,
 Highlights bottom-left, Values bottom-right. Each opens the existing palette for
