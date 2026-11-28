@@ -31,18 +31,17 @@ obstruction classification, automatic reversal or safety-certified collision sto
 
 ## Combined test screen
 
-Page 8 MOTOR TEST adds held RAISE/LOWER controls beside live encoder information.
-The saved speeds set PWM duty; the displayed applied duty is zero throughout
-setup and reversal. Commanded output and observed encoder direction are shown
-separately because an external supply still determines physical movement during
-the original driver-absent test. DIRECTIONS and ENC SCALE are on page 8; MOTOR TEST is on page 9; the encoder-only
-entry was replaced. Motor Test works with the fitted driver as well.
+Open Settings -> Motion control -> Next (page 2) -> Diagnostics -> Motor test.
+Lower is on the left and Raise on the right. Hold-to-run uses the saved speeds;
+unsaved drafts do not drive the hardware. Releasing/dragging/invalid touch stops.
+Back is the only footer action, and stops outputs. The readout shows current,
+counts, absolute referenced height, inputs and commanded/observed status. Legacy
+ZERO/SCALE test footer controls are removed. Directions is on Motion page 1;
+manual scale is under Calibration overrides on page 2.
 
-The combined view renews commands only after fresh valid touch samples, polling
-between LCD value regions. It retains the command lease, release/drag-off stop,
-reversal interval and fault recovery. ZERO requires a fresh tap begun stopped and
-cannot be activated by dragging a motion contact onto it. SCALE/BACK stop outputs
-before their action. See ENCODER_BRINGUP.md for the screen controls.
+Fresh-coordinate polling between display regions, the 50-ms independent lease,
+reversal interval and current shutdown remain active. Return home after a fault
+to use RESET - HOLD 3s. Full release and a new movement press are required.
 
 ## Current shutdown and preset supervision (implemented, bench validation pending)
 
@@ -58,8 +57,11 @@ Failed reads do not refresh the measurement age. Missing service or commands for
 when motor polarity is flipped. Cutoff timing constants are in motor_control.h.
 
 These are stop-and-latch responses, not constant-current PWM regulation. Protection
-faults require MCU reset after investigation; a held touch cannot restart. Only
-the command-timeout fault is acknowledged by a real release and new press.
+faults can be acknowledged on home by holding RESET for 3 seconds after
+investigation. Healthy fresh ADC/encoder checks are required; clock/emergency and
+persistent sensor failures refuse reset. Reset leaves PWM off and consumes the
+contact through release; only a fresh movement press can run. Command timeout
+also recovers on real release/new press. No count/reference is silently zeroed.
 Current sensing still uses nominal K=1540, VDDA=3.3 V and 820-ohm R11; validate
 actual current first. The VNH7070AS sense ratio varies, particularly at low current,
 and the sense table covers 7–18 V whereas the board rail is labelled S19V5. A
@@ -75,7 +77,7 @@ The saved 0.1-A default is preserved and may stop the motor immediately on start
    must be within configured min/max. This reference is immediately saved in NVM;
    after moves, a checkpoint is saved once outputs are off and encoder height has
    not changed for 300 ms. Automatic homing is not implemented.
-3. The main readout shows encoder height to 0.1 cm; preset progress shows 0.01 cm.
+3. The main readout shows encoder height to 0.1 cm; presets retain the home screen/live height with MOVING TO Mx and TOUCH TO STOP.
    Tapping the readout again corrects a measured reference while stopped.
 4. Tap/release M1/M2/M3 to drive from the referenced current position to its saved
    target, using the logical direction's saved duty and current threshold. The

@@ -1,6 +1,6 @@
 # Layered settings menu and screen review
 
-Date: 2026-11-28. **Design preview; no firmware changes.**
+Date: 2026-11-28. **Reviewed design with a firmware subset now implemented; see delivery status.**
 
 ## Agreement status
 
@@ -12,9 +12,19 @@ The user explicitly agreed to:
 - An additional grouping layer within motion settings.
 - The shorter section name **Motion control** instead of Motion parameters.
 
-The user now requests the full UI structure rendered for approval before changing
-firmware. The screens, subgroup/field order and editing flows below remain a
-proposal awaiting that review; these approvals do not authorize firmware changes.
+## Firmware delivery status (2026-11-28)
+
+User authorized the reviewed UI with existing functions and marked unfinished
+entries, plus on-screen fault reset. Source commit `5f0c9e54a34d39c9417db6bf8d667d7fe35f71c3`
+implements the tile hierarchy. The HTML remains a richer design prototype; its
+editable timed/height-calibration/ramp/point-1/2/sounds behavior is not firmware.
+In firmware those entries open NOT IMPLEMENTED, timed cannot be selected, Point 3
+uses the previous steady current limit throughout a move, and no schema changes.
+On-screen Reset, home-preserving presets and live manual height are implemented.
+Manual encoder scale remains editable with an explicit height-invalidation notice;
+there is no learned calibration/Restore yet. Current sensing directs the user to
+Motor test for running amps. Maximum run time remains fixed at 120 seconds.
+All 18 host suites passed, but target build/link and hardware validation are pending.
 
 ## Motion control pages
 

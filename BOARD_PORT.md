@@ -47,19 +47,18 @@ targets. Unstable readings, repeated points and failed checks prompt a retry.
 The mapping handles swapped/reversed axes and the display's mounting rotation.
 
 After calibration, the normal UI appears and button borders use the chosen highlight colour while
-touched. Tapping and releasing the gear opens a nine-page settings menu with
-two options per page. Each option is 312 x 64 pixels, with a 12-pixel gap between
-rows; the footer buttons are 100 x 46 pixels along the bottom edge. There
-is no permanent calibration hint on the main screen. Each numeric setting opens
-a touch keypad: the first key replaces the selected value, DEL removes a digit,
-CLR clears it, OK accepts the field, and BACK leaves the field unchanged.
-NEXT cycles through the nine pages and returns to the first. SAVE validates and persists the complete draft;
-CANCEL discards numeric and colour edits. Calibration is a separate action that takes
-effect immediately and preserves saved numeric settings.
+touched. The gear opens the layered settings UI: Height presets (top-left), UI
+(top-right), Motion control (bottom-left), Calibration (bottom-right). Shared
+tiles are 150 x 64 pixels. Motion has two four-tile pages; see
+[docs/SESSION_STATE.md](docs/SESSION_STATE.md) for exact paths. Next wraps actual
+pages; single-page screens omit 1/1. An asterisk marks unsaved changes. Submenu
+Back preserves the draft; root Cancel discards; Save from any menu validates,
+persists and returns home. Numeric OK accepts a field, Back cancels it. Touch
+calibration is a separate immediate action, preserving saved numeric settings.
+Unfinished entries say PLANNED/NOT IMPLEMENTED and do not enable new behavior.
 
-Menu order: M1 height, M2 height, M3 height, screensaver, minimum height,
-maximum height, lower current limit, raise current limit, lower speed,
-raise speed, decel distance, min PWM, screen calibration, UI colours, directions, encoder scale, motor test.
+Point 3 under each directional Envelope is the previous current limit. Points
+1/2 are inactive; there is no new inrush allowance or timing curve.
 
 | Setting | Allowed values | Initial value |
 | --- | --- | --- |
@@ -81,7 +80,7 @@ when saving the complete settings draft.
 
 All numeric menu rows right-align their numeric values to the same column, with
 a full character space before the shared unit column. The longest unit, cnt/cm,
-has six pixels of clearance before the button border. The encoder scale label is ENC SCALE.
+has six pixels of clearance before the button border. Encoder scale is under Motion control page 2 -> Calibration overrides.
 The scale is the number of decoded encoder increments per centimetre of actual
 travel, including encoder resolution, gearing and the drive mechanism. The UI
 abbreviates the unit as cnt/cm. It is stored as an exact integer of hundredths
@@ -103,18 +102,13 @@ SCALE shows NOT SET. Enter and save the real counts/cm for relative diagnostic t
 future height-based control is enabled. The editor's initial 1.00 is only an editing placeholder and
 is not marked configured until accepted and saved. Manual hold-to-run is unchanged.
 
-UI COLOURS opens four independent roles: BOXES (outlines, arrows and gear),
-TEXT (labels, headings, hints and units), HIGHLIGHTS (pressed and selected states),
-and VALUES (numeric readings). Two large rows per page retain the existing touch
-area; NEXT switches pages. Page 3 has DISPLAY MODE: tap its large row to
-toggle LIGHT/DARK, preview immediately, then OK and menu SAVE to persist. BACK
-or menu CANCEL restores the previous draft or saved mode. Each role offers 12
-unlabelled swatches on one screen: three rows of four, with 70×44 pixel targets
-and gutters. The rows match the reference: magenta/red/orange/yellow;
-green/cyan/blue/violet; black/dark grey/light grey/white. Tap a swatch to
-preview that role; the sample number previews VALUES. Palette OK accepts that
-role into the theme draft; BACK restores it. Theme OK accepts all roles into the
-menu draft; BACK discards the theme edits. Menu SAVE persists it; CANCEL restores
+UI -> COLOURS opens four tiles: BOXES top-left, TEXT top-right, HIGHLIGHTS
+bottom-left, VALUES bottom-right. THEME is a separate UI entry for DARK/LIGHT,
+with local Back/OK. Each role offers 12 unlabelled swatches on one screen, three
+rows of four with 70x44 targets. Rows: magenta/red/orange/yellow;
+green/cyan/blue/violet; black/dark grey/light grey/white. Palette OK accepts the
+role into the shared draft, Back restores it. Menu Back keeps draft changes;
+Save persists and root Cancel restores
 the saved theme. Dark mode uses a black background; light mode uses white with
 the exact, full-strength selected colours. No colour channels are darkened or
 inverted. White text becomes black in light mode,
@@ -155,7 +149,7 @@ which broke the white background despite correct theme/text arguments. Actual
 SPI-stream pixel tests now cover white and black backgrounds, preserved content,
 both arrows, all three text paths and degenerate rectangle thicknesses.
 
-SCREENSAVER opens timeout and type settings. Time uses the normal keypad (whole
+UI -> SCREENSAVER opens Type (first) and Time (second). Type uses one four-tile page. Time uses the normal keypad (whole
 seconds, 10–300); type offers BLANK, BOUNCE, RAIN and STARS. Each picker uses
 BACK/OK for its local draft; menu SAVE persists the changes and CANCEL discards
 them. The saved timeout applies on the main screen and in menus, colour/type
@@ -279,14 +273,14 @@ manual command tests.
 
 ## Direction setup and measured current (driver branch)
 
-DIRECTIONS occupies the former ENCODER TEST position, after SCREENSAVER. Its two
+Motion control page 1 -> DIRECTIONS opens the independent direction settings. Its two
 large rows independently toggle MOTOR and ENCODER between NORMAL and REVERSED.
 OK accepts the local draft; BACK discards it. The parent menu SAVE persists and
 applies both flags; CANCEL discards the draft. Motion remains stopped in settings.
 Motor reversal maps logical Raise/Lower to opposite physical INa/INb polarities,
 retaining the logical speed setting, state labels, sense-leg selection and
 250-ms reversal guard. Encoder reversal changes future decoded deltas/rate/sign,
-without jumping accumulated counts; ZERO remains an explicit separate action.
+without jumping accumulated counts. Diagnostics are read-only; manual scale remains under Calibration overrides.
 
 MOTOR TEST shows CURRENT in the former cnt/s row; COUNT, REL cm, A/B/X4,
 output/encoder status and all large controls remain. Current is an ADC measurement

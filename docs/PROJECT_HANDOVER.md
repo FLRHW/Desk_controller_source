@@ -6,6 +6,52 @@ Read this and SESSION_STATE.md before continuing. Keep both synchronized with
 committed source after significant changes, design decisions and hardware tests;
 conversation history is not the sole project record.
 
+## Current firmware delivery: layered UI and held fault reset (2026-11-28)
+
+Implementation source commit: `5f0c9e54a34d39c9417db6bf8d667d7fe35f71c3` on `driver`.
+User authorized the reviewed UI with existing functions and clearly unfinished
+entries, then additionally requested on-screen fault reset in this version.
+
+- Reviewed root/UI/colours/calibration/preset/speed/deceleration tiles and two
+  Motion pages are implemented in `hmi.c`. Next cycles only actual pages; no 1/1.
+  Unsaved * is retained. Child Back preserves drafts and the parent's page;
+  root Cancel discards. Save from any menu validates/persists and returns home.
+- Each direction's Envelope has Point 1/2 marked PLANNED (opens NOT IMPLEMENTED),
+  and Point 3 -> Steady current mapped to the original current-limit fields.
+  Point 3 acts throughout every movement, with the previous 40-ms/2x cutoff
+  behavior; it does not wait for an envelope time. 0.1–5 A in 0.1-A steps.
+  There is no new envelope state, curve, inrush allowance, NVM format or migration.
+- Presets keep home visible with MOVING TO Mx and TOUCH TO STOP; any raw touch
+  still cancels. Manual holds update cached height at 200-ms intervals, without
+  the touch-to-stop hint. Renewal still requires fresh coordinates; the 50-ms
+  independent lease remains effective during blocked drawing.
+- Motor test is Lower left / Raise right, Back only, plus current/count/absolute
+  referenced height and encoder input/status. It uses saved motor settings;
+  unsaved drafts do not drive hardware. Encoder diagnostics remain read-only;
+  legacy ZERO/SCALE test footer actions were removed. Manual scale editing remains
+  under Motion page 2 -> Calibration overrides, with an invalidation warning.
+- Reset appears on home for motor faults. Continuous valid contact for 3 seconds
+  calls stopped-only Motor_ResetFault. It clears no command/preset back into
+  motion, consumes contact through release, and requires a fresh movement press.
+  Persistent/unavailable/clipped ADC, unhealthy encoder, clock and emergency
+  faults refuse reset. Encoder count/sign/reference are not silently reset;
+  invalid height still requires a measured reference. Reversal dead time is kept.
+  Sensor checks at rest do not establish that the load is now safe: the existing
+  current/progress guards still act after a fresh start. Flash-save errors remain
+  distinct from a motor fault and are not erased by this acknowledgement.
+- Timed mode, two-point height teach/results, ramp-up, Points 1/2, sounds, configurable
+  maximum runtime, learned-calibration Restore and limit-switch support remain
+  clearly unfinished. Encoder stays the only active mode. No fabricated physical
+  calibration or timed movement is enabled. Fault reset is implemented, not planned.
+- 18 host suites and STM32/CMSIS/LL-header syntax checks passed. Syntax checks use
+  host-only atomic-intrinsic stubs; they are not ARM compilation. Target ELF/link
+  and the 62-KB firmware fit remain unverified (no ARM compiler in this environment).
+  No hardware validation for this delivery; do not infer it from earlier bench results.
+
+The later design-history notes below record prior stages; this current delivery
+supersedes statements that the new UI/home/reset changes exist only in preview.
+[SESSION_STATE.md](SESSION_STATE.md) is the current checkpoint and bench plan.
+
 ## Architecture and requirements
 
 - STM32G431K8T, 64 KB flash, 150 MHz from 20 MHz HSE. Code/data images must fit
@@ -22,9 +68,9 @@ conversation history is not the sole project record.
   box/text/highlight/value colours, Light/Dark and four screensavers are present.
   Palette RGB565 values directly match a 3-row/4-column grid. The user's tuned
   magenta F816/violet C81B were pushed in 2aa8f662 and are retained.
-- Menu: M1, M2, M3, Screensaver, Min height, Max height, Lower current, Raise
-  current, Lower speed, Raise speed, Decel distance, Min PWM, Screen calibration,
-  UI colours, Directions, ENC scale, Motor test. Two large entries per page (nine pages).
+- Menu is now layered, matching the reviewed tile layout. Root: Height presets,
+  UI, Motion control, Calibration. Motion has two four-tile pages; see current
+  delivery below and SESSION_STATE.md. Unfinished actions say NOT IMPLEMENTED.
 - Currents: independent logical raise/lower 0.1–5.0 A in 0.1-A steps. Heights and
   targets: whole cm, 0–180, max > min, each preset within min/max. Duty 0–100% is
   not regulated speed. Scale 0.10–1,000,000.00 decoded counts/cm, step 0.01,
@@ -56,7 +102,7 @@ main screen while stopped and enter a measured whole-cm height within limits;
 configured scale is required. This reference is saved in NVM. After moves, save
 the encoder-derived position once stopped and unchanged for 300 ms; normal boot
 restores the last clean checkpoint at 0.01-cm precision. Main height shows one
-decimal, preset progress two. Rendering caches displayed text/style and writes
+decimal, including preset progress on the retained home screen. Rendering caches displayed text/style and writes
 only changed glyphs; do not reinstate a periodic full-area blank/repaint.
 
 Before any referenced movement, commit a dirty marker while outputs are off.
@@ -139,7 +185,8 @@ latches OVERCURRENT; >=2x threshold trips at the first valid sample. Clipping
 trips CURRENT SENSE immediately. SysTick stops if active drive has no fresh valid
 current for 100 ms, even if foreground keeps renewing commands. No long inrush
 blanking, constant-current regulation or auto-retry is implemented. Protection
-faults require reset after investigation; only lease timeout recovers on release.
+faults require deliberate acknowledgement after investigation. Hold the home
+Reset for 3 seconds; see eligibility below. Lease timeout also recovers on release.
 Timing constants are exposed in motor_control.h.
 
 The same nominal estimate feeds display and thresholds; it needs independent

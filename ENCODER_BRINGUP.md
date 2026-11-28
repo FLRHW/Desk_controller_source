@@ -40,53 +40,30 @@ any corresponding encoder pulse frequency can pass the electrical/digital filter
 
 ## Diagnostic screen
 
-The former page-7 ENCODER TEST menu item is now DIRECTIONS. Its read-only purpose
-was useful for testing an externally powered motor with this board's outputs
-off. With the fitted driver, use page-9 MOTOR TEST: entering it leaves PWM off
-until a deliberate held RAISE/LOWER command. External encoder motion is still
-visible with no command held.
+Open Settings -> Motion control -> Next (page 2) -> Diagnostics. Encoder inputs
+is a read-only count/rate/relative-travel/A/B/X4 view. Motor test adds current,
+absolute referenced height and held movement controls. Its Lower button is left,
+Raise right; Back is the only footer action. ZERO/SCALE footer actions are removed.
+Manual scale editing is under Motion page 2 -> Calibration overrides, with an
+explicit height-invalidation warning. It still accepts decoded x4 counts/cm.
 
-Motor Test shows COUNT, CURRENT (amps), REL cm, A/B/X4 and independent logical
-motor/observed encoder status. The former count-rate row is used for current.
-ZERO resets software counts/rate/fault while stopped, SCALE edits the normal
-counts/cm draft, and BACK stops outputs before leaving. Fresh touch, reversal
-wait and the command lease continue to apply.
-
-DIRECTIONS has independent MOTOR and ENCODER toggles. MOTOR reverses physical
-output polarity without swapping logical speed settings. ENCODER reverses future
-count deltas/rate/direction, leaving the accumulated count unchanged, and clears
-the rate window. Accept with OK then parent SAVE; BACK/CANCEL discard edits.
-Counts increase for physical raising once the sign is configured correctly.
-Relative travel is still not an absolute desk height or a homing reference.
+Directions is on Motion page 1 and has independent Motor/Encoder toggles. Motor
+flip reverses physical polarity; encoder flip changes subsequent decoded deltas
+without jumping accumulated count. OK accepts the local draft, Back cancels it;
+menu Save persists, root Cancel discards. Configure both signs before presets.
 
 ## Combined manual output test
 
-MOTOR TEST is the final menu entry, on page 9, first row. It combines the encoder readouts
-with two 150 x 58 pixel RAISE/LOWER hold buttons. It uses the saved raise/lower
-speed percentages, as the main screen does. Save any speed edits before entering
-this test. The independent MOTOR/ENCODER direction settings are on page 8,
-first row; ENC SCALE is on page 8, second row. DECEL DISTANCE and MIN PWM affect only preset
-moves; the manual test retains its selected constant PWM duty.
+Motor test uses saved speeds/current thresholds, not uncommitted drafts. Save
+before testing changes. COUNT/CURRENT/HEIGHT cm and inputs/status remain live;
+START/WAIT show zero PWM during setup/reversal. The view stays awake. Current
+limit is Point 3 under each directional Envelope; Points 1/2 are unfinished.
 
-The compact combined screen shows COUNT, CURRENT and REL cm, with A/B/X4 in the
-header. The status line distinguishes applied output (for example PWM RAISE 25%)
-from observed encoder direction (ENC POS/NEG/IDLE). START/WAIT show zero applied
-PWM during direction setup or reversal. Motor faults show the release/reset
-instruction. The screen stays awake, and updates continue while a button is held.
-
-Commands require three valid same-button samples at least 10 ms apart. Release,
-drag-off, invalid samples and leaving the view stop output. A direct RAISE-to-LOWER
-slide uses the existing 250 ms reversal interval. The independent 50 ms command
-lease and release/fresh-press timeout recovery remain active. Large screen clears
-and SCALE editing happen stopped. During live drawing, the UI polls fresh touch
-coordinates between value regions; it never renews from a cached held position.
-
-ZERO is dimmed and cannot execute during a running, starting, reversing or faulted
-motor state. It requires a fresh stable tap begun while the MCU command is
-stopped; dragging from a movement button onto ZERO cannot reset the count. SCALE
-and BACK likewise require their own stable tap. They stop outputs before editing
-or returning. ZERO's guard refers to this MCU's command, not to an externally
-powered motor, whose actual movement remains independent.
+Commands require fresh stable touch samples; release, drag-off, invalid samples
+or Back stop output. Direct reversal observes the 250-ms interval. Polling between
+LCD regions never renews from cached coordinates; the 50-ms independent lease
+covers a blocked operation. Home Reset requires a continuous 3-second valid hold,
+healthy sensors, then release/new movement press; no command resumes automatically.
 
 With the driver absent, holding RAISE/LOWER only generates signals to probe at
 PA15/PB5/PB4/PA1. The external drive still controls actual motor movement and may
