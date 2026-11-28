@@ -29,10 +29,41 @@ records become NOT SET; enter/save the measured decoded scale before referencing
 Physical TOP/BOT inputs are not used for inhibition. There is no automatic homing,
 obstruction classification, automatic reversal or safety-certified collision stop.
 
+## New ramp-up and two-point teaching (2026-11-28; offline-tested only)
+
+Motion control / Speed profile / Ramp up time: 0–5 s, step 0.1; zero disables.
+Every actual start ramps linearly from zero to selected duty after direction
+setup. It also applies to both diagnostics and calibration jogs. Minimum PWM
+remains an approach-only floor, not startup torque. Presets use the smaller of
+startup-ramp and position-deceleration duties. Current/lease/target protection
+remain; no-progress is allowed during ramp, then the existing1-s interval applies.
+Total preset runtime still includes all startup time. Probe PA15 to validate.
+
+Save motion settings first, then Calibration / Height / Next. Jog to low with
+held Lower/Raise, release and enter measured HEIGHT, Next; repeat at high, Next.
+Captured counts require 300 ms stillness and no movement while entering height.
+Software height bounds are bypassed only during held teaching; current/lease and
+release-to-stop remain. No automatic homing or physical-switch inhibit is added.
+On review ADJUST any limits/presets outside taught travel, then Save. Existing
+valid values are preserved. Results shows physical endpoints and learned counts/cm;
+CAL/MAN and manual Restore are under Calibration overrides. Save changed scale
+requires a new measured height reference. Cancel keeps old learned calibration
+but clears old height because teaching may have moved the desk.
+
+Calibration endpoints are whole cm 0–180, high>low, increasing signed counts with
+height; wrong encoder polarity is rejected, not silently flipped. Scale rounds
+counts difference / height difference to0.01 decoded counts/cm (no extra x4).
+Calibration and stopped height persist; an interrupted commit cannot claim a
+stale exact height. Existing single-page rollover power-failure caveat remains.
+Config v15 migration keeps older settings and defaults ramp off/no learned bounds.
+Build/link in CubeIDE and check62-KB limit before flashing; no target ELF is built
+here. Smoothness/current accuracy/stopping margin still need board measurements.
+
 ## Combined test screen
 
 Open Settings -> Motion control -> Next (page 2) -> Diagnostics -> Motor test.
-Lower is on the left and Raise on the right. Hold-to-run uses the saved speeds;
+Encoder test uses the same held jog controls too. Lower is on the left and
+Raise on the right. Hold-to-run uses the saved speeds and startup ramp;
 unsaved drafts do not drive the hardware. Releasing/dragging/invalid touch stops.
 Back is the only footer action, and stops outputs. The readout shows current,
 counts, absolute referenced height, inputs and commanded/observed status. Legacy
@@ -118,7 +149,7 @@ An overcurrent/stall event does not establish an end-stop reference.
 
 ### Configurable distance-based deceleration
 
-DECEL DISTANCE is after RAISE SPEED; enter 0.0–180.0 cm in 0.1-cm steps, then
+Open Motion control / Speed profile / Deceleration / Distance; enter 0.0–180.0 cm in 0.1-cm steps, then
 OK and parent Save. Default/migration is 0.0 (off), retaining the hardware-tested
 constant-duty behavior until explicitly enabled. This does not invalidate height.
 
@@ -128,8 +159,8 @@ Zero configured distance disables the ramp. At each 1-ms motor tick, after targe
 and bound stop checks, duty is cruise outside the zone and
 floor + ceil((cruise - floor) * remaining_counts / ramp_counts) inside it, where
 floor = min(saved MIN PWM, logical direction cruise duty). Target crossing stops PWM
-before the ratio can underflow/reverse. Short moves therefore ramp across their
-entire travel, starting at cruise. Conversions/products use 64 bits; no flash
+before the ratio can underflow/reverse. Short moves therefore decelerate across their
+entire travel; when ramp-up is enabled, the time ramp also constrains startup. Conversions/products use 64 bits; no flash
 writes, ADC waits or LCD work run in this tick path.
 
 For 20 -> 50 cm with 5-cm deceleration, 50% cruise duty and 20% MIN PWM, output
@@ -138,7 +169,7 @@ and off at 50 cm. MIN PWM is after DECEL DISTANCE, 0–100% in 1% steps, default
 zero (old ramp behavior). A floor at/above cruise keeps that lower cruise duty
 constant until target; zero cruise still prevents starting.
 The lower direction uses the same remaining-distance calculation with its own
-saved cruise duty. Manual holds and Motor Test keep their original constant duty.
+saved cruise duty. Manual holds and both test pages also use the configured startup time ramp.
 
 Rounding retains at least the configured effective floor before the final encoder
 edge (at least 1% when floor is zero). Stops/faults always override this floor. This scales PWM, not measured velocity: load, friction and motor torque
@@ -182,7 +213,7 @@ alternate-function tables assign PA15 AF1 to TIM2 CH1. APB1 timer clock is
 
 | State | PA15 / PWM | PB5 / INa | PB4 / INb | PA1 / SEL0 |
 | --- | --- | --- | --- | --- |
-| Stopped, boot, ordinary menus, calibration, screensaver | Low | Low | Low | Low |
+| Stopped, boot, ordinary menus, touch calibration, screensaver | Low | Low | Low | Low |
 | Preparing raise | Low | High | Low | High |
 | Holding LIFT | Configured raise duty | High | Low | High |
 | Preparing lower | Low | Low | High | Low |
@@ -225,8 +256,8 @@ sections. PWM generation is hardware TIM2, not software bit-banging. Duty change
 use compare preload and do not restart each period. Stops disable the timer
 channel and restore PA15 as a driven-low GPIO, including from 100% duty.
 
-Ordinary menus, calibration, flash saves and screensavers start with the motor
-stopped. MOTOR TEST is an explicit manual-control exception inside settings.
+Ordinary menus, flash saves and screensavers start with the motor stopped.
+Motor/Encoder test and explicit height teaching are held-jog exceptions.
 Screensavers can start only in the stopped state. Wake contact still cannot
 activate motion. Error_Handler, NMI and the Cortex fault handlers request an
 emergency stop before entering their existing loops. Reset starts again with
