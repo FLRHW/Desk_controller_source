@@ -275,6 +275,16 @@ manual-edit warning, restoration and existing reference/draft/persistence behavi
 This supersedes the current two-page Overrides presentation as a requirement,
 not an implemented change. Source still uses rows/pages pending the next revision.
 
+## Pending diagnostic height-unit alignment
+
+UI-13 (2026-11-28): Encoder test height value overlaps cm. User wants numeric
+position unchanged, cm moved to its right; apply consistently to shared Motor
+test readout. Source confirms HEIGHT cm atx14 spans99px, endingx113 against
+value startx110. Fix should separate HEIGHT label, numeric value and right-side
+cm unit, reserving the unit from value redraw/tail clearing and allowing negative
+values/SET HEIGHT. Recorded hardware observation and source geometry finding;
+firmware fix remains planned, not implemented/hardware-validated.
+
 ## Important evidence and limitations
 
 User previously validated touch/settings/calibration, signal outputs/encoder,

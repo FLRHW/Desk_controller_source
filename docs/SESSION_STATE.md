@@ -129,6 +129,16 @@ numeric scale and cnt/cm inside its edit screen. Preserve provenance, manual-edi
 warning, restore and immediate measured-height behavior, and shared draft/Save.
 Current firmware remains paginated until implemented; no firmware/tests/CI changed.
 
+## Next-revision test height-unit alignment (documentation only)
+
+UI-13: user reports Encoder test values overwrite height cm, while numeric value
+position is satisfactory. Keep value start x110; move cm to a separate column to
+the right of the height value. Shared Motor test should match. Source confirms
+HEIGHT cm starts x14 and reaches x113 at11px/glyph, overlapping x110 values.
+Reserve the unit column in value/tail-clear bounds, not merely its initial label
+position; leave space for negative readings and SET HEIGHT. Observation is not
+complete hardware validation. No firmware change, test/build or CI for this note.
+
 ## Known limitations and planned work
 
 - Physical switch cutoff removes drive; inertia/coasting still determines physical
