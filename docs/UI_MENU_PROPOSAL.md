@@ -28,7 +28,9 @@ M3 bottom-left; bottom-right stays empty. Both submenus retain Back/Save footers
 Cancel remains on the root settings screen. Preset tiles open their numeric height
 editor directly. Calibration uses the same tiles: Height top-left (height calibration), Touch
 screen top-right, Current height bottom-left, Results bottom-right. Its footer
-also remains Back/Save, without pagination. Other child lists retain
+also remains Back/Save, without pagination. UI / Colours also uses four tiles: Boxes top-left, Text top-right, Highlights
+bottom-left, Values bottom-right. Each opens its existing colour palette; the
+submenu retains Back/Save, with no pagination. Other child lists retain
 two 312-by-64-pixel rows per page and 46-pixel edge footer buttons. Numeric entry,
 palette, override/restore, home motion/fault states and encoder teach steps are
 represented. Full structure reveals all branches, including conditional fields.

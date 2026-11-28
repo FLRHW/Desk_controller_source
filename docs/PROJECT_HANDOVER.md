@@ -293,3 +293,9 @@ calibration) top-left, Touch screen top-right, Current height bottom-left and
 Results bottom-right. Single page, Back/Save footer. Updated preview only; firmware
 and calibration algorithms are unchanged. DOM/geometry checks are not hardware
 or browser visual validation.
+
+
+UI / Colours layout agreement, 2026-11-28: Boxes top-left, Text top-right,
+Highlights bottom-left, Values bottom-right, using the shared 2-by-2 tiles with
+Back/Save and no pagination. Each tile retains its corresponding palette action.
+Preview/documentation only; no firmware or NVM changes.

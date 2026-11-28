@@ -65,7 +65,7 @@ const choice=(label,key,options)=>({label,key,options});
 const menus={
 settings:{title:'Settings',tiles:true,items:()=>[link('Height presets','presets'),link('UI','ui'),link('Motion control','motion'),link('Calibration','calibration')]},
 ui:{title:'UI',parent:'settings',tiles:true,items:()=>[link('Colours','colours'),choice('Theme','theme',['Dark','Light']),link('Screensaver','saver'),link('Sounds','sounds','Planned')]},
-colours:{title:'UI / Colours',parent:'ui',items:()=>['Boxes','Text','Highlights','Values'].map((label,i)=>({label,key:['boxes','text','highlight','values'][i],palette:true}))},
+colours:{title:'UI / Colours',parent:'ui',tiles:true,items:()=>['Boxes','Text','Highlights','Values'].map((label,i)=>({label,key:['boxes','text','highlight','values'][i],palette:true}))},
 saver:{title:'UI / Screensaver',parent:'ui',items:()=>[choice('Type','saverType',['Blank','Bounce','Rain','Stars']),f('Time','saverTime','s',10,300)]},
 sounds:{title:'UI / Sounds',parent:'ui',items:()=>[choice('Motor beeps','beeps',['Off','On']),{label:'Events / tones',info:['Motor used as speaker','Events / tones: TBD'],note:'Planned'}]},
 calibration:{title:'Calibration',parent:'settings',tiles:true,items:()=>[{label:'Height',action:'heightCal'},{label:'Touch screen',action:'touchCal'},f('Current height','currentHeight','cm',cal.low,cal.high,1),link('Results','calResults')]},

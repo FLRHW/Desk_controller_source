@@ -6,7 +6,16 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Calibration tile layout
+## Latest update: UI / Colours tile layout
+
+UI / Colours now uses four 150-by-64 tiles: Boxes top-left, Text top-right,
+Highlights bottom-left, Values bottom-right. Each opens the existing palette for
+its corresponding role. Back/Save footer remains; no pagination. Syntax and
+66-state DOM/geometry checks passed, plus targeted tile-corner and role-specific
+palette selection/cancel checks. Firmware/NVM unchanged; no hardware or browser
+screenshot validation. Current source tip is identified by `git log -1`.
+
+## Previous update: Calibration tile layout
 
 Calibration now repeats the root tile geometry: Height top-left (height calibration),
 Touch screen top-right, Current height bottom-left, Results bottom-right. It is a
