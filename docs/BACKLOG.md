@@ -35,6 +35,11 @@ has been agreed. Keep this list and the handover documents current as work advan
 | UI-15 | Firmware / fault acknowledgement | Reset inside Fault / Reset diagnostic | Continuous3-s valid held button, same health gates as Home, immediate hide on success, consume release and require fresh command. Failed reset stays available with RESET BLOCKED. No fault shows status/Back only. | Implemented / offline-tested; hardware pending |
 | UI-16 | Firmware / home layout | Raise TOUCH TO STOP hint 5 pixels | Preset home hint y130->125; manual stop and preset touch-cancel behavior unchanged. | Implemented / offline-tested; hardware pending |
 
+| UI-17 | Firmware / preset editor | Display configured height limits for M1/M2/M3 | Replace fixed displayed 0–180 cm with actual configured Min/Max height, inclusive; verify all three editors after changing limits and keep displayed range consistent with validation. | Planned — next revision |
+| UI-18 | Firmware / encoder override | Correct warning navigation | Keep EDIT WILL CLEAR HEIGHT. BACK returns exactly one menu level without entering editor or changing calibration/height; separate PROCEED enters override editor. Preserve existing draft/save semantics and consume touch release. | Planned — next revision |
+| UI-19 | Firmware / touch UI | Eliminate blink on touches outside tiles | Investigate background and near-edge touches, hit-testing and unnecessary redraws. Touch outside actionable tile must not cause visible blink, navigation or tile feedback; retain valid tile feedback and safety-critical touch-to-stop/wake behavior. | Planned — next revision |
+| UI-20 | Firmware / calibration overrides | Clarify RESTORE CAL behavior | Verify implementation against handover: restore learned encoder scale into draft (CAL rather than MAN), not touch calibration or absolute height; changed scale on Save clears height, requiring measured current height. NO CAL when no learned calibration. User asks what it does; no behavior change requested. | Review / explanation only |
+
 ## FW-03: two-point height calibration requirements
 
 Specified and subsequently authorized by the user on 2026-11-28. **Implemented and
