@@ -37,7 +37,7 @@ Root four tiles: Height presets/UI across top; Motion control/Calibration below.
 Submenus retain a common four-tile geometry (150x64, x4/166, y34/110); Back keeps
 parent draft/page, root Cancel discards, Save validates/persists/applies and exits.
 Single-page menus omit 1/1; * means unsaved settings. Numeric keypad rejects
-invalid extra digits. Values right-align at x232, units start at x243.
+invalid extra digits. Values right-align at x 232, units start at x 243.
 
 UI: Colours/Theme/Screensaver/Sounds. Colours: Boxes/Text/Highlights/Values,
 12 swatches in 3 rows x 4 columns; user-tuned F816 magenta/C81B violet retained.
@@ -270,7 +270,7 @@ Save and immediate measured-height persistence retained. With no learned data,
 Restore shows NO CAL rather than implying an unfinished implemented feature.
 
 Combined Motor test keeps numeric value x110, separates HEIGHT label at x14 and cm
-at x286. Height tail clear is bounded at x275, leaving an 11px gap before the unit;
+at x 286. Height tail clear is bounded at x 275, leaving an 11px gap before the unit;
 negative/unknown values tested. Other values retain their original wider area.
 No value refresh may erase the unit. This resolves earlier UI-13 overlap in code;
 physical display validation remains pending.
@@ -303,7 +303,7 @@ collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
 - FLASH 61180/63488 bytes: 2308 free (96.36% used); text60752 + data428.
 - Linker RAM 21728/32768 bytes:11040 free, including alignment and linker reserved
-  heap/stack in its allocation. size data+bss21724 differs by 4 bytes of alignment.
+  heap/stack in its allocation. size data+bss 21724 differs by 4 bytes of alignment.
 - Time travel read-only table 32 bytes/function stack frame 48 bytes; no new per-star
   static RAM/framebuffer. Caller/interrupt stack depth is not this isolated frame.
 - `docs/ARM_BUILD_REPORT.json` records compiler, memory, per-source hashes, linker
@@ -366,3 +366,21 @@ mode, automatic homing, active braking/holding, stopping-distance compensation,
 full current envelopes and motor-generated sounds remain planned. Software height
 and current thresholds are not safety-certified collision protection. Keep actual
 hardware evidence separate from implementation and offline tests.
+
+
+## Memory audit follow-up (2026-11-28; firmware unchanged)
+
+See MEMORY_AUDIT.md / MEMORY_AUDIT.json for the same ad4d07f1 ARM image. Time
+travel is 192 FLASH bytes (0.30%),32-byte table included,48-byte individual stack
+frame/no per-star static RAM. Disjoint blocks>10% of 62-KiB code flash: HMI 17399,
+font 11776, USB 9993, motor/PWM/current 6588; pooled strings separate. RAM>10%:
+active TFT text buffer 14720 (44.92%), USB state/buffers 4924 (15.03%).
+
+Unused helpers/alternate commented font already cost 0 via GC/not being compiled.
+Remaining optimization candidates measured in isolated variants: printable ASCII
+font saves 7388 FLASH bytes; disabling currently app-unused USB virtual COM saves
+10116 FLASH/~4936 data+bss; obsolete row-render paths 144 FLASH. None applied.
+USB is live enumeration/IRQ code with no desk command/telemetry consumer; removal
+needs a deliberate functionality decision. Big text buffer is active; shrinking
+requires renderer work, not just a smaller array. Read attribution caveats in the
+audit, especially merged strings/shared code and non-additive variant savings.

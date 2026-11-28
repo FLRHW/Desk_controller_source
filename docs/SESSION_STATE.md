@@ -18,7 +18,7 @@ planned-only. Long-term backlog remains separate; see BACKLOG.md.
 | UI-11 titles | COLOURS, THEME, SCREENSAVER TIME/TYPE; no ancestor breadcrumbs. CALIBRATION RESULTS/ADJUST, LOW/HIGH POSITION and RAISE/LOWER POINT 3 retain needed context. |
 | UI-12 Overrides | One four-tile page: Encoder top-left, Restore cal top-right, Set current height bottom-left, empty/non-interactive bottom-right. No Next/pagination. |
 | UI-12 Encoder badge | Only label+CAL/MAN on tile; active ratio and cnt/cm inside editor. Manual-warning/provenance/draft/Restore behaviour retained. No learned calibration shows NO CAL. |
-| UI-13 height unit | Combined Motor test values stayx110, HEIGHT labelx14, cm unitx286. Value/tail clear endsx275, preserving 11px gap and unit. |
+| UI-13 height unit | Combined Motor test values stayx110, HEIGHT labelx14, cm unitx 286. Value/tail clear endsx 275, preserving 11px gap and unit. |
 | FW-09 timeout | Full-travel setting 1–3600 s/default 120 refers to configured Max-Min span. Preset budget proportional to actual count distance with 10% margin, plus ramp time and actual setup/reversal delay. |
 
 All earlier changes retained: combined Motor/encoder test (only title differed),
@@ -94,6 +94,27 @@ build. CubeIDE 14.3 may produce a different image; verify its own size/link too.
 No CI run or board programming here. All new features remain hardware-unvalidated.
 Earlier user reports establish basic fitted motor/preset/height persistence and
 identify old UI issues; do not infer new cutoff/accuracy/animation validation.
+
+## Latest memory audit (firmware unchanged)
+
+User requested Time travel contribution, all blocks>10% and unused-code review.
+Audit references the same implementation ad4d07f1 and ARM_BUILD_REPORT image;
+MEMORY_AUDIT.md/JSON records measurements and isolated what-if links. No production
+firmware changes, hardware tests or regression/CI rerun for this read-only audit.
+Time travel 192 FLASH bytes/0.30%, no per-star static RAM,48-byte function stack;
+32-byte const table included in 192. Disjoint FLASH blocks>10% of 63488B: HMI 17399,
+font 11776, USB 9993, motor/PWM/current 6588. Shared pooled literals kept separate.
+RAM blocks>10% of 32768B: active TFT text buffer 14720, USB state/buffers 4924.
+Current total 61180 FLASH/linker RAM 21728 unchanged. Threshold is capacity, not
+percentage of used bytes; per-screen deletion costs are not inferred from inlining.
+
+Actual isolated comparisons: printable ASCII font+fallback saves 7388 FLASH; USB
+initialization/IRQ removed saves 10116 FLASH/4936 data+bss; obsolete row-render paths
+save 144 FLASH. Not applied and not hardware/regression-validated; do not add savings
+blindly. Generic display helpers/CDC transmit already GC-discarded, alternate font
+commented out. USB enumerates but has no desk command/telemetry consumer. Renderer
+buffer is live and requires a code change to shrink safely. Any optimization is
+future work requiring scope/feature decisions and validation, not part of this audit.
 
 ## Remaining project backlog and limitations
 
