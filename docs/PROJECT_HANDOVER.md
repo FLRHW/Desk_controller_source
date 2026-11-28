@@ -310,3 +310,10 @@ interpolation, steady transition and time range/resolution await agreement.
 Preview currents retain 0.1–5 A/0.1 A; time bounds/steps and all examples are
 provisional. Preserve existing protection behavior until the replacement design
 is settled and implemented; these envelopes are limits, not current commands.
+
+
+Envelope decision deferred by user, 2026-11-28: do not settle timing semantics,
+interpolation or steady-state transition yet. User will first measure actual motor
+current on hardware, then decide the most appropriate envelope behavior. Revisit
+these questions after measurements; do not treat the suggested linear curve or
+times-from-motion-start interpretation as accepted. No new measurements reported.

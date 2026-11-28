@@ -6,7 +6,16 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Directional current-envelope design
+## Latest update: Envelope behavior decision deferred
+
+User will measure the actual motor current shape on hardware before choosing the
+envelope timing/interpolation/steady-state transition behavior. Ask again after
+those measurements, not during the current UI review. The suggested linear curve
+and absolute motion-start times are not approved. No new hardware results or
+firmware changes; the existing five-field preview is unchanged. Documentation-only
+update; no tests/CI run.
+
+## Previous update: Directional current-envelope design
 
 Replaced preview Raise/Lower current fields and generic envelope placeholder with
 Raise envelope and Lower envelope editors under Motion control / Protection.
