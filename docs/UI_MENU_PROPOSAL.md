@@ -8,7 +8,7 @@ The user explicitly agreed to:
 
 - Four top-level sections: UI, Calibration, Motion control and Height presets.
 - Diagnostics inside Motion control; M1/M2/M3 settings inside Height presets.
-- Keeping calibrated physical travel separate from user operating limits.
+- Keeping calibrated physical travel separate from user height limits.
 - An additional grouping layer within motion settings.
 - The shorter section name **Motion control** instead of Motion parameters.
 
@@ -21,7 +21,8 @@ proposal awaiting that review; these approvals do not authorize firmware changes
 [previews/ui-menu-review.html](previews/ui-menu-review.html) is the self-contained
 HTML fragment used for the in-conversation clickable review. It uses example data
 only and has no network/hardware access. The LCD view is 320 by 240 pixels; root
-settings use four large 150-by-64-pixel tiles in a 2-by-2 grid. Child lists retain
+settings use four large 150-by-64-pixel tiles in a 2-by-2 grid: Height presets
+top-left, UI top-right, Motion control bottom-left and Calibration bottom-right. Child lists retain
 two 312-by-64-pixel rows per page and 46-pixel edge footer buttons. Numeric entry,
 palette, override/restore, home motion/fault states and encoder teach steps are
 represented. Full structure reveals all branches, including conditional fields.
@@ -29,7 +30,7 @@ represented. Full structure reveals all branches, including conditional fields.
 This is a navigation/layout mockup, not pixel-identical ILI9341 font rendering or
 firmware/motor simulation. Values, timing and provisional input ranges are
 illustrative, not measured board data or agreed runtime/calibration parameters.
-Timed calibration, ramp-up and current-envelope details are explicitly undefined
+Timed calibration and current-envelope details are explicitly undefined
 where the backlog has not yet specified them. Local Save is preview-only memory.
 
 Motor test layout correction: Lower is on the left and Raise on the right.
@@ -52,8 +53,8 @@ This changes the preview only, not the firmware.
 | Calibration | Current height/reference | Set/check current reference. Home readout remains a shortcut. |
 | Calibration | Calibration results | Physical travel, read-only; encoder counts/cm in encoder mode; full-travel up/down times in timed mode. |
 | Height presets | M1, M2, M3 | Preset heights. |
-| Motion control | Operating limits | Minimum height; Maximum height; display the calibrated physical range separately. |
-| Motion control | Speed profile | Raise speed; Lower speed; Min PWM; Ramp-up (shape/units pending); Decel distance. |
+| Motion control | Height limits | Minimum height; Maximum height; display the calibrated physical range separately. |
+| Motion control | Speed profile | Raise speed; Lower speed; Min PWM; Ramp up time (0–5 s, 0.1 s steps; all motion starts); Decel distance. |
 | Motion control | Protection | Raise current; Lower current; Current envelope (profile pending); Max run time (range/units policy pending). |
 | Motion control | Feedback / directions | Encoder or Timed operating mode; Motor direction; Encoder direction only in encoder mode. |
 | Motion control | Calibration overrides | Encoder counts/cm in encoder mode; full-travel up/down time in timed mode. Learned versus active values; Override and Restore calibration actions. |
@@ -67,12 +68,21 @@ Subgroups/page order, Diagnostics details and Sounds settings are proposed, not
 newly agreed features. Encoder-free operation is still FW-06 future work; do not
 silently substitute timed estimates on an unexpected encoder failure.
 
+## Ramp up time requirement
+
+The user defines Ramp up time as 0.0–5.0 seconds in 0.1-second steps. It applies
+at every start of motion, including automatic M1/M2/M3 moves and held Lower/Raise
+commands. Zero disables ramp-up. The preview offers numeric entry with this range
+and precision (illustrative initial value 0.0 s); it does not simulate PWM ramping.
+Ramp shape and interaction with minimum PWM, deceleration on short moves and
+protection remain engineering details to settle before firmware implementation.
+
 ## Calibrated values and manual overrides
 
 - Keep learned calibration separate from editable effective values. Show CAL or
   USER OVERRIDE text; an amber semantic accent is an additional cue, not the only
   warning. Keep it readable under colour customisation and both themes.
-- Operating limits are user settings within taught physical travel. Display their
+- Height limits are user settings within taught physical travel. Display their
   source/range, but do not overwrite physical calibration when they change.
 - Derived scale/timing values are under Calibration overrides. The detail screen
   shows learned value, active value and unit, then explicit Override and Restore
@@ -83,7 +93,7 @@ silently substitute timed estimates on an unexpected encoder failure.
 - Physical calibration remains read-only in the results view; update it through
   calibration. Whether physical values may have a separate advanced override is
   unresolved. Teaching endpoints has not yet been specified to automatically
-  replace operating limits; do not assume that policy from the preview.
+  replace height limits; do not assume that policy from the preview.
 
 ## Home screen and editing flow
 

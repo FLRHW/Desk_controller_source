@@ -6,12 +6,26 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Settings hierarchy correction
+## Latest update: Root layout, Height limits and ramp-up definition
+
+User also specified root tile positions: Height presets top-left, UI top-right,
+Motion control bottom-left, Calibration bottom-right; preview/tree order matches.
+Renamed Operating limits to Height limits throughout the preview and current UI
+proposal, preserving the distinction from calibrated physical travel. Replaced
+Ramp-up placeholder with an editable Ramp up time field: 0–5 s, one decimal
+place (0.1 s steps), illustrative initial value 0.0 s. User requires it on every
+motion start from M1/M2/M3 and held Raise/Lower; zero disables ramp-up. Recorded
+this requirement in BACKLOG.md and PROJECT_HANDOVER.md. Firmware and NVM remain
+unchanged; the preview does not simulate PWM ramping. Shape/minimum-PWM/short-move
+interactions still need engineering decisions. Syntax, DOM/geometry and targeted
+range/precision/save/cancel checks passed; no hardware/browser screenshot QA.
+
+## Previous update: Settings hierarchy correction
 
 User moved Diagnostics under Motion control and Height presets to the root beside
 UI, Calibration and Motion control. Updated root tiles, submenu links, parent/Back
-navigation, full structure tree and UI_MENU_PROPOSAL.md. Root order remains UI,
-Calibration, Motion control, Height presets. Firmware remains unchanged. Syntax,
+navigation, full structure tree and UI_MENU_PROPOSAL.md. Root order was initially UI, Calibration, Motion control, Height presets; the
+latest layout above supersedes that order. Firmware remains unchanged. Syntax,
 66-state DOM/geometry and targeted hierarchy/Back-navigation checks passed; no
 browser screenshot or hardware validation performed. Current committed preview
 is identified by `git log -1`; firmware baseline remains the hashes above.

@@ -266,3 +266,16 @@ control, with M1/M2/M3 under it. Diagnostics is inside Motion control, replacing
 the former Presets link as its sixth subgroup. Preview links, parents/Back and
 full structure are updated, with syntax/DOM/geometry validation only. Firmware
 menus remain unchanged pending approval of the full design.
+
+
+UI/motion requirement revision, 2026-11-28: rename the user operating-limit menu
+to Height limits; retain separate calibrated physical travel. Ramp up time is
+0–5 seconds in 0.1-second steps and applies on every motion start, whether from
+M1/M2/M3 or manual Lower/Raise. Zero disables it. Preview numeric entry is present
+(initial 0.0 s illustrative only), but firmware ramp-up remains planned (FW-02).
+Ramp shape and minimum-PWM/deceleration/short-move interactions remain undecided;
+existing protections must remain effective during ramp-up. No firmware/NVM change.
+
+Root settings placement subsequently specified by user: Height presets top-left,
+UI top-right, Motion control bottom-left, Calibration bottom-right. Preview and
+full structure follow this reading order. Diagnostics remains inside Motion control.
