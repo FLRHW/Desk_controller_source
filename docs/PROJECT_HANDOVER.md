@@ -336,3 +336,11 @@ Screensaver type layout, 2026-11-28: one 2-by-2 choice page, Blank top-left,
 Bounce top-right, Rain bottom-left, Stars bottom-right. Preserve selection
 highlight and Back/OK semantics, omit pagination on this single page, retain
 unsaved marker. Preview only; firmware screensavers are unchanged.
+
+
+Speed profile layout agreement, 2026-11-28: four tiles, Lower speed top-left,
+Raise speed top-right, Ramp up time bottom-left, Deceleration bottom-right.
+Deceleration submenu has Distance top-left and Minimum PWM top-right (bottom
+row empty), opening existing numeric fields. Relocation does not alter minimum
+PWM behavior or decide ramp-up/floor interactions. Preview and docs only; firmware
+and NVM are unchanged.

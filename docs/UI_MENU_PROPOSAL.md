@@ -16,6 +16,15 @@ The user now requests the full UI structure rendered for approval before changin
 firmware. The screens, subgroup/field order and editing flows below remain a
 proposal awaiting that review; these approvals do not authorize firmware changes.
 
+## Speed profile layout
+
+Motion / Speed profile uses the shared four-box grid. Lower speed, Raise speed
+and Ramp up time open their numeric editors directly. Deceleration opens two
+boxes across the top: Distance and Minimum PWM, with the bottom row empty. Both
+screens have Back/Save, no pagination, and retain the unsaved asterisk. Moving
+Minimum PWM into this submenu changes its location only, not its existing meaning
+or future ramp-up interaction, which remains to be decided.
+
 ## Screensaver type picker
 
 UI / Screensaver / Type shows all four choices on one page with the shared
@@ -78,7 +87,7 @@ This changes the preview only, not the firmware.
 | Calibration | Calibration results | Physical travel, read-only; encoder counts/cm in encoder mode; full-travel up/down times in timed mode. |
 | Height presets | M1, M2, M3 | Preset heights. |
 | Motion control | Height limits | Minimum height; Maximum height; display the calibrated physical range separately. |
-| Motion control | Speed profile | Raise speed; Lower speed; Min PWM; Ramp up time (0–5 s, 0.1 s steps; all motion starts); Decel distance. |
+| Motion control | Speed profile | Four tiles: Lower speed top-left; Raise speed top-right; Ramp up time bottom-left (0–5 s, 0.1 s steps; all motion starts); Deceleration bottom-right. Deceleration opens Distance (top-left) and Minimum PWM (top-right). |
 | Motion control | Protection | Raise envelope; Lower envelope; Max run time (range/units policy pending). Each envelope replaces its standalone directional current limit: Point 1 current/time, Point 2 current/time, Point 3 steady current only. |
 | Motion control | Feedback / directions | Encoder or Timed operating mode; Motor direction; Encoder direction only in encoder mode. |
 | Motion control | Calibration overrides | Encoder counts/cm in encoder mode; full-travel up/down time in timed mode. Learned versus active values; Override and Restore calibration actions. |

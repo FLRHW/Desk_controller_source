@@ -6,7 +6,18 @@ Latest firmware baseline: e5a5f6dfef476c9cb03a561818442d9addd94929 (minimum PWM
 implementation plus handover). Updates since that baseline affect documentation and the UI prototype only;
 source still matches a63764f8 above. `git log -1` identifies the documentation tip.
 
-## Latest update: Screensaver type tiles
+## Latest update: Speed profile and Deceleration tiles
+
+Speed profile is now a single four-box page: Lower speed top-left, Raise speed
+top-right, Ramp up time bottom-left, Deceleration bottom-right. Deceleration opens
+Distance top-left and Minimum PWM top-right; bottom row empty. Numeric bounds,
+draft values and meaning of Minimum PWM are unchanged. Back returns to Speed
+profile, with Back/Save and no pagination on both pages. Syntax and DOM/geometry
+checks passed, including all tile positions, numeric editor bindings, independent
+values, Back navigation and draft preservation. Firmware/NVM unchanged; no
+hardware/browser screenshot QA. Envelope point 3 clarification remains pending.
+
+## Previous update: Screensaver type tiles
 
 UI / Screensaver / Type now shows Blank/Bounce on the top row and Rain/Stars on
 the bottom, using four shared 150-by-64 tiles on one page. Existing highlight and
