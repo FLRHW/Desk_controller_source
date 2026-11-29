@@ -1,7 +1,7 @@
 # Production motor notifications
 
 Date: 2026-11-29. Branch: `driver`. Implementation source:
-`b06412143b6351e96e576ca810a27923cf732717`.
+`5ba36ce6adab0336ca1f1f5c048c2e296f93a69c`. Initial integration was b0641214 (delivered a9e2851).
 Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
@@ -48,7 +48,7 @@ Preserved hardware findings:
 
 `motor_control.c` owns the scheduler and ordinary motor state. `motor_io.c` owns
 GPIO, TIM2 and ADC. No new production C build unit or alternate experimental HMI.
-UI/Sounds now displays ON and a notifications-enabled notice; no new persistent
+UI/Sounds displays ON and opens last-event/outcome/counter diagnostics; no new persistent
 mute/duty/frequency setting or NVM layout/version change was added.
 
 The tested waveform is retained: timer half-period counts `150000000/(2*f)`,
@@ -169,9 +169,9 @@ All33 Python/GCC host suites pass. New tests:
   ramp, deceleration, timeout and motion regression coverage retained. Host-only
   weak sound seams are excluded from production source folders/build.
 
-Actual ARM13.2.1 -Os/hard-float/nano section-GC link: FLASH56924/63488B (6564 free),
-RAM21864/32768B (10904 free). Delta versus prior driver image: +3196 FLASH and
-+136 linker-RAM bytes (data+bss delta140; previous image had4-byte alignment).
+Initial integration ARM13.2.1 -Os/hard-float/nano link used56924 FLASH/21864 RAM.
+Current diagnostic update uses57804/63488 FLASH (5684 free),21872/32768 linker RAM
+(10896 free): +880 FLASH/+8 RAM versus that integration.
 Latest ARM_BUILD_REPORT.json records source hashes/compiler/linker/header/ioc data.
 Linked ADC/TIM2 IRQ and real backend symbols were checked. Whole-program peak
 stack/IRQ latency/CPU load still require hardware measurement; per-function .su
@@ -194,3 +194,23 @@ Bench next (record exact flashed SHA in mandatory handover/state documents):
 5. Recheck current thresholds under the production IRQ acquisition and foreground
    drawing/USB load, lease cutoff/reset behavior and complete melody termination.
    Acoustic acceptance on beep does not validate these production interactions.
+
+## Boundary-silence report and status readout (2026-11-29)
+
+User observed silence for invalid M1 entry and M1 arrival, no fault/Reset, then
+confirmed M1 equals Min. The strict gate explains arrival silence and would also
+explain invalid-entry silence at that position; the position during the invalid
+attempt was not independently confirmed. No hardware playback success has yet
+been confirmed on driver. Tests now reproduce both with
+silent/no-fault/HEIGHT LIMIT, and an interior target with completed three-note
+playback. These do not weaken the gate or validate acoustic/voltage behavior.
+
+After reproducing an event, UI -> Sounds reports Event, Result, Done, Clips, Notes.
+Result distinguishes intentional HEIGHT LIMIT / LIMIT SWITCH / other suppression
+from ADC/current/encoder/timer/lease failures and touch/Stop cancellation. Counters
+are cumulative since boot; Done means completed selections and Notes means notes
+started, not completed. Clips are off-state clips, not an assurance about4-V input
+safety. The page does not play a test tone and restores correctly after saver wake.
+At a known height boundary, moving inward before retrying is required; a target
+strictly inside configured bounds is the appropriate playback test. If that test
+is still silent, record Event/Result/Notes and exact flashed SHA.

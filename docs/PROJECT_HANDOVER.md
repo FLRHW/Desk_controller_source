@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `b06412143b6351e96e576ca810a27923cf732717` (2026-11-29).
+Implementation source: `5ba36ce6adab0336ca1f1f5c048c2e296f93a69c` (2026-11-29).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -48,7 +48,7 @@ a combined value+unit in Values colour, right edge x232; Height-limit units use
 Values colour. All numeric-entry figures/units use Values colour, including initial selected
 input, with a single character-space gap; replacement semantics unchanged.
 
-UI: Colours/Theme/Screensaver/Sounds. Sounds shows ON and an enabled notice;
+UI: Colours/Theme/Screensaver/Sounds. Sounds shows ON; its status page reports last event/outcome and counters;
   no new persistent sound settings were added. Theme directly toggles Dark/Light with draft
 preview. Screensaver Type directly cycles the four saved types; no child selector.
 Both persist only on Save and are discarded by root Cancel. Mode directly toggles
@@ -317,11 +317,11 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH56924/63488 bytes:6564 free (89.66% used); text56492 + data432.
-  Production sounds add3196 vs53728-byte editor/Results/wake checkpoint.
+- FLASH57804/63488 bytes:5684 free (91.05% used); text57372 + data432.
+  Sound outcome visibility adds880 vs56924-byte initial sound checkpoint.
   Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
-- Linker RAM21864/32768 bytes:10904 free; data432+bss21432, including linker
-  heap/stack reserve. Delta136 vs prior21728-byte allocation (old4-byte alignment).
+- Linker RAM21872/32768 bytes:10896 free; data432+bss21440, including linker
+  heap/stack reserve. Delta8 vs initial sound allocation21864.
 - Time travel read-only table 32 bytes/function stack frame 48 bytes; no new per-star
   static RAM/framebuffer. Caller/interrupt stack depth is not this isolated frame.
 - `docs/ARM_BUILD_REPORT.json` records compiler, memory, per-source hashes, linker
@@ -598,3 +598,45 @@ FLASH56924/63488 (6564 free), linker RAM21864/32768 (10904 free). Delta +3196 FL
 +136 linker RAM vs prior driver. Build report source hashes updated; real IRQ/backend
 symbols checked. ISR latency, CPU load and nested peak stack remain bench work.
 No CI run or board programming here; no claim of production hardware validation.
+
+
+## Sound hardware feedback and diagnostic visibility: explain silent boundary notifications (2026-11-29)
+
+User reported no tone for invalid M1 entry or arrival at M1, and no fault/Reset.
+User then confirmed **M1 equals configured Min height**. This explains both tests:
+production already refuses bipolar excitation at a known height boundary. This
+explains arrival silence; it also explains invalid-entry silence if the desk was
+at that boundary during entry (that position was not independently confirmed).
+No notification defect or successful hardware audio playback was established.
+Exact numeric settings/flashed SHA were not supplied;74 cm was an example only.
+The experimental melody acceptance remains separate from production validation.
+
+Implemented visibility rather than weakening protection:
+
+- UI/Sounds now shows last Event and Result, total completed (Done), cumulative
+  off-state Clips and Notes started. Values use Values colour; labels Text. No
+  test/play button or new excitation path. Back, outside touches and saver wake
+  preserve the diagnostic; viewing after an event does not overwrite its outcome.
+- MotorSoundStatus records cause-specific outcomes: HEIGHT LIMIT, LIMIT SWITCH,
+  NOT READY, FAULT LATCHED, MOTOR BUSY, TEACHING, HEIGHT SAVE, ENCODER, ADC ERROR,
+  ACTIVE CLIP, CURRENT LIMIT, TIMER LATE, UI LEASE, SOUND BUSY, TOUCH STOP, STOPPED,
+  QUEUED/PLAYING/DONE. Normal idle Stop calls do not erase a completed/suppressed
+  result. Counters reset on boot and refer to all notifications, not one melody.
+- Safety predicates, waveform, accepted parameters, ADC acquisition, current and
+  motion protection are unchanged. All existing latched faults remain silent.
+
+All33 host suites pass. Added actual HMI reproductions: M1=Min, invalid entry at
+that position ->silent/no fault/HEIGHT LIMIT; move down to M1=Min ->same result;
+strictly interior target ->three notes and DONE. New status page survives saver
+wake without acting on the wake touch. Scheduler tests verify cause codes and
+completion/note counts; all previous safety/ADC/ownership regressions pass.
+ARM link passes: FLASH57804/63488B (5684 free), RAM21872/32768B (10896 free),
++880 FLASH/+8 linker RAM vs a9e2851. No IOC/pin/clock/NVM or waveform change.
+No CI run or board programming. New diagnostic display is hardware-pending.
+
+Next practical check can also be done on the preceding firmware: raise a little
+above Min (both physical switches released) and try an invalid value there, or
+move to a preset strictly between Min/Max. After flashing this update, repeat the
+event and read Settings -> UI -> Sounds. HEIGHT LIMIT is intentional; if an
+interior test is silent, report Event/Result/Notes. DONE confirms commanded
+playback completed, not measured audibility/current waveform or ADC-pin safety.

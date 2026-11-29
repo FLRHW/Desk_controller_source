@@ -1,12 +1,53 @@
 # Current session state
 
 Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `b06412143b6351e96e576ca810a27923cf732717`.
+Implementation source commit: `5ba36ce6adab0336ca1f1f5c048c2e296f93a69c`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent678be4b was the editor/Results/wake delivery. Draft PR #3 targets
+tip. Parent a9e2851 is the initial production sound integration. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: production motor notifications (2026-11-29)
+## Latest delivery: explain silent boundary notifications (2026-11-29)
+
+User reported no tone for invalid M1 entry or arrival at M1, and no fault/Reset.
+User then confirmed **M1 equals configured Min height**. This explains both tests:
+production already refuses bipolar excitation at a known height boundary. This
+explains arrival silence; it also explains invalid-entry silence if the desk was
+at that boundary during entry (that position was not independently confirmed).
+No notification defect or successful hardware audio playback was established.
+Exact numeric settings/flashed SHA were not supplied;74 cm was an example only.
+The experimental melody acceptance remains separate from production validation.
+
+Implemented visibility rather than weakening protection:
+
+- UI/Sounds now shows last Event and Result, total completed (Done), cumulative
+  off-state Clips and Notes started. Values use Values colour; labels Text. No
+  test/play button or new excitation path. Back, outside touches and saver wake
+  preserve the diagnostic; viewing after an event does not overwrite its outcome.
+- MotorSoundStatus records cause-specific outcomes: HEIGHT LIMIT, LIMIT SWITCH,
+  NOT READY, FAULT LATCHED, MOTOR BUSY, TEACHING, HEIGHT SAVE, ENCODER, ADC ERROR,
+  ACTIVE CLIP, CURRENT LIMIT, TIMER LATE, UI LEASE, SOUND BUSY, TOUCH STOP, STOPPED,
+  QUEUED/PLAYING/DONE. Normal idle Stop calls do not erase a completed/suppressed
+  result. Counters reset on boot and refer to all notifications, not one melody.
+- Safety predicates, waveform, accepted parameters, ADC acquisition, current and
+  motion protection are unchanged. All existing latched faults remain silent.
+
+All33 host suites pass. Added actual HMI reproductions: M1=Min, invalid entry at
+that position ->silent/no fault/HEIGHT LIMIT; move down to M1=Min ->same result;
+strictly interior target ->three notes and DONE. New status page survives saver
+wake without acting on the wake touch. Scheduler tests verify cause codes and
+completion/note counts; all previous safety/ADC/ownership regressions pass.
+ARM link passes: FLASH57804/63488B (5684 free), RAM21872/32768B (10896 free),
++880 FLASH/+8 linker RAM vs a9e2851. No IOC/pin/clock/NVM or waveform change.
+No CI run or board programming. New diagnostic display is hardware-pending.
+
+Next practical check can also be done on the preceding firmware: raise a little
+above Min (both physical switches released) and try an invalid value there, or
+move to a preset strictly between Min/Max. After flashing this update, repeat the
+event and read Settings -> UI -> Sounds. HEIGHT LIMIT is intentional; if an
+interior test is silent, report Event/Result/Notes. DONE confirms commanded
+playback completed, not measured audibility/current waveform or ADC-pin safety.
+
+## Previous delivery: production motor notifications (b0641214)
 
 Implementation selectively ports beep5861c76d waveform/tables, not its experimental
 HMI or bypass. See SOUND_INTEGRATION.md for exact architecture, hardware evidence,
@@ -335,11 +376,21 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is6564B in measured build; check
+  requires height confirmation. Code headroom is5684B in measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 
 ## Next bench steps
+
+First retry sound with the desk strictly between Min/Max and both physical end
+switches released. M1 equals Min in the user's configuration, so arrival there
+and invalid-entry sounds there remain deliberately suppressed. New firmware:
+reproduce once, open UI -> Sounds, record Event/Result/Notes (and flashed SHA).
+If silent inside the range, use that result to identify the remaining gate/fault;
+do not disable protection merely to force a tone. Confirm actual audible playback
+on hardware; the silent-boundary observation did not validate it.
+
+Earlier checks remain applicable:
 
 First follow SOUND_INTEGRATION.md: pull/Clean/Build/flash the exact driver source;
 check invalid/save/mid-range target sounds, touch/motion priority, restored15-kHz
