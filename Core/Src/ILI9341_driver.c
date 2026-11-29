@@ -333,7 +333,7 @@ void ILI9341_DrawStringD(uint16_t x, uint16_t y, const char* str, uint16_t colou
     for(uint8_t row = 0; row < CHARHEIGHT; row++) {
         cntchar = 0;
         for(uint16_t col = 0; col < totcols; col++) {
-            bitmap = font11x23[(uint8_t)str[cntchar]];
+            bitmap = Font_Glyph((uint8_t)str[cntchar]);
             bits = bitmap[row];
             if(bits & (1<<(15-ccol))) {
             	areabuff[2 * (row * totcols + col)] = (colour >> 8);
@@ -368,7 +368,7 @@ void ILI9341_DrawStringNoDMA(uint16_t x, uint16_t y, const char* str, uint16_t c
     for(uint8_t row = 0; row < CHARHEIGHT; row++) {
         cntchar = 0;
         for(uint16_t col = 0; col < totcols; col++) {
-            bitmap = font11x23[(uint8_t)str[cntchar]];
+            bitmap = Font_Glyph((uint8_t)str[cntchar]);
             bits = bitmap[row];
             if(bits & (1<<(15-ccol))) {
             	areabuff[2 * (row * totcols + col)] = (color >> 8);
@@ -412,7 +412,7 @@ void ILI9341_DrawStringScale(uint16_t x,
         uint16_t char_width;
         uint16_t char_height;
 
-        bitmap = font11x23[(uint8_t)*str];
+        bitmap = Font_Glyph((uint8_t)*str);
 
         char_width  = CHARWIDTH  * scale;
         char_height = CHARHEIGHT * scale;

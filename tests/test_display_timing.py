@@ -20,9 +20,8 @@ mock = r'''
 #include <stdio.h>
 #include "ILI9341_driver.h"
 #include "touch.h"
-#define CHARHEIGHT 23
-#define CHARWIDTH 11
-const uint16_t font11x23[256][23] = {[65]={[0]=0x8000,[1]=0x4000}};
+#include "fonts.h"
+const uint16_t font11x23[FONT_GLYPH_COUNT][CHARHEIGHT] = {[65-FONT_FIRST_CHAR]={[0]=0x8000,[1]=0x4000}, ['?'-FONT_FIRST_CHAR]={[0]=0x2000}};
 uint8_t loopcnt;
 typedef struct { uint32_t DR; } SPI_TypeDef;
 typedef struct { uint32_t CCR; } DMA_TypeDef;
@@ -253,6 +252,32 @@ int main(void) {
     pending=3; tail=3; tc=1;
     ILI9341_FillRect(0,0,1,1,0); assert(cs && !dma.CCR);
     rendering_checks();
+    /* Exercise every non-NUL byte through all three real rendering paths,
+       including signed-char high bytes and the final printable '~'. */
+    for (unsigned c=1;c<=255;++c) {
+        char text[2]={(char)c,0};
+        const uint16_t *glyph=Font_Glyph((uint8_t)c);
+        reset_log(); ILI9341_DrawStringNoDMA(0,0,text,RED,WHITE);
+        for(unsigned y=0;y<23;++y)for(unsigned x=0;x<11;++x) {
+            unsigned at=11+2*(y*11+x);
+            unsigned expected=(glyph[y] & (1U<<(15-x)))?RED:WHITE;
+            assert(((bytes[at]<<8)|bytes[at+1])==expected);
+        }
+        reset_log(); ILI9341_DrawStringD(0,0,text,RED,WHITE);
+        for(unsigned y=0;y<23;++y)for(unsigned x=0;x<11;++x) {
+            unsigned at=2*(y*11+x);
+            unsigned expected=(glyph[y] & (1U<<(15-x)))?RED:WHITE;
+            assert(((areabuff[at]<<8)|areabuff[at+1])==expected);
+        }
+        tc=1;uDMA1_Channel2_IRQHandler();
+        reset_log(); ILI9341_DrawStringScale(0,0,text,1,RED,WHITE);
+        for(unsigned y=0;y<23;++y)for(unsigned x=0;x<11;++x) {
+            unsigned at=11+2*(y*11+x);
+            unsigned expected=(glyph[y] & (1U<<(15-x)))?RED:WHITE;
+            assert(((bytes[at]<<8)|bytes[at+1])==expected);
+        }
+    }
+    puts("PASS: all byte values map safely through polling, DMA and scaled text");
     puts("PASS: init, command/data boundaries, polling draws, long text, DMA tail, bus handoff");
 }
 '''
@@ -275,3 +300,4 @@ for p in ['main.c','touch.c']:
     assert 'LL_SPI_BAUDRATEPRESCALER_DIV16' in text
     assert not re.search(r'LL_SPI_BAUDRATEPRESCALER_DIV[24]\b', text)
 print('PASS: source and CubeMX prescalers agree at 9.375 MHz')
+
