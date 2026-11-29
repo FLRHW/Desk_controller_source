@@ -21,7 +21,7 @@ static void glyph(uint16_t x,uint16_t y,const char*s,uint16_t c){
  static unsigned digits;
  if(view==1&&y==27){
   if(x==8)digits=strlen(s);
-  if(!strcmp(s,"cm")){assert(x==8+(digits+1)*11&&c==text_colour);++units;}
+  if(!strcmp(s,"cm")){assert(x==8+(digits+1)*11&&c==value_colour);++units;}
  }
  if(view==2&&y==130&&strstr(s," s")){assert(x+strlen(s)*11==232&&c==value_colour);++savers;}
  if(view==2&&y==54&&!strcmp(s,"STARS"))assert(x+strlen(s)*11==232&&c==value_colour);
@@ -36,7 +36,7 @@ static void glyph(uint16_t x,uint16_t y,const char*s,uint16_t c){
  }
  if(view==5&&y==30){assert(c==(x==8?text_colour:value_colour));if(x==107){assert(!strcmp(s,"NO / GND=STOP")||!strcmp(s,"NC / OPEN=STOP"));++contacts;}}
  if(view==5&&y==62){assert(c==(x==8?text_colour:value_colour));if(x==107){assert(!strcmp(s,"NORMAL")||!strcmp(s,"SWAPPED"));++mappings;}}
- if(view==6&&y==138){if(x==8)assert(!strcmp(s,"ACTIVE:")&&c==text_colour);else{assert(x==96&&c==value_colour&&(!strcmp(s,"CALIBRATED")||!strcmp(s,"MANUAL OVERRIDE")));++results;}}
+ if(view==6&&y==134){if(x==8)assert(!strcmp(s,"Active:")&&c==text_colour);else{assert(x==96&&c==value_colour&&(!strcmp(s,"Calibrated")||!strcmp(s,"Manual override")));++results;}}
 }
 static void rect(uint16_t x,uint16_t y,uint16_t w,uint16_t h){
  if(view==4&&y==78&&x>=110){assert(x+w<=308);for(unsigned at=(x-110)/11;at<18;++at)row[at]=' ';row[18]=0;}

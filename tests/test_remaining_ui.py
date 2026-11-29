@@ -19,7 +19,7 @@ static void glyph(uint16_t x,uint16_t y,const char*s){
   if(!strcmp(s,"CAL")){assert(x==62&&y==67);++cal_badges;}
  }
  if(view==2&&!strcmp(s,"1000000.00")){assert(x==8&&y==27);++scale_editor;}
- if(view==2&&!strcmp(s,"cnt/cm"))assert(x==132&&y==27);
+ if(view==2&&!strcmp(s,"cnt/cm"))assert(x==129&&y==27);
  if(view==3){
   if(!strcmp(s,"HEIGHT"))assert(x==14&&y==78);
   if(y==78&&strstr(s," cm")){assert(x==110);++unit_seen;}
