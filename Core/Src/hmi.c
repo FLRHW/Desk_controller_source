@@ -23,10 +23,12 @@ static const Melody melodies[]={MELODY("UP",up),MELODY("DOWN",down),MELODY("ALER
 typedef enum { PLAY_IDLE, PLAY_ACTIVE, PLAY_DONE, PLAY_TOUCH, PLAY_LIMIT,
     PLAY_LEASE, PLAY_TIMING, PLAY_ADC, PLAY_CLIPPED, PLAY_CURRENT, PLAY_BLOCKED } PlayResult;
 static volatile PlayResult play_result;
-static volatile uint32_t note_ms;
+static volatile uint32_t note_ms, cycles_left;
+static unsigned off_clip_count;
 static uint16_t ui_background=BLACK,ui_text=WHITE,ui_highlight=GREEN;
 static uint32_t ui_last_touch;
 static volatile bool running, positive;
+static bool drive_active(void) { return running; }
 static volatile uint32_t started, lease, bipolar_blank;
 #define BIPOLAR_MIN_BLANK_COUNTS 3000U /* 20 us at 150 MHz */
 static bool hw_ok, timer_ready;
@@ -71,7 +73,8 @@ void Beep_Tick(void)
     uint32_t now=HAL_GetTick();
     if(!limits_clear()) finish(PLAY_LIMIT);
     else if((uint32_t)(now-lease)>=50U) finish(PLAY_LEASE);
-    else if((uint32_t)(now-started)>=note_ms) finish(PLAY_DONE);
+    /* Independent deadline if timer IRQs fail. Longest period is 20 ms. */
+    else if((uint32_t)(now-started)>=note_ms+22U) finish(PLAY_TIMING);
 }
 void Beep_TimerIRQ(void)
 {
@@ -82,6 +85,10 @@ void Beep_TimerIRQ(void)
     if(!limits_clear()) { finish(PLAY_LIMIT); MotorIO_Unlock(key); return; }
     if(bipolar_blank && LL_TIM_GetCounter(TIM2)>=bipolar_blank) {
         finish(PLAY_TIMING); MotorIO_Unlock(key); return;
+    }
+    /* End after a negative half-cycle, before commanding the next positive. */
+    if(!positive && --cycles_left==0U) {
+        finish(PLAY_DONE); MotorIO_Unlock(key); return;
     }
     positive=!positive;
     GPIOB->BSRR=positive ? (INa_Pin | ((uint32_t)INb_Pin<<16)) :
@@ -144,6 +151,7 @@ static PlayResult play_note(unsigned f,unsigned ms)
     NVIC_ClearPendingIRQ(TIM2_IRQn);
     positive=true;
     note_ms=ms;
+    cycles_left=(f*ms+999U)/1000U; /* Round up to a complete bipolar period. */
     started=lease=HAL_GetTick();
     play_result=PLAY_ACTIVE;
     running=true;
@@ -153,27 +161,51 @@ static PlayResult play_note(unsigned f,unsigned ms)
     LL_TIM_CC_EnableChannel(TIM2,LL_TIM_CHANNEL_CH1);
     MotorIO_Unlock(key);
     while(running) {
-        uint16_t raw; bool clipped;
+        uint32_t sum=0;
+        unsigned n=0;
         PlayResult fault=PLAY_IDLE;
         if(Touch_IsPressed()) fault=PLAY_TOUCH;
-        else if(!MotorIO_ReadCurrent(&raw,&clipped)) fault=PLAY_ADC;
-        else if(clipped) fault=PLAY_CLIPPED;
-        else if(raw>1982U) fault=PLAY_CURRENT;
+        for(unsigned i=0;i<32U && fault==PLAY_IDLE;i++) {
+            uint16_t raw; bool active;
+            if(!MotorIO_ReadCurrentSample(drive_active,&raw,&active)) {
+                fault=PLAY_ADC; break;
+            }
+            if(active) {
+                if(raw>=4090U) { fault=PLAY_CLIPPED; break; }
+                sum+=raw; ++n;
+            } else if(raw>=4090U) {
+                ++off_clip_count;
+            }
+        }
+        /* Keep every active sample, including the final partial block. */
+        if(fault==PLAY_IDLE && n && (sum+n/2U)/n>1982U) fault=PLAY_CURRENT;
         if(fault!=PLAY_IDLE) {
             finish(fault);
-            /* A sample spanning the normal note-end IRQ must still abort
-               the entire sequence if it detected a fault. */
-            return fault;
+            return fault; /* Even a fault spanning normal completion aborts. */
         }
         lease=HAL_GetTick();
     }
     PlayResult result=play_result;
     Beep_Stop();
-    return result;
+    if(result!=PLAY_DONE) return result;
+    /* Observe the first 1 ms or more of the intentional off state,
+       including delayed driver diagnostics. No drive can restart here. */
+    uint32_t at=HAL_GetTick();
+    do {
+        if(Touch_IsPressed()) return PLAY_TOUCH;
+        if(!limits_clear()) return PLAY_LIMIT;
+        uint16_t raw; bool active;
+        if(!MotorIO_ReadCurrentSample(drive_active,&raw,&active)) return PLAY_ADC;
+        if(active) return PLAY_BLOCKED;
+        if(raw>=4090U) ++off_clip_count;
+    } while((uint32_t)(HAL_GetTick()-at)<2U);
+    return PLAY_DONE;
 }
+
 static PlayResult play_sequence(const Note *notes,unsigned count)
 {
     Beep_Stop();
+    off_clip_count=0;
     if(!hw_ok || !prepare_height()) return PLAY_BLOCKED;
     PlayResult r=off_wait(250);
     if(r!=PLAY_DONE) return r;
@@ -190,7 +222,7 @@ static PlayResult play_sequence(const Note *notes,unsigned count)
 static const char *result_text(PlayResult r)
 {
     switch(r) {
-    case PLAY_DONE: return "FINISHED";
+    case PLAY_DONE: return off_clip_count ? "FINISHED / OFF CLIP" : "FINISHED";
     case PLAY_TOUCH: return "TOUCH STOP";
     case PLAY_LIMIT: return "LIMIT STOP";
     case PLAY_LEASE: return "LEASE STOP";
@@ -391,7 +423,7 @@ void hmi_main(void)
     ILI9341_Init(); Touch_Init();
     bool timer_ok=MotorIO_Init();
     timer_ready=true;
-    hw_ok=timer_ok && MotorIO_CurrentInit();
+    hw_ok=timer_ok && MotorIO_CurrentInitSingle();
     NVIC_SetPriority(TIM2_IRQn,1); NVIC_EnableIRQ(TIM2_IRQn);
     have_saved_cal=TouchCal_Load(&saved_cal);
     TouchCal_LoadSettings(&settings);
