@@ -214,3 +214,28 @@ Do not treat these as part of the completed recent-refinement list.
    current cutoff/reset health gates, taught calibration/reboot, software-limit
    deceleration/ramp/proportional timeout, live text and saver animations. Record
    exact flashed SHA and actual observations in both handover documents.
+
+## Collected next-update UI refinements (2026-11-29; not implemented)
+
+User reported the following display/layout issues and requested them for the next
+update. Record as UI-22..UI-30 in BACKLOG.md; firmware source remains
+1d6e1a1e4842f5a3b8d168671ed50c3a2b6d50f7, delivered at46c28c7. The exact flashed
+commit for these observations was not supplied; do not infer hardware validation
+of every earlier feature. This checkpoint changes documentation only, with no
+build/regression/CI run or hardware programming.
+
+- UI-22: M1/M2/M3 height editors: place cm close to the entered number with a readable single-space gap (e.g. 105 cm), rather than a fixed distant unit column; accommodate changing digit counts.
+- UI-23: Remove the persistent top-right 123 sample from every UI colour-selection screen, regardless of which object/role is selected.
+- UI-24: Draw the entire time value plus unit (e.g. 60 s) in Values colour; right-align the complete string at the current numeric-only right edge (x232), matching the Type value above. Preserve 0/OFF semantics.
+- UI-25: In Height limits, draw cm in Values colour alongside the numeric Min/Max values; preserve label Text colour and existing geometry unless required for legibility.
+- UI-26: Move HEIGHT cm close to its number and use Values colour for the unit. Keep PWM in Text colour; draw the rest of that status line (e.g. OFF 0% ENC IDLE) in Values colour. Preserve live updates and prevent overlap/stale trailing glyphs.
+- UI-27: Use Values colour for the contact-behaviour description (e.g. NO . GND=STOP) and mapping value (e.g. NORMAL), including their alternative states; labels remain Text colour. No switch logic change.
+- UI-28: Move Fault / Reset to top-right. Keep Motor test top-left and Limit switches bottom-left; bottom-right becomes blank/non-interactive. Preserve held reset behaviour.
+- UI-29: Move Results to bottom-left. Keep Height top-left and Touch screen top-right; bottom-right becomes blank/non-interactive.
+- UI-30: Draw CALIBRATED in Values colour within Results (the ACTIVE label remains Text colour); preserve provenance semantics.
+
+Await implementation go-ahead for this collected set. Preserve current font/USB,
+draft Save/Cancel, preset limits, direct toggles, no-redraw-on-invalid-touch, motor
+protection and reset semantics. After implementation verify actual draw positions,
+colours, variable-width value refresh and blank-tile hit testing, then record offline
+and hardware evidence separately.
