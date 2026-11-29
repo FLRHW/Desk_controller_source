@@ -18,7 +18,7 @@ static const Note fault[]={{200,150},{130,180},{200,150},{130,180}};
 static const Note save[]={{1200,55},{1600,65}};
 static const Note reached[]={{900,90},{1200,90},{1600,180}};
 #define MELODY(n,a,d) {n,a,sizeof(a)/sizeof((a)[0]),d}
-static Melody melodies[]={MELODY("INVAL",invalid,2),MELODY("FAULT",fault,4),MELODY("SAVE",save,10),MELODY("TARGET",reached,10)};
+static Melody melodies[]={MELODY("INVAL",invalid,4),MELODY("FAULT",fault,4),MELODY("SAVE",save,10),MELODY("TARGET",reached,10)};
 typedef enum { PLAY_IDLE, PLAY_ACTIVE, PLAY_DONE, PLAY_TOUCH, PLAY_LIMIT,
     PLAY_LEASE, PLAY_TIMING, PLAY_ADC, PLAY_CLIPPED, PLAY_CURRENT, PLAY_BLOCKED } PlayResult;
 static volatile PlayResult play_result;
