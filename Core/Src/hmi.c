@@ -8,18 +8,17 @@
 #include <stdio.h>
 
 static const unsigned hz[]={50,65,80,100,130,160,200,250,320,400,500,650,800,900,1200,1600,2200,3000};
-enum { TONE_COUNT=18, MELODY_COUNT=6, DUTY_TILE=24, DURATION_TILE=25, STOP_TILE=26 };
+enum { TONE_COUNT=18, MELODY_COUNT=4, DUTY_TILE=24, DURATION_TILE=25, STOP_TILE=26 };
 typedef struct { uint16_t hz, ms; } Note;
-typedef struct { const char *name; const Note *notes; unsigned count; } Melody;
-/* Original short, monophonic notification motifs; zero Hz is a rest. */
-static const Note up[]={{523,120},{659,120},{784,120},{1047,260}};
-static const Note down[]={{1047,120},{784,120},{659,120},{523,260}};
-static const Note alert[]={{880,140},{0,80},{880,140},{0,80},{1175,280}};
-static const Note ready[]={{659,100},{784,100},{988,180},{784,100},{1047,300}};
-static const Note soft[]={{392,200},{523,200},{659,240},{523,300}};
-static const Note fanfare[]={{523,100},{523,100},{784,180},{659,100},{784,100},{1047,380}};
-#define MELODY(n,a) {n,a,sizeof(a)/sizeof((a)[0])}
-static const Melody melodies[]={MELODY("UP",up),MELODY("DOWN",down),MELODY("ALERT",alert),MELODY("READY",ready),MELODY("SOFT",soft),MELODY("FANFR",fanfare)};
+typedef struct { const char *name; const Note *notes; unsigned count; unsigned duty; } Melody;
+/* Event-specific original motifs. Initial duty values are bench candidates,
+   not validated sound pressure or current limits. Zero Hz is a rest. */
+static const Note invalid[]={{160,55},{110,55}};
+static const Note fault[]={{200,150},{130,180},{200,150},{130,180}};
+static const Note save[]={{1200,55},{1600,65}};
+static const Note reached[]={{900,90},{1200,90},{1600,180}};
+#define MELODY(n,a,d) {n,a,sizeof(a)/sizeof((a)[0]),d}
+static Melody melodies[]={MELODY("INVAL",invalid,2),MELODY("FAULT",fault,4),MELODY("SAVE",save,10),MELODY("TARGET",reached,10)};
 typedef enum { PLAY_IDLE, PLAY_ACTIVE, PLAY_DONE, PLAY_TOUCH, PLAY_LIMIT,
     PLAY_LEASE, PLAY_TIMING, PLAY_ADC, PLAY_CLIPPED, PLAY_CURRENT, PLAY_BLOCKED } PlayResult;
 static volatile PlayResult play_result;
@@ -119,11 +118,11 @@ static PlayResult off_wait(unsigned ms)
     } while((uint32_t)(HAL_GetTick()-at)<ms);
     return PLAY_DONE;
 }
-static PlayResult play_note(unsigned f,unsigned ms)
+static PlayResult play_note(unsigned f,unsigned ms,unsigned drive_duty)
 {
     Beep_Stop();
     if(!f) return off_wait(ms);
-    if(!hw_ok || !duty || f<50U || f>3000U || !ms || ms>TONE_MAX_MS)
+    if(!hw_ok || !drive_duty || drive_duty>100U || f<50U || f>3000U || !ms || ms>TONE_MAX_MS)
         return PLAY_BLOCKED;
     if(!limits_clear()) return PLAY_LIMIT;
     if(Touch_IsPressed()) return PLAY_TOUCH;
@@ -135,8 +134,8 @@ static PlayResult play_note(unsigned f,unsigned ms)
     if(!limits_clear()) { MotorIO_Unlock(key); Beep_Stop(); return PLAY_LIMIT; }
     LL_TIM_SetAutoReload(TIM2,counts-1U);
     bipolar_blank=0;
-    if(duty<100U) {
-        bipolar_blank=counts-(counts*duty)/100U;
+    if(drive_duty<100U) {
+        bipolar_blank=counts-(counts*drive_duty)/100U;
         if(bipolar_blank<BIPOLAR_MIN_BLANK_COUNTS)
             bipolar_blank=BIPOLAR_MIN_BLANK_COUNTS;
         LL_TIM_OC_SetMode(TIM2,LL_TIM_CHANNEL_CH1,LL_TIM_OCMODE_PWM2);
@@ -202,7 +201,7 @@ static PlayResult play_note(unsigned f,unsigned ms)
     return PLAY_DONE;
 }
 
-static PlayResult play_sequence(const Note *notes,unsigned count)
+static PlayResult play_sequence(const Note *notes,unsigned count,unsigned drive_duty)
 {
     Beep_Stop();
     off_clip_count=0;
@@ -210,7 +209,7 @@ static PlayResult play_sequence(const Note *notes,unsigned count)
     PlayResult r=off_wait(250);
     if(r!=PLAY_DONE) return r;
     for(unsigned i=0;i<count;i++) {
-        r=play_note(notes[i].hz,notes[i].ms);
+        r=play_note(notes[i].hz,notes[i].ms,drive_duty);
         if(r!=PLAY_DONE) return r;
         if(i+1<count) {
             r=off_wait(30);
@@ -368,14 +367,14 @@ static int hit(uint16_t x,uint16_t y)
     }
     return -1;
 }
-static void duty_menu(void)
+static void edit_duty(unsigned *value,const char *heading)
 {
     char b[24];
     while(1){
         ILI9341_FillScreen(BLACK);
-        snprintf(b,sizeof b,"DUTY %u%%",duty);
+        snprintf(b,sizeof b,"DUTY %u%%",*value);
         ILI9341_DrawStringNoDMA(10,5,b,WHITE,BLACK);
-        ILI9341_DrawStringNoDMA(10,27,"EACH POLARITY",WHITE,BLACK);
+        ILI9341_DrawStringNoDMA(10,27,heading,WHITE,BLACK);
         tile(5,50,150,40,"- 1%",WHITE);tile(165,50,150,40,"+ 1%",WHITE);
         tile(5,100,150,40,"- 10%",WHITE);tile(165,100,150,40,"+ 10%",WHITE);
         tile(5,160,310,50,"DONE",GREEN);
@@ -386,7 +385,34 @@ static void duty_menu(void)
         int delta=0;
         if(y>=50 && y<90) delta=x<160?-1:1;
         if(y>=100 && y<140) delta=x<160?-10:10;
-        int d=(int)duty+delta; duty=d<1?1:d>100?100:(unsigned)d;
+        int d=(int)*value+delta; *value=d<1?1:d>100?100:(unsigned)d;
+    }
+}
+/* Shared entry to separately adjustable, RAM-only pure-tone and melody duties. */
+static void duty_menu(void)
+{
+    Beep_Stop();
+    for(;;) {
+        char b[24];
+        ILI9341_FillScreen(BLACK);
+        ILI9341_DrawStringNoDMA(10,5,"SELECT DUTY",WHITE,BLACK);
+        snprintf(b,sizeof b,"TONE %u%%",duty);
+        tile(5,35,150,42,b,WHITE);
+        for(unsigned j=0;j<MELODY_COUNT;j++) {
+            snprintf(b,sizeof b,"%s %u%%",melodies[j].name,melodies[j].duty);
+            unsigned slot=j+1U;
+            tile(5+(slot%2U)*160U,35+(slot/2U)*48U,150,42,b,GREEN);
+        }
+        tile(5,185,310,45,"DONE",GREEN);
+        uint16_t x,y;
+        while(!Touch_GetPoint(&x,&y)) HAL_Delay(10);
+        if(!wait_release(10000)) continue;
+        if(x>=5 && x<315 && y>=185 && y<230) return;
+        if(y<35 || y>=179 || (y-35U)%48U>=42U) continue;
+        if(!((x>=5 && x<155)||(x>=165 && x<315))) continue;
+        unsigned slot=(y-35U)/48U*2U+(x>=165);
+        if(slot==0) edit_duty(&duty,"PURE TONE");
+        else if(slot<=MELODY_COUNT) edit_duty(&melodies[slot-1].duty,melodies[slot-1].name);
     }
 }
 /* Separate stopped-only duration editor. Melody timing never uses tone_ds. */
@@ -443,7 +469,7 @@ void hmi_main(void)
         else if(i>=0 && i<TONE_COUNT+MELODY_COUNT){
             char playing[24];
             const Note *notes;
-            unsigned count;
+            unsigned count, drive_duty=duty;
             Note single;
             if(i<TONE_COUNT) {
                 single=(Note){hz[i],tone_ds*100U};
@@ -451,11 +477,11 @@ void hmi_main(void)
                 snprintf(playing,sizeof playing,"TEST %u HZ",hz[i]);
             } else {
                 const Melody *m=&melodies[i-TONE_COUNT];
-                notes=m->notes; count=m->count;
-                snprintf(playing,sizeof playing,"PLAY %s",m->name);
+                notes=m->notes; count=m->count; drive_duty=m->duty;
+                snprintf(playing,sizeof playing,"PLAY %s %u%%",m->name,drive_duty);
             }
             status=playing; draw();
-            PlayResult result=play_sequence(notes,count);
+            PlayResult result=play_sequence(notes,count,drive_duty);
             Beep_Stop();
             status=result_text(result);
             draw();
