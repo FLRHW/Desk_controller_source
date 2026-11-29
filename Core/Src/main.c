@@ -95,8 +95,7 @@ int main(void)
   MX_SPI1_Init();
   MX_USB_Device_Init();
   /* USER CODE BEGIN 2 */
-  Motor_Init();
-  Encoder_Init();
+
 
   /* USER CODE END 2 */
 
@@ -344,7 +343,7 @@ void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
-  Motor_EmergencyStop();
+  Beep_Stop();
   __disable_irq();
   while (1)
   {
