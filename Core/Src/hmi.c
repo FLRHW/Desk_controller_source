@@ -273,7 +273,7 @@ void hmi_main(void)
                 uint16_t raw;bool clipped;
                 if(Touch_IsPressed()) { Beep_Stop(); break; }
                 if(!MotorIO_ReadCurrent(&raw,&clipped) ||
-                   clipped || raw>660U){ fault=true;Beep_Stop();break; }
+                   clipped || raw>1982U){ fault=true;Beep_Stop();break; }
                 lease=HAL_GetTick();
             }
             Beep_Stop();
