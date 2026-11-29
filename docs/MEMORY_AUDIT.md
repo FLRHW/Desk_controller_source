@@ -10,8 +10,9 @@ Update2026-11-29: printable ASCII is now implemented in d05b2ec9; ASCII-checkpoi
 FLASH (9696 free), saving7388; RAM unchanged. All27 host suites and ARM link pass,
 hardware pending. USB explicitly retained. The tables and variants below remain
 historical audit measurements for ad4d07f1, not a new attribution of the ASCII image.
-Direct-tile checkpoint used53476 FLASH (10012 free); latest unit/value-layout
-delivery uses53700 FLASH (9788 free), RAM unchanged.
+Direct-tile checkpoint used53476 FLASH (10012 free); unit/value-layout checkpoint
+used53700 FLASH (9788 free); latest editor/Results/wake delivery uses53728 FLASH
+(9760 free), RAM unchanged.
 See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 
 ## Time travel

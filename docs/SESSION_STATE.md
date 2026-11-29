@@ -1,12 +1,61 @@
 # Current session state
 
 Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `bb57ba05c41188a634c6a025c8b1a3a98311eb76`.
+Implementation source commit: `026da339f20965170a16eadaf5b38b69abd73102`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent d6172517 recorded these nine refinements without firmware changes. Draft PR #3 targets
+tip. Parent fba6d24a collected UI-31..34 and clarified two-decimal scale display. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: unit/value styling and tile positions (2026-11-29)
+## Latest delivery: consistent editors, Results layout and saver wake (2026-11-29)
+
+User authorized UI-31..UI-34. All four are implemented and offline/ARM-tested;
+hardware validation remains pending.
+
+- Every numeric editor uses Values colour for its figure/empty underscore and
+  unit, including the initially selected value. All units follow with one font-cell
+  gap. Selected-input replacement behaviour still works; validation, current-height
+  and physical endpoint range rules are unchanged. Covers all15 SettingFields.
+- LIMIT SWITCHES now has LOWER: and UPPER:. Contact, mapping and live ACTIVE/CLEAR
+  values share x107. Reuse bounded tail clearing through x308, so ACTIVE->CLEAR
+  does not leave stale text. Labels Text, values Values; no switch logic change.
+- Results rows LOW:, HIGH:, Scale:, Active: use Text colour at x8. Value+unit/status
+  uses Values colour at x96; row tops38/70/102/134 (32-pixel pitch). Examples:
+  73 cm,118 cm,3624.78 cnt/cm,Calibrated. Scale retains two decimals, including
+  1000000.00 cnt/cm; storage and control precision unchanged. Alternative state
+  is Manual override, matching requested sentence case.
+- Results redraws after saver wake by consuming ui_menu_invalidated, preserving
+  draft/menu state and Back navigation. Ordinary outside touches do not repaint.
+  Audit found the same missing redraw in the draw-once height-calibration intro;
+  that screen is fixed too. Other idle-enabled modal loops already use repaint
+  invalidation; jogging/diagnostics/fault loops explicitly disable idle as before.
+  Wake contact is consumed; it cannot silently activate Back or Next/start teach.
+
+Results meaning: Low/High are taught physical endpoints, Scale is the learned
+encoder ratio (even when the active ratio is manually overridden). Active describes
+the draft scale source: Calibrated selects the learned ratio; Manual override
+selects a manually entered ratio. Settings Save applies the draft. Set current
+height changes the coordinate reference, not this scale-source row. Restore cal
+selects the learned ratio in the draft; saving a changed ratio invalidates height.
+No calibration still shows NO HEIGHT CALIBRATION.
+
+All30 host suites pass. New test_results_wake.py checks all15 numeric editors in
+initial/cleared/typed states, unit spacing/colours, colons/x107, exact Results
+text/two-decimal precision/maximum width/row pitch/colours/both provenance states.
+It also checks two consecutive wake cycles for Results and calibration intro in
+both themes and all four savers, including wake touches over Back/Next, invalid
+background touches (no extra redraw), no unintended teach/navigation/motor output,
+no flash writes and valid Back/Save navigation afterward. Existing motor, current,
+lease, release, fault-reset, NVM, preset and height-calibration regressions pass.
+
+Real Cortex-M4 ARM build/link passes: FLASH53728/63488B,9760 free (84.63% used),
+28B larger than the previous image. Linker RAM21728/32768 unchanged,11040 free.
+ARM_BUILD_REPORT.json references this source. No NVM version/layout, saved settings,
+pins/clocks/USB or motor algorithms changed. No CI run or hardware programming here.
+The user's apparent frozen-saver observation is consistent with the verified old
+missing redraw; exact flashed SHA/MCU-lockup evidence was not supplied. This fix is
+offline-validated, not yet hardware-confirmed.
+
+## Previous delivery: unit/value styling and tile positions (bb57ba05)
 
 User authorized all nine collected refinements UI-22..UI-30. Implemented:
 
@@ -216,7 +265,7 @@ scope/feature decisions and validation; the audit itself changed no firmware.
 
 ## Remaining project backlog and limitations
 
-UI-17/18/19, direct tile UI-21 and UI-22..30 are implemented/offline-tested, hardware pending.
+UI-17/18/19, direct tile UI-21 and UI-22..34 are implemented/offline-tested, hardware pending.
 UI-20 is a Restore cal explanation/review. See BACKLOG.md for exact scope. Long-term unimplemented work: envelope Points 1/2 timing/interpolation
 (await user current-shape measurements), timed/no-encoder mode/calibration, motor
 sounds, additional current-limit-specific UI policy, TVS/relay/diode hardware work.
@@ -232,11 +281,21 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is9788B in measured build; check
+  requires height confirmation. Code headroom is9760B in measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 
 ## Next bench steps
+
+First verify UI-31..34 on hardware: initial/edited numbers and close units all in
+Values colour; LIMIT SWITCHES colons/common x107; Results exact case, two decimals,
+regular row pitch/common x96. In Results and height-calibration intro, allow the
+saver to start, touch Back/Next positions to wake: the same menu must reappear
+without acting on wake contact. Repeat twice, then explicitly navigate Back. Check
+both themes and all saver types, unchanged stored settings and normal motion.
+Record the exact flashed SHA and observations.
+
+Earlier checks remain applicable:
 
 First verify UI-22..30: close units in all three preset editors, no123 in any colour
 picker, complete saver time aligned with Type, unit/status colours with distinct
@@ -262,44 +321,3 @@ Earlier checks still applicable:
    current cutoff/reset health gates, taught calibration/reboot, software-limit
    deceleration/ramp/proportional timeout, live text and saver animations. Record
    exact flashed SHA and actual observations in both handover documents.
-
-## Collected next-update refinements (2026-11-29; UI-31..33, not implemented)
-
-User requested the following after the UI-22..30 delivery. Firmware source remains
-bb57ba05c41188a634c6a025c8b1a3a98311eb76 (delivered at0654f98); this checkpoint
-records requests only, with no firmware/build/regression/CI or hardware changes.
-Exact flashed revision for these visual observations was not supplied.
-
-- UI-31: In every numeric-entry screen, draw both the entered figure and its unit in Values colour (including initially selected/replacement text); place the unit after a readable single-space gap. Cover M1/M2/M3, Screensaver time, Lower/Raise speed, Min/Max height and all other figure-entry screens, including scale/current/decel/ramp/runtime/current-height/teaching entry. Keep selected-input replacement semantics, validation and button feedback unchanged.
-- UI-32: Add missing colons: LOWER: and UPPER:, consistent with CONTACT: and MAPPING:. Align the left edge of CLEAR/ACTIVE with NORMAL/SWAPPED and the contact-behaviour values (currently x107). Preserve Text labels and Values-coloured results; no switch logic changes.
-- UI-33: Use LOW: 73 cm; HIGH: 118 cm; Scale: 3624.78 cnt/cm; Active: Calibrated (example values). Consistent row spacing, common left edge for figures/status, labels including colon in Text colour and figures/status/units in Values colour. Retain two-decimal counts/cm display (e.g. 3624.78), stored 0.01 precision and existing motor calculations; user clarified the integer example was a typo. Active can also show Manual override; preserve no-calibration notice. Explain learned-versus-active scale distinction.
-
-Results meaning verified against source: LOW/HIGH and Scale describe the saved
-two-point physical calibration, with Scale using learned_scale_centi, not necessarily
-the current manual counts_per_cm_centi. Active: Calibrated means the draft's
-scale_manual is false (learned scale selected); Active: Manual override means a
-manual scale was selected. Normal settings Save applies that draft to motor control.
-Changing current height alone changes the absolute position reference, not this
-scale-source badge. Restore cal copies the learned scale into the draft and clears
-scale_manual; a changed scale on Save still invalidates height. Without a valid
-learned calibration, Results shows NO HEIGHT CALIBRATION rather than either row.
-The reworked Scale row will retain its meaning as the learned calibration scale,
-including when Active shows Manual override. Its two-decimal display must not quantize
-the stored or active scale. Await implementation go-ahead for this collected set.
-
-## Screensaver wake bug in Calibration Results (2026-11-29; UI-34)
-
-User hardware observation: while Calibration Results was open the saver started;
-touching to return left the screen apparently frozen on the saver. Exact flashed
-revision not supplied. Source bb57ba05 confirms a missing repaint: Results draws
-once before its input loop; idle_poll returns from the saver with
-ui_menu_invalidated=true, next_tap returns false, but Results does not redraw.
-This explains a stale final animation frame after wake; a full MCU lockup has not
-been established. Do not classify other screen wake paths as hardware-validated.
-
-Fix is collected for the next update alongside UI-31..33, not implemented here.
-Restore Results on wake, consume wake contact, preserve Back/draft and do not
-reintroduce repaint on rejected touches. Review other draw-once modal loops and
-test repeated idle/wake, all saver types/both themes and navigation after waking.
-Firmware source remains bb57ba05c41188a634c6a025c8b1a3a98311eb76; this checkpoint is
-documentation only, no build/regression/CI or hardware programming performed.
