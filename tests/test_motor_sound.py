@@ -54,7 +54,7 @@ int main(void){
  for(unsigned event=0;event<4;++event){
   setup();adc_mode=1;MotorSound_Notify(event);MotorSound_Service(false);advance(1300,true);
   assert(starts==counts[event]&&!wave&&!MotorSound_Busy()&&!Motor_GetFault()&&restore_count==1);
-  assert(stats().completed[event]==1&&stats().off_clipped&&stats().active_samples);
+  assert(stats().completed[event]==1&&stats().off_clipped&&stats().active_samples&&stats().last_event==event&&stats().last_reason==MOTOR_SOUND_DONE&&stats().notes_started==counts[event]);
   for(unsigned j=0;j<starts;++j){assert(freqs[j]==f[event][j]&&durations[j]==ms[event][j]&&duties[j]==(event<2?4:10));if(j)assert(start_times[j]-ends[j-1]==30);}
   advance(2000,true);assert(starts==counts[event]&&stats().completed[event]==1);
  }
@@ -81,7 +81,7 @@ int main(void){
  setup();current_adc_raw=4095;current_adc_clipped=true;for(unsigned i=0;i<40;++i){Motor_Request(MOTOR_RAISE,50);advance(1,true);}assert(Motor_GetFault()==MOTOR_FAULT_SENSE);
  unsigned before=stats().requested[1];for(unsigned i=0;i<20;++i)Motor_Service();assert(stats().requested[1]==before);
  MotorSound_Notify(MOTOR_SOUND_FAULT);MotorSound_Service(false);advance(1000,true);assert(!starts&&!wave&&Motor_GetFault()==MOTOR_FAULT_SENSE&&!Motor_ResetFault());
- for(unsigned why=0;why<4;++why){setup();if(why==0)can_prepare=false;if(why==1)physical_limits=2;if(why==2)assert(Motor_SetHeight(0));if(why==3)assert(Motor_BeginTeach());MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!starts&&!wave&&!MotorSound_Busy());}
+ for(unsigned why=0;why<4;++why){setup();if(why==0)can_prepare=false;if(why==1)physical_limits=2;if(why==2)assert(Motor_SetHeight(0));if(why==3)assert(Motor_BeginTeach());MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!starts&&!wave&&!MotorSound_Busy());assert(stats().last_reason==(why==0?MOTOR_SOUND_HEIGHT_SAVE:why==1?MOTOR_SOUND_LIMIT_SWITCH:why==2?MOTOR_SOUND_HEIGHT_LIMIT:MOTOR_SOUND_TEACHING));}
  /* Encoder epoch loss cancels sound without zeroing counts or clearing its fault. */
  setup();MotorSound_Notify(MOTOR_SOUND_SAVED);start();Encoder_Init();advance(1,true);assert(!wave&&Motor_GetFault()==MOTOR_FAULT_ENCODER);
  setup();tick=UINT32_MAX-400;MotorSound_Notify(MOTOR_SOUND_TARGET);MotorSound_Service(false);advance(1300,true);assert(stats().completed[3]==1&&!Motor_GetFault());

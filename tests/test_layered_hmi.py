@@ -11,7 +11,7 @@ static bool pressed(void){uint16_t x,y;return point(&x,&y);}
 static void label(const char *s){
  if(!strcmp(s,"SETTINGS"))++headers;
  if(!strcmp(s,"NOT IMPLEMENTED"))++not_implemented;
- if(!strcmp(s,"NOTIFICATIONS ENABLED"))++sounds_enabled;
+ if(!strcmp(s,"Event:"))++sounds_enabled;
  if(strchr(s,'*'))++stars;
  assert(strcmp(s,"1/1"));
  if(retry_save&&!strcmp(s,"FLASH SAVE FAILED"))fail_after=-1;

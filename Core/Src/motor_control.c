@@ -630,7 +630,9 @@ void MotorSound_ReadStatus(MotorSoundStatus *out)
 }
 void MotorSound_Cancel(void)
 {
-    uint32_t key=MotorIO_Lock();sound_pending=0;
+    uint32_t key=MotorIO_Lock();
+    if(sound_owned || sound_pending)sound_stats.last_reason=MOTOR_SOUND_STOPPED;
+    sound_pending=0;
     if(sound_owned && (sound_phase!=SOUND_CLEANUP || sound_completed)) {
         MotorIO_Off();sound_off_at=MotorIO_Millis();
         sound_phase=SOUND_CLEANUP;sound_completed=false;++sound_stats.cancelled;
@@ -645,66 +647,81 @@ void MotorSound_Notify(MotorSoundEvent event)
 {
     if((unsigned)event>=MOTOR_SOUND_COUNT)return;
     uint32_t key=MotorIO_Lock();++sound_stats.requested[event];
-    /* Every current latched fault implies unsafe or unverified excitation.
-       Never clear its latch or reuse the motor as a fault annunciator. */
-    if(!sound_prepare || !MotorIO_SoundAvailable() || fault!=MOTOR_FAULT_NONE ||
-       requested!=MOTOR_STOP || active!=MOTOR_STOP || teaching ||
-       sound_owned || sound_pending) ++sound_stats.suppressed;
-    else {sound_pending=(unsigned)event+1U;}
+    sound_stats.last_event=event;
+    /* All current latched faults are unsafe/unverified excitation conditions. */
+    MotorSoundReason why=!sound_prepare || !MotorIO_SoundAvailable()?MOTOR_SOUND_NOT_READY:
+        fault!=MOTOR_FAULT_NONE?MOTOR_SOUND_LATCHED_FAULT:
+        requested!=MOTOR_STOP || active!=MOTOR_STOP?MOTOR_SOUND_MOTOR_BUSY:
+        teaching?MOTOR_SOUND_TEACHING:
+        sound_owned || sound_pending?MOTOR_SOUND_BUSY:MOTOR_SOUND_QUEUED;
+    sound_stats.last_reason=why;
+    if(why!=MOTOR_SOUND_QUEUED)++sound_stats.suppressed;
+    else sound_pending=(unsigned)event+1U;
     MotorIO_Unlock(key);
 }
-static bool sound_safe(EncoderSnapshot *encoder)
+static MotorSoundReason sound_blocked(EncoderSnapshot *encoder)
 {
     Encoder_Read(encoder);
-    return initialized && supervised && current_ready && fault==MOTOR_FAULT_NONE &&
-        requested==MOTOR_STOP && active==MOTOR_STOP && !teaching &&
-        encoder->ready && !encoder->fault && !held_limits(MotorIO_Millis()) &&
-        (!height_valid || (encoder->epoch==reference_epoch &&
-                           encoder->counts>low_count && encoder->counts<high_count));
+    if(!initialized || !supervised || !current_ready)return MOTOR_SOUND_NOT_READY;
+    if(fault!=MOTOR_FAULT_NONE)return MOTOR_SOUND_LATCHED_FAULT;
+    if(requested!=MOTOR_STOP || active!=MOTOR_STOP)return MOTOR_SOUND_MOTOR_BUSY;
+    if(teaching)return MOTOR_SOUND_TEACHING;
+    if(!encoder->ready || encoder->fault || (height_valid && encoder->epoch!=reference_epoch))return MOTOR_SOUND_ENCODER;
+    if(held_limits(MotorIO_Millis()))return MOTOR_SOUND_LIMIT_SWITCH;
+    if(height_valid && (encoder->counts<=low_count || encoder->counts>=high_count))return MOTOR_SOUND_HEIGHT_LIMIT;
+    return MOTOR_SOUND_IDLE;
 }
 void MotorSound_Service(bool touch_pressed)
 {
     uint32_t key=MotorIO_Lock();
-    if(touch_pressed){MotorSound_Cancel();MotorIO_Unlock(key);return;}
+    if(touch_pressed){
+        bool busy=MotorSound_Busy();MotorSound_Cancel();
+        if(busy)sound_stats.last_reason=MOTOR_SOUND_TOUCH;
+        MotorIO_Unlock(key);return;
+    }
     uint32_t now=MotorIO_Millis();
     if(sound_owned) {
         if(sound_phase!=SOUND_CLEANUP && (uint32_t)(now-sound_lease)>=MOTOR_COMMAND_LEASE_MS)
-            trip(MOTOR_FAULT_TIMEOUT,now);
+            {trip(MOTOR_FAULT_TIMEOUT,now);sound_stats.last_reason=MOTOR_SOUND_LEASE;}
         else sound_lease=now;
         MotorIO_Unlock(key);return;
     }
     unsigned pending=sound_pending;
     if(!pending){MotorIO_Unlock(key);return;}
     EncoderSnapshot encoder;
-    bool safe=sound_safe(&encoder);
+    MotorSoundReason blocked=sound_blocked(&encoder);
     MotorIO_Unlock(key);
-    if(!safe || !sound_prepare()) {
-        key=MotorIO_Lock();sound_pending=0;++sound_stats.suppressed;MotorIO_Unlock(key);return;
+    if(blocked!=MOTOR_SOUND_IDLE || !sound_prepare()) {
+        key=MotorIO_Lock();sound_pending=0;++sound_stats.suppressed;
+        sound_stats.last_reason=blocked!=MOTOR_SOUND_IDLE?blocked:MOTOR_SOUND_HEIGHT_SAVE;
+        MotorIO_Unlock(key);return;
     }
     /* Flash was stopped-only and completed before taking ownership. Recheck
        after it: interrupts may have stopped/invalidated the request meanwhile. */
     key=MotorIO_Lock();
-    if(sound_pending==pending && sound_safe(&encoder)) {
+    blocked=sound_blocked(&encoder);
+    if(sound_pending==pending && blocked==MOTOR_SOUND_IDLE) {
         sound_pending=0;sound_owned=true;sound_completed=false;sound_event=pending-1U;sound_note=0;
         sound_phase=SOUND_GUARD;sound_at=sound_lease=MotorIO_Millis();
         sound_epoch=encoder.epoch;sound_excess=false;sound_sum=sound_samples=0;
         MotorIO_Off();
-    } else {sound_pending=0;++sound_stats.suppressed;}
+    } else {sound_pending=0;++sound_stats.suppressed;sound_stats.last_reason=blocked!=MOTOR_SOUND_IDLE?blocked:MOTOR_SOUND_STOPPED;}
     MotorIO_Unlock(key);
 }
-static void sound_trip(MotorFault reason,uint32_t now)
+static void sound_trip(MotorFault reason,uint32_t now,MotorSoundReason why)
 {
     if(fault==MOTOR_FAULT_NONE)trip(reason,now);
     else MotorSound_Cancel(); /* Never overwrite an emergency/earlier latch. */
+    sound_stats.last_reason=why;
 }
 bool MotorSound_Sampling(void){return sound_owned && sound_phase!=SOUND_CLEANUP;}
 void MotorSound_Sample(uint16_t raw,bool acquired_active)
 {
     uint32_t key=MotorIO_Lock(),now=MotorIO_Millis();
-    if(raw>4095U)sound_trip(MOTOR_FAULT_SENSE,now);
+    if(raw>4095U)sound_trip(MOTOR_FAULT_SENSE,now,MOTOR_SOUND_ADC_ERROR);
     else if(acquired_active) {
         ++sound_stats.active_samples;
-        if(raw>=4090U)sound_trip(MOTOR_FAULT_SENSE,now);
+        if(raw>=4090U)sound_trip(MOTOR_FAULT_SENSE,now,MOTOR_SOUND_ACTIVE_CLIP);
         else {
             if(sound_samples==32){sound_samples=0;sound_sum=0;}
             sound_sum+=raw;++sound_samples;
@@ -717,7 +734,7 @@ void MotorSound_Sample(uint16_t raw,bool acquired_active)
             if(mA>limit) {
                 if(!sound_excess){sound_excess=true;sound_over_at=now;}
                 if(mA>=limit*2U || (uint32_t)(now-sound_over_at)>=MOTOR_OVERCURRENT_MS)
-                    sound_trip(MOTOR_FAULT_CURRENT,now);
+                    sound_trip(MOTOR_FAULT_CURRENT,now,MOTOR_SOUND_CURRENT_LIMIT);
             } else sound_excess=false;
         }
 
@@ -733,12 +750,12 @@ static void sound_tick(uint32_t now)
     if(sound_phase==SOUND_CLEANUP) {
         uint16_t raw;bool active;sample=MotorIO_CurrentPoll(&raw,&active,false);
         if(sample==1)MotorSound_Sample(raw,active);
-        if(sample<0){sound_trip(MOTOR_FAULT_SENSE,now);sample=2;}
-    } else if(!MotorIO_SoundSampleStart())sound_trip(MOTOR_FAULT_SENSE,now);
+        if(sample<0){sound_trip(MOTOR_FAULT_SENSE,now,MOTOR_SOUND_ADC_ERROR);sample=2;}
+    } else if(!MotorIO_SoundSampleStart())sound_trip(MOTOR_FAULT_SENSE,now,MOTOR_SOUND_ADC_ERROR);
     if(sound_phase==SOUND_CLEANUP) {
         if(sample==0)return;
         MotorIO_SoundRestore();
-        if(sound_completed && fault==MOTOR_FAULT_NONE)++sound_stats.completed[sound_event];
+        if(sound_completed && fault==MOTOR_FAULT_NONE){++sound_stats.completed[sound_event];sound_stats.last_event=(MotorSoundEvent)sound_event;sound_stats.last_reason=MOTOR_SOUND_DONE;}
         sound_completed=false;sound_owned=false;sound_phase=SOUND_IDLE;
         /* A newly accepted motion command has not owned the service clock
            during audio. Begin its ordinary lease at this stopped handoff. */
@@ -746,19 +763,20 @@ static void sound_tick(uint32_t now)
         sound_guard=true;return;
     }
     EncoderSnapshot encoder;
-    if(!sound_safe(&encoder) || encoder.epoch!=sound_epoch) {
+    MotorSoundReason blocked=sound_blocked(&encoder);
+    if(blocked!=MOTOR_SOUND_IDLE || encoder.epoch!=sound_epoch) {
         if(!encoder.ready || encoder.fault || encoder.epoch!=sound_epoch)
-            sound_trip(MOTOR_FAULT_ENCODER,now);
-        else MotorSound_Cancel();
+            sound_trip(MOTOR_FAULT_ENCODER,now,MOTOR_SOUND_ENCODER);
+        else {MotorSound_Cancel();sound_stats.last_reason=blocked;}
         return;
     }
     if((uint32_t)(now-sound_lease)>=MOTOR_COMMAND_LEASE_MS) {
-        sound_trip(MOTOR_FAULT_TIMEOUT,now);return;
+        sound_trip(MOTOR_FAULT_TIMEOUT,now,MOTOR_SOUND_LEASE);return;
     }
     if(sound_phase==SOUND_RUN) {
         unsigned result=MotorIO_SoundResult();
         if(result==2 || (uint32_t)(now-sound_started)>=sound_notes[sound_event][sound_note].ms+22U) {
-            sound_trip(MOTOR_FAULT_TIMEOUT,now);return;
+            sound_trip(MOTOR_FAULT_TIMEOUT,now,MOTOR_SOUND_TIMING);return;
         }
         if(result==3){MotorSound_Cancel();return;}
         if(result==1) {
@@ -777,7 +795,7 @@ static void sound_tick(uint32_t now)
         const SoundNote *note=&sound_notes[sound_event][sound_note];
         MotorIO_SoundStart(note->hz,note->ms,sound_duties[sound_event]);
         sound_started=now;sound_sum=sound_samples=0;sound_excess=false;
-        sound_phase=SOUND_RUN;
+        sound_phase=SOUND_RUN;++sound_stats.notes_started;sound_stats.last_reason=MOTOR_SOUND_PLAYING;
     }
 }
 
@@ -789,5 +807,5 @@ static bool sound_motion_guard(uint32_t now)
 static void sound_reset(void)
 {
     sound_owned=false;sound_completed=false;sound_pending=0;sound_phase=SOUND_IDLE;sound_prepare=NULL;
-    sound_guard=false;sound_stats=(MotorSoundStatus){0};
+    sound_guard=false;sound_stats=(MotorSoundStatus){.last_event=MOTOR_SOUND_COUNT};
 }

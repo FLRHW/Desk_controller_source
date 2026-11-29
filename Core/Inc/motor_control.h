@@ -87,8 +87,20 @@ MotorFault Motor_GetFault(void);
 /* Production notifications use the existing motor, never a separate output. */
 typedef enum { MOTOR_SOUND_INVALID, MOTOR_SOUND_FAULT, MOTOR_SOUND_SAVED,
                MOTOR_SOUND_TARGET, MOTOR_SOUND_COUNT } MotorSoundEvent;
+typedef enum {
+    MOTOR_SOUND_IDLE, MOTOR_SOUND_QUEUED, MOTOR_SOUND_PLAYING, MOTOR_SOUND_DONE,
+    MOTOR_SOUND_TOUCH, MOTOR_SOUND_STOPPED, MOTOR_SOUND_NOT_READY,
+    MOTOR_SOUND_LATCHED_FAULT, MOTOR_SOUND_MOTOR_BUSY, MOTOR_SOUND_TEACHING,
+    MOTOR_SOUND_LIMIT_SWITCH, MOTOR_SOUND_HEIGHT_LIMIT, MOTOR_SOUND_ENCODER,
+    MOTOR_SOUND_HEIGHT_SAVE, MOTOR_SOUND_ADC_ERROR, MOTOR_SOUND_ACTIVE_CLIP,
+    MOTOR_SOUND_CURRENT_LIMIT, MOTOR_SOUND_TIMING, MOTOR_SOUND_LEASE,
+    MOTOR_SOUND_BUSY
+} MotorSoundReason;
 typedef struct {
     uint32_t requested[4], completed[4], suppressed, cancelled, off_clipped, active_samples;
+    MotorSoundEvent last_event;
+    MotorSoundReason last_reason;
+    uint32_t notes_started;
     bool busy, driving;
 } MotorSoundStatus;
 void MotorSound_Init(bool (*prepare_height)(void));
