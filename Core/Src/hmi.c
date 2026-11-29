@@ -8,7 +8,7 @@
 #include <stdio.h>
 
 static const unsigned hz[]={50,65,80,100,130,160,200,250,320,400,500,650,800,900,1200,1600,2200,3000};
-enum { TONE_COUNT=18, MELODY_COUNT=6, DUTY_TILE=24, STOP_TILE=25 };
+enum { TONE_COUNT=18, MELODY_COUNT=6, DUTY_TILE=24, DURATION_TILE=25, STOP_TILE=26 };
 typedef struct { uint16_t hz, ms; } Note;
 typedef struct { const char *name; const Note *notes; unsigned count; } Melody;
 /* Original short, monophonic notification motifs; zero Hz is a rest. */
@@ -31,6 +31,9 @@ static volatile uint32_t started, lease, bipolar_blank;
 #define BIPOLAR_MIN_BLANK_COUNTS 3000U /* 20 us at 150 MHz */
 static bool hw_ok, timer_ready;
 static unsigned duty=10;
+/* Pure-tone duration in tenths of a second; RAM-only, default 1.0 s. */
+static unsigned tone_ds=10;
+#define TONE_MAX_MS 10000U
 static DeviceSettings settings;
 static TouchCalibration saved_cal;
 static bool have_saved_cal;
@@ -113,7 +116,7 @@ static PlayResult play_note(unsigned f,unsigned ms)
 {
     Beep_Stop();
     if(!f) return off_wait(ms);
-    if(!hw_ok || !duty || f<50U || f>3000U || !ms || ms>1000U)
+    if(!hw_ok || !duty || f<50U || f>3000U || !ms || ms>TONE_MAX_MS)
         return PLAY_BLOCKED;
     if(!limits_clear()) return PLAY_LIMIT;
     if(Touch_IsPressed()) return PLAY_TOUCH;
@@ -316,15 +319,21 @@ static void draw(void)
              i<TONE_COUNT ? WHITE : GREEN);
     }
     snprintf(b,sizeof b,"DUTY %u%%",duty);
-    tile(1,195,158,40,b,WHITE);
-    tile(161,195,158,40,"STOP",RED);
+    tile(1,195,118,40,b,WHITE);
+    snprintf(b,sizeof b,"TIME %u.%us",tone_ds/10U,tone_ds%10U);
+    tile(120,195,119,40,b,WHITE);
+    tile(240,195,79,40,"STOP",RED);
 }
 static int hit(uint16_t x,uint16_t y)
 {
     if(x>=320 || y>=240) return -1;
     if(y>=24 && y<192 && x%80U>0 && x%80U<79 && (y-24U)%28U<27)
         return (int)((y-24U)/28U*4U+x/80U);
-    if(y>=195 && y<235) return x<159?DUTY_TILE:x>=161?STOP_TILE:-1;
+    if(y>=195 && y<235) {
+        if(x>=1 && x<119) return DUTY_TILE;
+        if(x>=120 && x<239) return DURATION_TILE;
+        if(x>=240 && x<319) return STOP_TILE;
+    }
     return -1;
 }
 static void duty_menu(void)
@@ -348,6 +357,34 @@ static void duty_menu(void)
         int d=(int)duty+delta; duty=d<1?1:d>100?100:(unsigned)d;
     }
 }
+/* Separate stopped-only duration editor. Melody timing never uses tone_ds. */
+static void duration_menu(void)
+{
+    char b[24];
+    Beep_Stop();
+    while(1) {
+        ILI9341_FillScreen(BLACK);
+        ILI9341_DrawStringNoDMA(10,5,"PURE TONE DURATION",WHITE,BLACK);
+        snprintf(b,sizeof b,"%u.%u s (0.1-10.0)",tone_ds/10U,tone_ds%10U);
+        ILI9341_DrawStringNoDMA(10,29,b,GREEN,BLACK);
+        tile(5,60,150,40,"- 0.1 s",WHITE);
+        tile(165,60,150,40,"+ 0.1 s",WHITE);
+        tile(5,110,150,40,"- 1.0 s",WHITE);
+        tile(165,110,150,40,"+ 1.0 s",WHITE);
+        tile(5,170,310,50,"DONE",GREEN);
+        uint16_t x,y;
+        while(!Touch_GetPoint(&x,&y)) HAL_Delay(10);
+        if(!wait_release(10000)) continue;
+        if(x>=5 && x<315 && y>=170 && y<220) return;
+        int step=0;
+        if(y>=60 && y<100) step=1;
+        else if(y>=110 && y<150) step=10;
+        if(x>=5 && x<155) step=-step;
+        else if(!(x>=165 && x<315)) step=0;
+        int next=(int)tone_ds+step;
+        tone_ds=next<1?1U:next>100?100U:(unsigned)next;
+    }
+}
 void hmi_main(void)
 {
     Beep_Stop();
@@ -369,6 +406,7 @@ void hmi_main(void)
         int i=hit(x,y);
         if(!wait_release(10000)) continue;
         if(i==DUTY_TILE){ duty_menu();status="READY";draw(); }
+        else if(i==DURATION_TILE){ duration_menu();status="READY";draw(); }
         else if(i==STOP_TILE){ Beep_Stop();status="STOPPED";draw(); }
         else if(i>=0 && i<TONE_COUNT+MELODY_COUNT){
             char playing[24];
@@ -376,7 +414,7 @@ void hmi_main(void)
             unsigned count;
             Note single;
             if(i<TONE_COUNT) {
-                single=(Note){hz[i],1000};
+                single=(Note){hz[i],tone_ds*100U};
                 notes=&single; count=1;
                 snprintf(playing,sizeof playing,"TEST %u HZ",hz[i]);
             } else {
