@@ -90,7 +90,7 @@ void MotorIO_PWM(unsigned percent)
    mirror Touch.ioc; no interrupt/DMA resource is shared with the display. */
 static bool current_adc_ready;
 
-bool MotorIO_CurrentInit(void)
+static bool current_init(bool single)
 {
     current_adc_ready = false;
     if (SystemCoreClock != 150000000U) return false;
@@ -111,7 +111,7 @@ bool MotorIO_CurrentInit(void)
     LL_ADC_REG_SetTriggerSource(ADC1, LL_ADC_REG_TRIG_SOFTWARE);
     LL_ADC_REG_SetSequencerLength(ADC1, LL_ADC_REG_SEQ_SCAN_DISABLE);
     LL_ADC_REG_SetSequencerRanks(ADC1, LL_ADC_REG_RANK_1, LL_ADC_CHANNEL_1);
-    LL_ADC_REG_SetContinuousMode(ADC1, LL_ADC_REG_CONV_CONTINUOUS);
+    LL_ADC_REG_SetContinuousMode(ADC1, single ? LL_ADC_REG_CONV_SINGLE : LL_ADC_REG_CONV_CONTINUOUS);
     LL_ADC_REG_SetOverrun(ADC1, LL_ADC_REG_OVR_DATA_OVERWRITTEN);
     LL_ADC_StartCalibration(ADC1, LL_ADC_SINGLE_ENDED);
     uint32_t start = HAL_GetTick();
@@ -123,8 +123,34 @@ bool MotorIO_CurrentInit(void)
     start = HAL_GetTick();
     while (!LL_ADC_IsActiveFlag_ADRDY(ADC1))
         if ((uint32_t)(HAL_GetTick() - start) >= 2U) return false;
-    LL_ADC_REG_StartConversion(ADC1);
+    if (!single) LL_ADC_REG_StartConversion(ADC1);
     current_adc_ready = true;
+    return true;
+}
+
+bool MotorIO_CurrentInit(void) { return current_init(false); }
+bool MotorIO_CurrentInitSingle(void) { return current_init(true); }
+
+/* Single conversion: tag at trigger with interrupts masked. A conversion
+   crossing a stop is conservatively active, never discarded as off-state. */
+bool MotorIO_ReadCurrentSample(bool (*is_active)(void), uint16_t *raw, bool *active)
+{
+    if (!current_adc_ready || !is_active || !raw || !active) return false;
+    uint32_t key = MotorIO_Lock();
+    if (LL_ADC_REG_IsConversionOngoing(ADC1)) {
+        MotorIO_Unlock(key);
+        return false;
+    }
+    LL_ADC_ClearFlag_EOC(ADC1);
+    LL_ADC_ClearFlag_EOS(ADC1);
+    LL_ADC_ClearFlag_OVR(ADC1);
+    *active = is_active();
+    LL_ADC_REG_StartConversion(ADC1);
+    MotorIO_Unlock(key);
+    uint32_t at = HAL_GetTick();
+    while (!LL_ADC_IsActiveFlag_EOC(ADC1))
+        if ((uint32_t)(HAL_GetTick()-at)>=2U) return false;
+    *raw = LL_ADC_REG_ReadConversionData12(ADC1);
     return true;
 }
 
