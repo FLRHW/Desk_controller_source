@@ -1587,7 +1587,7 @@ static void sound_status(void)
     static const char *events[]={"Invalid","Fault","Save","Target","None"};
     static const char *reasons[]={"NO EVENT","QUEUED","PLAYING","DONE","TOUCH STOP",
         "STOPPED","NOT READY","FAULT LATCHED","MOTOR BUSY","TEACHING",
-        "LIMIT SWITCH","HEIGHT LIMIT","ENCODER","HEIGHT SAVE","ADC ERROR",
+        "LIMIT SWITCH","ENCODER","HEIGHT SAVE","ADC ERROR",
         "ACTIVE CLIP","CURRENT LIMIT","TIMER LATE","UI LEASE","SOUND BUSY"};
     Motor_Stop();
     bool redraw=true;

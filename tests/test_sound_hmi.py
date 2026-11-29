@@ -46,15 +46,15 @@ int main(void){
   if(mode==2)assert(!status().requested[3]&&!starts);
   if(mode==3)assert(status().requested[1]==1&&!status().completed[1]&&!starts&&Motor_GetFault()==MOTOR_FAULT_SENSE);
  }
- /* Reproduce the user's Min=M1 case, including the visible reason. */
+ /* User-approved policy: notifications at Min=M1; translation limits stay. */
  cfg.min_cm=74;cfg.memory_cm[0]=74;cfg.saved_height_centi_cm=7400;assert(TouchCal_SaveSettings(&cal,&cfg));
- reset(5400);diag_event="Invalid";diag_result="HEIGHT LIMIT";diag_done=diag_notes=0;
+ reset(5400);diag_event="Invalid";diag_result="DONE";diag_done=1;diag_notes=2;
  editor();key(7);key(8);key(2);key(11);next_at=3100;key(12);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(40,217);tap(40,217);run();
- assert(diag_hits==1&&!starts&&!Motor_GetFault()&&status().last_reason==MOTOR_SOUND_HEIGHT_LIMIT);
+ assert(diag_hits==1&&starts==2&&!Motor_GetFault()&&status().last_reason==MOTOR_SOUND_DONE);
  cfg.saved_height_centi_cm=7500;assert(TouchCal_SaveSettings(&cal,&cfg));
- reset(3500);simulate=true;diag_event="Target";diag_result="HEIGHT LIMIT";diag_done=diag_notes=0;
+ reset(3500);simulate=true;diag_event="Target";diag_result="DONE";diag_done=1;diag_notes=3;
  tap(40,190);next_at=1400;tap(20,20);tap(240,64);tap(240,140);tap(40,217);tap(40,217);tap(40,217);run();
- assert(diag_hits==1&&!starts&&!Motor_GetFault()&&status().requested[3]==1);
+ assert(diag_hits==1&&starts==3&&!Motor_GetFault()&&status().requested[3]==1&&status().completed[3]==1);
  /* A strictly interior target still plays, then survives status-screen wake. */
  cfg.memory_cm[0]=75;cfg.saved_height_centi_cm=7600;cfg.saver_seconds=10;assert(TouchCal_SaveSettings(&cal,&cfg));
  reset(15600);simulate=true;diag_event="Target";diag_result="DONE";diag_done=1;diag_notes=3;

@@ -668,7 +668,9 @@ static MotorSoundReason sound_blocked(EncoderSnapshot *encoder)
     if(teaching)return MOTOR_SOUND_TEACHING;
     if(!encoder->ready || encoder->fault || (height_valid && encoder->epoch!=reference_epoch))return MOTOR_SOUND_ENCODER;
     if(held_limits(MotorIO_Millis()))return MOTOR_SOUND_LIMIT_SWITCH;
-    if(height_valid && (encoder->counts<=low_count || encoder->counts>=high_count))return MOTOR_SOUND_HEIGHT_LIMIT;
+    /* Operating Min/Max constrain translation, not the accepted short bipolar
+       notifications. Keep physical end stops, reference epoch and all electrical
+       protection; encoder counts still track any observed movement. */
     return MOTOR_SOUND_IDLE;
 }
 void MotorSound_Service(bool touch_pressed)

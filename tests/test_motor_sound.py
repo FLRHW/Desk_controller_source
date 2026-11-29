@@ -81,7 +81,14 @@ int main(void){
  setup();current_adc_raw=4095;current_adc_clipped=true;for(unsigned i=0;i<40;++i){Motor_Request(MOTOR_RAISE,50);advance(1,true);}assert(Motor_GetFault()==MOTOR_FAULT_SENSE);
  unsigned before=stats().requested[1];for(unsigned i=0;i<20;++i)Motor_Service();assert(stats().requested[1]==before);
  MotorSound_Notify(MOTOR_SOUND_FAULT);MotorSound_Service(false);advance(1000,true);assert(!starts&&!wave&&Motor_GetFault()==MOTOR_FAULT_SENSE&&!Motor_ResetFault());
- for(unsigned why=0;why<4;++why){setup();if(why==0)can_prepare=false;if(why==1)physical_limits=2;if(why==2)assert(Motor_SetHeight(0));if(why==3)assert(Motor_BeginTeach());MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!starts&&!wave&&!MotorSound_Busy());assert(stats().last_reason==(why==0?MOTOR_SOUND_HEIGHT_SAVE:why==1?MOTOR_SOUND_LIMIT_SWITCH:why==2?MOTOR_SOUND_HEIGHT_LIMIT:MOTOR_SOUND_TEACHING));}
+ for(unsigned why=0;why<3;++why){setup();if(why==0)can_prepare=false;if(why==1)physical_limits=2;if(why==2)assert(Motor_BeginTeach());MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!starts&&!wave&&!MotorSound_Busy());assert(stats().last_reason==(why==0?MOTOR_SOUND_HEIGHT_SAVE:why==1?MOTOR_SOUND_LIMIT_SWITCH:MOTOR_SOUND_TEACHING));}
+ /* Operating endpoints allow notifications but still block outward travel. */
+ for(unsigned end=0;end<2;++end){
+  setup();assert(Motor_SetHeight(end?cfg.max_cm:cfg.min_cm));MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(900,true);
+  assert(stats().completed[2]==1&&starts==2&&!Motor_GetFault());
+  for(unsigned i=0;i<300;++i){Motor_Request(end?MOTOR_RAISE:MOTOR_LOWER,50);advance(1,true);}
+  assert(!motor_output&&!Motor_GetFault());
+ }
  /* Encoder epoch loss cancels sound without zeroing counts or clearing its fault. */
  setup();MotorSound_Notify(MOTOR_SOUND_SAVED);start();Encoder_Init();advance(1,true);assert(!wave&&Motor_GetFault()==MOTOR_FAULT_ENCODER);
  setup();tick=UINT32_MAX-400;MotorSound_Notify(MOTOR_SOUND_TARGET);MotorSound_Service(false);advance(1300,true);assert(stats().completed[3]==1&&!Motor_GetFault());
