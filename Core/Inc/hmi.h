@@ -15,4 +15,7 @@ void uDMA1_Channel3_IRQHandler(void);
 void uDMA1_Channel4_IRQHandler(void);
 
 
-#endif /* INC_HMI_H_ */
+void Beep_Stop(void);
+void Beep_Tick(void);
+void Beep_TimerIRQ(void);
+#endif
