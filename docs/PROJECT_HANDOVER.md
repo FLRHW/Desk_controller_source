@@ -508,3 +508,20 @@ learned calibration, Results shows NO HEIGHT CALIBRATION rather than either row.
 The reworked Scale row will retain its meaning as the learned calibration scale,
 including when Active shows Manual override. Its integer display must not quantize
 the stored or active scale. Await implementation go-ahead for this collected set.
+
+## Screensaver wake bug in Calibration Results (2026-11-29; UI-34)
+
+User hardware observation: while Calibration Results was open the saver started;
+touching to return left the screen apparently frozen on the saver. Exact flashed
+revision not supplied. Source bb57ba05 confirms a missing repaint: Results draws
+once before its input loop; idle_poll returns from the saver with
+ui_menu_invalidated=true, next_tap returns false, but Results does not redraw.
+This explains a stale final animation frame after wake; a full MCU lockup has not
+been established. Do not classify other screen wake paths as hardware-validated.
+
+Fix is collected for the next update alongside UI-31..33, not implemented here.
+Restore Results on wake, consume wake contact, preserve Back/draft and do not
+reintroduce repaint on rejected touches. Review other draw-once modal loops and
+test repeated idle/wake, all saver types/both themes and navigation after waking.
+Firmware source remains bb57ba05c41188a634c6a025c8b1a3a98311eb76; this checkpoint is
+documentation only, no build/regression/CI or hardware programming performed.
