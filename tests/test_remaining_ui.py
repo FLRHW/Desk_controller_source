@@ -42,12 +42,12 @@ int main(void){
  uint16_t raw[3][2];TouchCalibration cal;for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);assert(TouchCal_Build(&cal,raw,target));
  DeviceSettings cfg,loaded;Settings_Default(&cfg);Settings_Set(&cfg,SET_ENCODER_SCALE,100000000);assert(TouchCal_SaveSettings(&cal,&cfg));
  /* No page navigation, no action on the empty tile, numeric scale is in editor. */
- reset();overrides();tap(240,140);tap(60,64);tap(40,217);key(12);tap(260,217);run();assert(man_badges&&scale_editor);
+ reset();overrides();tap(240,140);tap(60,64);tap(260,217);key(12);tap(260,217);run();assert(man_badges&&scale_editor);
  assert(TouchCal_LoadSettings(&loaded)&&loaded.counts_per_cm_centi==100000000);
  assert(Settings_Teach(&cfg,0,180,180000000));assert(TouchCal_SaveSettings(&cal,&cfg));
  reset();overrides();tap(260,217);run();assert(cal_badges);
  /* Time travel picker and0 timeout persist, display OFF and retain numeric title. */
- reset();tap(20,20);tap(240,64);tap(60,140);tap(30,64);tap(60,64);tap(260,217);tap(30,140);key(7);key(13);key(11);tap(260,217);run();
+ reset();tap(20,20);tap(240,64);tap(60,140);tap(30,140);key(7);key(13);key(11);tap(260,217);run();
  assert(warp_seen&&time_title&&off_seen&&TouchCal_LoadSettings(&loaded)&&loaded.saver_seconds==0&&loaded.saver_type==0);
  /* Concise Colours title; root Cancel can leave existing settings alone. */
  reset();tap(20,20);tap(240,64);tap(60,64);tap(260,217);run();assert(colours_seen);

@@ -108,6 +108,10 @@ int main(void){
  reset_events();open_cal();jog(60);tap(40,217);tap(260,217);run_ui();
  assert(TouchCal_LoadSettings(&loaded)&&loaded.cal_valid&&loaded.learned_scale_centi==expected&&!loaded.height_saved);
  assert(!Motor_GetHeight(&height));
+ /* Physical endpoint entry remains0..180, independently of configured20..150. */
+ reset_events();open_cal();tap(260,217);number("0");tap(150,217);tap(40,217);tap(260,217);run_ui();
+ assert(entry_count==1&&teach_stage==1);
+ assert(TouchCal_LoadSettings(&loaded)&&loaded.cal_low_cm==20&&loaded.cal_high_cm==150&&!loaded.height_saved);
  /* The single combined diagnostic has Lower left / Raise right. */
  reset_events();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(60,64);
  jog(60);jog(240);tap(40,217);tap(260,217);run_ui();assert(saw_combined_test&&jog_calls);

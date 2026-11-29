@@ -22,7 +22,7 @@ static void glyph(uint16_t x,uint16_t y,const char *s){
   if(!strcmp(s,"NO CAL")){assert(x>=166&&y==67);++override_checks;}
  }
  if(view==4&&(!strcmp(s,"MOTOR TEST")||!strcmp(s,"FAULT / RESET"))){assert(y==54||y==130);++diagnostic_checks;}
- if(view==5){if(!strcmp(s,"CURRENT")){assert(x<154&&y==118);++envelope_checks;}if(!strcmp(s,"ENVELOPE")){assert(x<154&&y==143);++envelope_checks;}if(!strcmp(s,"MODE")){assert(x>=166&&y==130);++envelope_checks;}}
+ if(view==5){if(!strcmp(s,"CURRENT")){assert(x<154&&y==118);++envelope_checks;}if(!strcmp(s,"ENVELOPE")){assert(x<154&&y==143);++envelope_checks;}if(!strcmp(s,"MODE")){assert(x>=166&&y==118);++envelope_checks;}}
 }
 static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=menu_test=0;point_override=point;pressed_override=pressed;glyph_override=glyph;
  if(setjmp(stop)==0)hmi_main();
