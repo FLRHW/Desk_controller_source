@@ -84,5 +84,24 @@ bool Motor_ResetFault(void);
 void Motor_Tick1ms(uint32_t now);
 MotorState Motor_GetState(void);
 MotorFault Motor_GetFault(void);
+/* Production notifications use the existing motor, never a separate output. */
+typedef enum { MOTOR_SOUND_INVALID, MOTOR_SOUND_FAULT, MOTOR_SOUND_SAVED,
+               MOTOR_SOUND_TARGET, MOTOR_SOUND_COUNT } MotorSoundEvent;
+typedef struct {
+    uint32_t requested[4], completed[4], suppressed, cancelled, off_clipped, active_samples;
+    bool busy, driving;
+} MotorSoundStatus;
+void MotorSound_Init(bool (*prepare_height)(void));
+void MotorSound_Notify(MotorSoundEvent event);
+void MotorSound_Service(bool touch_pressed);
+void MotorSound_Cancel(void);
+bool MotorSound_Busy(void);
+bool MotorSound_Driving(void);
+void MotorSound_ReadStatus(MotorSoundStatus *status);
+/* Internal ADC IRQ bridge; each sample retains its trigger-time drive tag. */
+bool MotorSound_Sampling(void);
+void MotorSound_Sample(uint16_t raw, bool acquired_active);
+bool Motor_TakeTargetReached(void);
+
 #endif
 

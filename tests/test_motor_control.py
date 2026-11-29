@@ -21,6 +21,11 @@ extern unsigned irq_mask,apb,updates,init_calls;
 #define GPIOA (&ga)
 #define GPIOB (&gb)
 #define TIM2 (&tim)
+#define TIM2_IRQn 2
+static void NVIC_SetPriority(unsigned n,unsigned p){}
+static void NVIC_EnableIRQ(unsigned n){}
+static void NVIC_ClearPendingIRQ(unsigned n){}
+static void LL_TIM_DisableIT_UPDATE(TIM_TypeDef *t){}
 #define PWM_GPIO_Port GPIOA
 #define PWM_Pin (1U<<15)
 #define SEL0_GPIO_Port GPIOA
@@ -162,6 +167,6 @@ with tempfile.TemporaryDirectory() as tmp:
     exe=path/'motor'
     subprocess.run(['gcc','-std=gnu11','-O2','-Wall','-Wextra','-Wno-unused-parameter',
         '-I'+tmp,'-I'+str(root/'Core/Inc'),str(path/'test.c'),
-        str(root/'Core/Src/motor_control.c'),str(path/'motor_io.c'),'-o',str(exe)],check=True)
+        str(root/'Core/Src/motor_control.c'),str(root/'tests/sound_io_stub.c'),str(path/'motor_io.c'),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True,timeout=10)
 

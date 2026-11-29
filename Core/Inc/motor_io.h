@@ -12,5 +12,17 @@ void MotorIO_PWM(unsigned percent);
 uint32_t MotorIO_Millis(void);
 uint32_t MotorIO_Lock(void);
 void MotorIO_Unlock(uint32_t saved);
+/* IRQ-driven, bench-tested PWM2 bipolar waveform; no four-state drive. */
+bool MotorIO_SoundAvailable(void);
+void MotorIO_SoundDirection(void);
+void MotorIO_SoundStart(unsigned hz, unsigned ms, unsigned duty);
+unsigned MotorIO_SoundResult(void); /* 0 running,1 full cycles done,2 timing,3 stopped */
+void MotorIO_SoundRestore(void);
+void MotorIO_SoundIRQ(void);
+bool MotorIO_SoundSampleStart(void);
+void MotorIO_SoundADCIRQ(void);
+/* Individual acquisition-start-tagged conversion, never waits.
+ * 1 sample ready,0 pending,-1 error,2 idle (when start=false). */
+int MotorIO_CurrentPoll(uint16_t *raw, bool *active, bool start);
 #endif
 

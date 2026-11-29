@@ -220,7 +220,7 @@ def run_test(source=fixture):
                         '-Wno-pointer-to-int-cast', '-I'+tmp, '-I'+str(root/'Core/Inc'),
                         str(path/'fixture.c'), str(root/'Core/Src/touch_calibration.c'),
                         str(root/'Core/Src/hmi.c'), str(root/'Core/Src/device_settings.c'),
-                        str(root/'Core/Src/motor_control.c'), str(root/'Core/Src/encoder.c'),
+                        str(root/'Core/Src/motor_control.c'),str(root/'tests/sound_io_stub.c'), str(root/'Core/Src/encoder.c'),
                         '-Wl,--defsym=_touch_calibration_start=0x0800f800',
                         '-o', str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=15)

@@ -3,7 +3,7 @@ from test_touch_calibration import fixture, run_test
 extra=r'''
 typedef struct {unsigned at,x,y;} Event;
 static Event events[240]; static unsigned n,next_at,not_implemented,stars,headers;
-static bool retry_save;
+static bool retry_save;static unsigned sounds_enabled;
 static void tap(unsigned x,unsigned y){assert(n<240);events[n++]=(Event){next_at,x,y};next_at+=300;}
 static void reset(void){n=not_implemented=stars=headers=0;next_at=100;}
 static bool point(uint16_t *x,uint16_t *y){for(unsigned i=0;i<n;++i)if(tick>=events[i].at&&tick<events[i].at+90){*x=events[i].x;*y=events[i].y;return true;}return false;}
@@ -11,6 +11,7 @@ static bool pressed(void){uint16_t x,y;return point(&x,&y);}
 static void label(const char *s){
  if(!strcmp(s,"SETTINGS"))++headers;
  if(!strcmp(s,"NOT IMPLEMENTED"))++not_implemented;
+ if(!strcmp(s,"NOTIFICATIONS ENABLED"))++sounds_enabled;
  if(strchr(s,'*'))++stars;
  assert(strcmp(s,"1/1"));
  if(retry_save&&!strcmp(s,"FLASH SAVE FAILED"))fail_after=-1;
@@ -57,7 +58,7 @@ int main(void){
  /* Failed write retains the draft. Dismiss error and retry Save. */
  reset();envelope(0);number("4.3");tap(260,217);tap(40,217);tap(260,217);retry_save=true;fail_after=3;run();retry_save=false;assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==43&&locked);
  /* Results without calibration and Sounds have honest notices, with no writes. */
- reset();root();tap(240,140);tap(60,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(260,217);run();assert(not_implemented>=1);
+ reset();root();tap(240,140);tap(60,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(260,217);run();assert(sounds_enabled>=1);
  puts("PASS: real layered tiles/pages, all palettes/themes/savers, nested drafts/cancel/save/retry, direction-specific Point 3 and inert planned features");
 }
 '''

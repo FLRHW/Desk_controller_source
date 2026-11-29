@@ -1,5 +1,5 @@
 ADC1.ClockPrescaler=ADC_CLOCK_ASYNC_DIV1
-ADC1.ContinuousConvMode=ENABLE
+ADC1.ContinuousConvMode=DISABLE
 ADC1.DataAlign=ADC_DATAALIGN_RIGHT
 ADC1.ExternalTrigConv=ADC_SOFTWARE_START
 ADC1.IPParameters=ClockPrescaler,ContinuousConvMode,DataAlign,ExternalTrigConv,Resolution,SamplingTime-0#ChannelRegularConversion,Rank-0#ChannelRegularConversion,Channel-0#ChannelRegularConversion,NbrOfConversionFlag,Overrun
@@ -329,3 +329,5 @@ VP_USB_DEVICE_VS_USB_DEVICE_CDC_FS.Mode=CDC_FS
 VP_USB_DEVICE_VS_USB_DEVICE_CDC_FS.Signal=USB_DEVICE_VS_USB_DEVICE_CDC_FS
 board=custom
 
+NVIC.TIM2_IRQn=true\:1\:0\:false\:false\:true\:true\:true\:true
+NVIC.ADC1_2_IRQn=true\:2\:0\:false\:false\:true\:true\:true\:true

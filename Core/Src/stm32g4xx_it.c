@@ -26,6 +26,7 @@
 #include "ILI9341_driver.h"
 #include "shared.h"
 #include "motor_control.h"
+#include "motor_io.h"
 #include "encoder.h"
 /* USER CODE END Includes */
 
@@ -282,6 +283,7 @@ void USB_LP_IRQHandler(void)
 void TIM2_IRQHandler(void)
 {
   /* USER CODE BEGIN TIM2_IRQn 0 */
+  MotorIO_SoundIRQ();
 //	uTIM2_IRQHandler();
   /* USER CODE END TIM2_IRQn 0 */
   /* USER CODE BEGIN TIM2_IRQn 1 */
@@ -289,7 +291,18 @@ void TIM2_IRQHandler(void)
   /* USER CODE END TIM2_IRQn 1 */
 }
 
+/* ADC1 single-conversion chain for non-blocking sound supervision. */
+void ADC1_2_IRQHandler(void)
+{
+  /* USER CODE BEGIN ADC1_2_IRQn 0 */
+  MotorIO_SoundADCIRQ();
+  /* USER CODE END ADC1_2_IRQn 0 */
+  /* USER CODE BEGIN ADC1_2_IRQn 1 */
+  /* USER CODE END ADC1_2_IRQn 1 */
+}
+
 /* USER CODE BEGIN 1 */
 
 /* USER CODE END 1 */
+
 

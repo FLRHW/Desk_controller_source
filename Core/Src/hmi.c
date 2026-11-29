@@ -65,6 +65,13 @@ static void height_checkpoint_poll(void);
 static bool height_prepare_motion(void);
 static bool height_prepare_manual(MotorDirection direction, unsigned percent);
 static void draw_height(void);
+/* Cooperative sound servicing, without renewing ordinary motion leases.
+   Display/flash stalls are still bounded by the independent50-ms sound lease. */
+static void ui_delay(uint32_t ms)
+{
+    MotorSound_Service(Touch_IsPressed());
+    while(ms--){HAL_Delay(1);MotorSound_Service(Touch_IsPressed());}
+}
 static void draw_fault_reset(void)
 {
     const char *reason = Motor_GetFault()==MOTOR_FAULT_CURRENT ? "OVERCURRENT" :
@@ -267,7 +274,7 @@ static bool wait_release(uint32_t timeout_ms)
         if (pressed) ui_last_touch = HAL_GetTick();
         released = pressed ? 0 : released + 1;
         if (released >= 4) return true;
-        HAL_Delay(10);
+        ui_delay(10);
     }
     return false;
 }
@@ -310,7 +317,7 @@ static bool capture_target(unsigned step, uint16_t tx, uint16_t ty, uint16_t raw
             sx = sy = 0;
             min_x = min_y = 4095; max_x = max_y = 0;
         }
-        HAL_Delay(10);
+        ui_delay(10);
     }
     return false;
 }
@@ -327,6 +334,7 @@ static uint32_t height_quiet_at, height_attempt_at;
    silently restored as an exact height on reboot. */
 static bool height_store(int32_t height, bool saved, bool dirty)
 {
+    if(MotorSound_Driving())return false;
     MotorStatus status; Motor_ReadStatus(&status);
     if (status.command != MOTOR_STOP || status.direction != MOTOR_STOP || status.duty_percent) return false;
     DeviceSettings next = ui_settings;
@@ -368,6 +376,7 @@ static bool height_prepare_manual(MotorDirection direction, unsigned percent)
 
 static void height_checkpoint_poll(void)
 {
+    if(MotorSound_Busy()){height_observed=false;return;}
     MotorStatus status; Motor_ReadStatus(&status);
     uint32_t now = HAL_GetTick();
     if (status.command != MOTOR_STOP || status.direction != MOTOR_STOP || status.duty_percent) {
@@ -402,12 +411,12 @@ static bool calibrate_touch(void)
     for (unsigned i = 0; i < 5; ++i) {
         if (!capture_target(i, targets[i][0], targets[i][1], raw[i])) {
             message("TOUCH NOT CAPTURED", "PLEASE TRY AGAIN");
-            HAL_Delay(1500);
+            ui_delay(1500);
             return false;
         }
         if (i == 2 && !TouchCal_Build(&cal, raw, targets)) {
             message("CALIBRATION FAILED", "PLEASE TRY AGAIN");
-            HAL_Delay(1500);
+            ui_delay(1500);
             return false;
         }
         if (i >= 3) {
@@ -417,7 +426,7 @@ static bool calibrate_touch(void)
             int32_t dy = mapped ? (int32_t)y - targets[i][1] : 1000;
             if (dx * dx + dy * dy > 12 * 12) {
                 message("CHECK POINT MISSED", "PLEASE TRY AGAIN");
-                HAL_Delay(1500);
+                ui_delay(1500);
                 return false;
             }
         }
@@ -428,7 +437,7 @@ static bool calibrate_touch(void)
     ui_calibration = cal;
     if (!saved) {
         message("FLASH SAVE FAILED", "WORKS UNTIL RESET");
-        HAL_Delay(2500);
+        ui_delay(2500);
     }
     return true;
 }
@@ -541,20 +550,21 @@ static void run_screensaver(void)
             }
             ++frame;
         }
-        HAL_Delay(10);
+        ui_delay(10);
     }
     /* Consume the whole wake contact, even a long hold. */
-    while (Touch_IsPressed()) HAL_Delay(10);
+    while (Touch_IsPressed()) ui_delay(10);
     ui_last_touch = HAL_GetTick();
 }
 
 /* Return true when the caller must redraw its current screen after waking. */
 static bool idle_poll(void)
 {
+    MotorSound_Service(Touch_IsPressed());
     if (ui_idle_enabled) height_checkpoint_poll();
     uint32_t now = HAL_GetTick();
     if (Touch_IsPressed()) { ui_last_touch = now; return false; }
-    if (ui_idle_enabled && ui_settings.saver_seconds && Motor_GetState() == MOTOR_STOPPED && (uint32_t)(now - ui_last_touch) >= ui_settings.saver_seconds * 1000U) {
+    if (ui_idle_enabled && !MotorSound_Busy() && ui_settings.saver_seconds && Motor_GetState() == MOTOR_STOPPED && (uint32_t)(now - ui_last_touch) >= ui_settings.saver_seconds * 1000U) {
         run_screensaver();
         ui_menu_invalidated = true;
         return true;
@@ -579,7 +589,7 @@ static bool next_tap_timed(uint16_t *x, uint16_t *y, uint32_t timeout_ms)
                 first_x = sx; first_y = sy; stable = 1;
             } else ++stable;
         } else stable = 0;
-        HAL_Delay(10);
+        ui_delay(10);
     }
     bool moved = false;
     uint32_t start = HAL_GetTick();
@@ -594,7 +604,7 @@ static bool next_tap_timed(uint16_t *x, uint16_t *y, uint32_t timeout_ms)
         if (pressed) ui_last_touch = HAL_GetTick();
         released = pressed ? 0 : released + 1;
         if ((uint32_t)(HAL_GetTick() - start) > 10000) return false;
-        HAL_Delay(10);
+        ui_delay(10);
     }
     *x = first_x; *y = first_y;
     return !moved;
@@ -672,6 +682,7 @@ static bool edit_setting(DeviceSettings *draft, SettingField field)
                  (parsed >= draft->min_cm && parsed <= draft->max_cm)) &&
                 Settings_Set(draft, field, parsed)) return true;
             error = "VALUE OUT OF RANGE"; redraw = true;
+            MotorSound_Notify(MOTOR_SOUND_INVALID);
             continue;
         }
         if (key == 15 || (key == 14 && Settings_Decimals(field) == 0)) continue;
@@ -686,14 +697,14 @@ static bool edit_setting(DeviceSettings *draft, SettingField field)
         strcpy(next, selected ? "" : value);
         unsigned length = (unsigned)strlen(next);
         if (key == 14) {
-            if (strchr(next, '.') != NULL) continue;
-            if (length >= sizeof(next) - 1) continue;
+            if (strchr(next, '.') != NULL) {MotorSound_Notify(MOTOR_SOUND_INVALID);continue;}
+            if (length >= sizeof(next) - 1) {MotorSound_Notify(MOTOR_SOUND_INVALID);continue;}
             next[length] = '.'; next[length + 1] = '\0';
         } else {
             static const char digits[16] = {'1','2','3',0,'4','5','6',0,'7','8','9',0,0,'0',0,0};
             /* Replace an integer zero instead of accumulating leading zeros. */
             unsigned at = length == 1 && next[0] == '0' ? 0 : length;
-            if (at >= sizeof(next) - 1) continue;
+            if (at >= sizeof(next) - 1) {MotorSound_Notify(MOTOR_SOUND_INVALID);continue;}
             next[at] = digits[key]; next[at + 1] = '\0';
         }
         uint32_t candidate;
@@ -701,7 +712,7 @@ static bool edit_setting(DeviceSettings *draft, SettingField field)
             Settings_Parse(field, next, &candidate) && candidate > draft->max_cm;
         if (Settings_InputAllowed(field, next) && !above_max) {
             strcpy(value, next); selected = false; error = NULL;
-        } else error = "VALUE LIMIT REACHED";
+        } else {error = "VALUE LIMIT REACHED";MotorSound_Notify(MOTOR_SOUND_INVALID);}
         redraw = true;
     }
 }
@@ -738,7 +749,7 @@ static void set_current_height(void)
 {
     Motor_Stop();
     if (!ui_settings.counts_configured) {
-        message("SET ENC SCALE FIRST", "IN SETTINGS"); HAL_Delay(1500); return;
+        MotorSound_Notify(MOTOR_SOUND_INVALID);message("SET ENC SCALE FIRST", "IN SETTINGS"); ui_delay(1500); return;
     }
     DeviceSettings input = ui_settings;
     int32_t height;
@@ -749,11 +760,11 @@ static void set_current_height(void)
     while (edit_setting(&input, SET_M1)) {
         if (Motor_SetHeight(input.memory_cm[0])) {
             if (!height_store((int32_t)input.memory_cm[0] * 100, true, false)) {
-                message("HEIGHT SAVE FAILED", "RETRY WHILE STOPPED"); HAL_Delay(1500);
-            }
+                message("HEIGHT SAVE FAILED", "RETRY WHILE STOPPED"); ui_delay(1500);
+            } else MotorSound_Notify(MOTOR_SOUND_SAVED);
             break;
         }
-        message("HEIGHT OUTSIDE LIMITS", "CHECK MIN/MAX OR FAULT"); HAL_Delay(1500);
+        MotorSound_Notify(MOTOR_SOUND_INVALID);message("HEIGHT OUTSIDE LIMITS", "CHECK MIN/MAX OR FAULT"); ui_delay(1500);
     }
     editing_height = false;
 }
@@ -762,7 +773,7 @@ static void run_preset(unsigned index)
 {
     Motor_Stop();
     const char *error = Motor_MoveError(ui_settings.memory_cm[index]);
-    if (error) { message("PRESET NOT STARTED", error); HAL_Delay(1500); return; }
+    if (error) { MotorSound_Notify(MOTOR_SOUND_INVALID);message("PRESET NOT STARTED", error); ui_delay(1500); return; }
     int32_t current_height;
     if (Motor_GetHeight(&current_height) && current_height == (int32_t)ui_settings.memory_cm[index] * 100) return;
     /* Initial drawing and the dirty-marker flash write run with PWM off. */
@@ -771,25 +782,27 @@ static void run_preset(unsigned index)
     ILI9341_DrawStringNoDMA(70, 12, title, ui_text, ui_background);
     ILI9341_DrawStringNoDMA(40, 125, "TOUCH TO STOP", ui_text, ui_background);
     if (!height_prepare_motion()) {
-        message("PRESET NOT STARTED", "HEIGHT SAVE FAILED"); HAL_Delay(1500); return;
+        message("PRESET NOT STARTED", "HEIGHT SAVE FAILED"); ui_delay(1500); return;
     }
     /* A new touch during drawing/flash is a stop, not permission to start. */
-    if (Touch_IsPressed()) { while (Touch_IsPressed()) HAL_Delay(10); return; }
+    if (Touch_IsPressed()) { while (Touch_IsPressed()) ui_delay(10); return; }
     Motor_Service();
     if (!Motor_MoveTo(ui_settings.memory_cm[index])) {
         error = Motor_MoveError(ui_settings.memory_cm[index]);
-        message("PRESET NOT STARTED", error ? error : "MOTOR NOT READY"); HAL_Delay(1500); return;
+        message("PRESET NOT STARTED", error ? error : "MOTOR NOT READY"); ui_delay(1500); return;
     }
     while (Motor_MovingTo()) {
-        if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) HAL_Delay(10); break; }
+        if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) ui_delay(10); break; }
         Motor_Service();
         draw_height(); /* Cached digits; the home controls remain visible. */
-        if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) HAL_Delay(10); break; }
+        if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) ui_delay(10); break; }
         Motor_Service();
-        HAL_Delay(10);
+        ui_delay(10);
     }
+    bool reached=Motor_TakeTargetReached();
     Motor_Stop();
-    if (Motor_GetFault()) { message(Motor_FaultText(), "CHECK BEFORE RESET"); HAL_Delay(2000); }
+    if(reached && !Motor_GetFault())MotorSound_Notify(MOTOR_SOUND_TARGET);
+    if (Motor_GetFault()) { message(Motor_FaultText(), "CHECK BEFORE RESET"); ui_delay(2000); }
     ui_last_touch = HAL_GetTick();
 }
 
@@ -987,7 +1000,7 @@ static void motor_test(void)
         if(touch.action==TEST_BACK) {
             Motor_Stop();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();return;
         }
-        if((uint32_t)(HAL_GetTick()-refreshed_at)<100U){HAL_Delay(10);continue;}
+        if((uint32_t)(HAL_GetTick()-refreshed_at)<100U){ui_delay(10);continue;}
         refreshed_at=HAL_GetTick();
         EncoderSnapshot encoder;Encoder_Read(&encoder);
         char count[24],current[24],height_text[24],inputs[]="A:0 B:0  X4";
@@ -1041,7 +1054,7 @@ static void motor_test(void)
         if((int)lowering!=old_lower) {
             text_button(4,130,150,58,"LOWER",lowering?ui_highlight:ui_box);old_lower=lowering;
         }
-        motor_test_poll(&touch);HAL_Delay(10);
+        motor_test_poll(&touch);ui_delay(10);
     }
 }
 
@@ -1093,13 +1106,13 @@ typedef enum {
 } MenuPage;
 typedef enum { ITEM_PAGE, ITEM_FIELD, ITEM_COLOUR, ITEM_THEME, ITEM_SAVER_TYPE,
     ITEM_DIRECTIONS, ITEM_MODE, ITEM_TOUCH, ITEM_HEIGHT, ITEM_MOTOR,
-    ITEM_EMPTY, ITEM_SWITCHES, ITEM_TEACH, ITEM_RESULTS, ITEM_RESTORE, ITEM_UNFINISHED, ITEM_SCALE, ITEM_FAULT } MenuAction;
+    ITEM_EMPTY, ITEM_SWITCHES, ITEM_TEACH, ITEM_RESULTS, ITEM_RESTORE, ITEM_UNFINISHED, ITEM_SCALE, ITEM_FAULT, ITEM_SOUNDS } MenuAction;
 typedef struct { const char *label; MenuAction action; unsigned value; } MenuItem;
 #define LINK(label,page) {label,ITEM_PAGE,page}
 #define FIELD(label,field) {label,ITEM_FIELD,field}
 #define PLANNED(label) {label,ITEM_UNFINISHED,0}
 static const MenuItem root_items[] = {LINK("HEIGHT PRESETS",PAGE_PRESETS),LINK("UI",PAGE_UI),LINK("MOTION CONTROL",PAGE_MOTION),LINK("CALIBRATION",PAGE_CALIBRATION)};
-static const MenuItem ui_items[] = {LINK("COLOURS",PAGE_COLOURS),{"THEME",ITEM_THEME,0},LINK("SCREENSAVER",PAGE_SAVER),PLANNED("SOUNDS")};
+static const MenuItem ui_items[] = {LINK("COLOURS",PAGE_COLOURS),{"THEME",ITEM_THEME,0},LINK("SCREENSAVER",PAGE_SAVER),{"SOUNDS",ITEM_SOUNDS,0}};
 static const MenuItem preset_items[] = {FIELD("M1",SET_M1),FIELD("M2",SET_M2),FIELD("M3",SET_M3)};
 static const MenuItem colour_items[] = {{"BOXES",ITEM_COLOUR,THEME_BOXES},{"TEXT",ITEM_COLOUR,THEME_TEXT},{"HIGHLIGHTS",ITEM_COLOUR,THEME_HIGHLIGHT},{"VALUES",ITEM_COLOUR,THEME_VALUES}};
 static const MenuItem calibration_items[] = {{"HEIGHT",ITEM_TEACH,0},{"TOUCH SCREEN",ITEM_TOUCH,0},{"RESULTS",ITEM_RESULTS,0},{"",ITEM_EMPTY,0}};
@@ -1195,6 +1208,7 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
         if (menu->tiles) {
             if (value[0]) { strcat(value," "); strcat(value,unit); }
             const char *detail=item->action==ITEM_UNFINISHED?"PLANNED":value;
+            if(item->action==ITEM_SOUNDS)detail="ON";
             if(item->action==ITEM_THEME)detail=draft->light_mode?"LIGHT":"DARK";
             if(item->action==ITEM_MODE)detail=timed_preview?"TIMED PLANNED":"ENCODER";
             if(item->action==ITEM_SCALE)detail=draft->cal_valid&&!draft->scale_manual?"CAL":"MAN";
@@ -1225,9 +1239,10 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
     text_button(216,194,100,46,"SAVE",ui_box);
 }
 
-static bool menu_prompt(const char *title, const char *line, bool proceed)
+static bool menu_prompt(const char *title, const char *line, bool proceed, bool prohibited)
 {
     Motor_Stop();
+    if(prohibited)MotorSound_Notify(MOTOR_SOUND_INVALID);
     bool redraw = true;
     while (1) {
         if (redraw || ui_menu_invalidated) {
@@ -1247,7 +1262,7 @@ static bool menu_prompt(const char *title, const char *line, bool proceed)
 
 static void menu_notice(const char *title, const char *line)
 {
-    (void)menu_prompt(title,line,false);
+    (void)menu_prompt(title,line,false,false);
 }
 
 static bool save_settings_draft(DeviceSettings *draft)
@@ -1259,12 +1274,13 @@ static bool save_settings_draft(DeviceSettings *draft)
         draft->counts_configured != ui_settings.counts_configured || draft->encoder_reversed != ui_settings.encoder_reversed)
         draft->height_saved = draft->height_dirty = 0;
     const char *error = Settings_Error(draft);
-    if (error) { menu_notice("CANNOT SAVE",error); return false; }
-    if (memcmp(draft,&ui_settings,sizeof(*draft))==0) return true;
+    if (error) { (void)menu_prompt("CANNOT SAVE",error,false,true); return false; }
+    if (memcmp(draft,&ui_settings,sizeof(*draft))==0) {MotorSound_Notify(MOTOR_SOUND_SAVED);return true;}
     if (!TouchCal_SaveSettings(&ui_calibration,draft)) { menu_notice("FLASH SAVE FAILED","DRAFT KEPT - RETRY SAVE"); return false; }
     ui_settings = *draft;
     Motor_SetReversed(ui_settings.motor_reversed != 0); Encoder_SetReversed(ui_settings.encoder_reversed != 0);
     Motor_Configure(&ui_settings);
+    MotorSound_Notify(MOTOR_SOUND_SAVED);
     return true;
 }
 
@@ -1277,7 +1293,7 @@ static bool teach_still(EncoderSnapshot *point)
     EncoderSnapshot previous; Encoder_Read(&previous);
     uint32_t start=HAL_GetTick(), quiet=start;
     while ((uint32_t)(HAL_GetTick()-start)<1500U) {
-        Motor_Service(); HAL_Delay(10); Encoder_Read(point);
+        Motor_Service(); ui_delay(10); Encoder_Read(point);
         if (!point->ready || point->fault || point->epoch!=previous.epoch || Motor_GetFault()) return false;
         if (point->counts!=previous.counts) { quiet=HAL_GetTick(); previous=*point; }
         if ((uint32_t)(HAL_GetTick()-quiet)>=300U) return true;
@@ -1421,7 +1437,7 @@ static void teach_height(DeviceSettings *draft)
                 redraw=true;
             }
             if(action==TEST_NEXT) {
-                if(!entered || !teach_same(&points[stage])) {menu_notice("HEIGHT REQUIRED","ENTER AT REST FIRST");redraw=true;continue;}
+                if(!entered || !teach_same(&points[stage])) {(void)menu_prompt("HEIGHT REQUIRED","ENTER AT REST FIRST",false,true);redraw=true;continue;}
                 if(!stage) {stage=1;entered=false;redraw=true;continue;}
                 DeviceSettings candidate=ui_settings;
                 /* Compare before subtracting so abnormal signed counts cannot overflow. */
@@ -1429,7 +1445,7 @@ static void teach_height(DeviceSettings *draft)
                    (uint64_t)points[1].counts-(uint64_t)points[0].counts>2000000000ULL ||
                    !Settings_Teach(&candidate,heights[0],heights[1],
                        (int64_t)((uint64_t)points[1].counts-(uint64_t)points[0].counts))) {
-                    menu_notice("CAL INVALID","CHECK HEIGHTS / ENC SIGN");
+                    (void)menu_prompt("CAL INVALID","CHECK HEIGHTS / ENC SIGN",false,true);
                     entered=false;stage=0;redraw=true;continue;
                 }
                 bool review=true,review_redraw=true;
@@ -1459,7 +1475,7 @@ static void teach_height(DeviceSettings *draft)
                     if(x>=4 && x<104) {finished=true;break;}
                     if(x>=110 && x<210) {teach_adjust(&candidate);review_redraw=true;continue;}
                     if(x>=216 && x<316) {
-                        if(error) {menu_notice("CANNOT SAVE",error);review_redraw=true;continue;}
+                        if(error) {(void)menu_prompt("CANNOT SAVE",error,false,true);review_redraw=true;continue;}
                         if(!teach_same(&points[1]) || Motor_GetFault()) {
                             menu_notice("POSITION CHANGED","RETEACH HIGH POSITION");entered=false;redraw=true;break;
                         }
@@ -1482,7 +1498,7 @@ static void teach_height(DeviceSettings *draft)
                 }
             }
         }
-        HAL_Delay(5);
+        ui_delay(5);
     }
     /* A successful save just installed a new reference; only cancelled teaching
        invalidates it here. All exits stop outputs and restore normal protection. */
@@ -1491,6 +1507,7 @@ static void teach_height(DeviceSettings *draft)
         if(!installed)Motor_EndTeach();
     }
     *draft=ui_settings; teaching_view=false;ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
+    if(installed)MotorSound_Notify(MOTOR_SOUND_SAVED);
 }
 
 static void switch_test(void)
@@ -1558,7 +1575,7 @@ static void fault_menu(void)
             while(!wait_release(10000))Motor_Stop();
             holding=contact=tap_valid=false;origin=-1;back_samples=released=0;
         }
-        HAL_Delay(10);
+        ui_delay(10);
     }
     Motor_Stop();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
 }
@@ -1618,10 +1635,11 @@ static void settings_menu(void)
         case ITEM_MOTOR: motor_test(); break;
         case ITEM_SWITCHES: switch_test(); break;
         case ITEM_SCALE:
-            if(menu_prompt("MANUAL ENCODER SCALE","EDIT WILL CLEAR HEIGHT",true))
+            if(menu_prompt("MANUAL ENCODER SCALE","EDIT WILL CLEAR HEIGHT",true,false))
                 edit_setting(&draft,SET_ENCODER_SCALE);
             break;
         case ITEM_FAULT: fault_menu(); break;
+        case ITEM_SOUNDS: menu_notice("SOUNDS","NOTIFICATIONS ENABLED"); break;
         default: menu_notice(item->label,"NOT IMPLEMENTED"); break;
         }
     }
@@ -1653,10 +1671,11 @@ void hmi_main(void)
         message("HOLD TO RECALIBRATE", "RELEASE TO START UI");
         uint32_t start = HAL_GetTick();
         while (Touch_IsPressed() && (uint32_t)(HAL_GetTick() - start) < 2000)
-            HAL_Delay(10);
+            ui_delay(10);
         if (Touch_IsPressed()) ready = false;
     }
     while (!ready) ready = calibrate_touch();
+    MotorSound_Init(height_prepare_motion);
     draw_ready_screen();
     ui_last_touch = HAL_GetTick();
     ui_idle_enabled = true;
@@ -1689,7 +1708,7 @@ void hmi_main(void)
                Consume the remaining contact so it cannot command movement. */
             if (reset) draw_ready_screen();
             while (!wait_release(10000)) Motor_Stop();
-            if (!reset) { message("RESET BLOCKED","CHECK SENSORS / FAULT"); HAL_Delay(1200); }
+            if (!reset) { message("RESET BLOCKED","CHECK SENSORS / FAULT"); ui_delay(1200); }
             highlighted = candidate = -1; stable = released = 0;
             contact_active = tap_cancelled = false; tap_origin = tap_action = -1;
             reset_holding = false; draw_ready_screen(); motor_fault_shown = false;
@@ -1697,7 +1716,7 @@ void hmi_main(void)
         }
         /* Stop before any potentially blocking drawing. Invalid coordinates,
            leaving a movement button or releasing contact all cancel motion. */
-        if (!touching || (hit != 4 && hit != 5) || hit != candidate) Motor_Stop();
+        if ((!touching || (hit != 4 && hit != 5) || hit != candidate) && !MotorSound_Busy()) Motor_Stop();
         if (touching) {
             if (!contact_active) { contact_active = true; tap_origin = hit; tap_cancelled = false; }
             if (hit != tap_origin) { tap_cancelled = true; tap_action = -1; }
@@ -1742,7 +1761,7 @@ void hmi_main(void)
            above required fresh touch. The independent lease covers a slow LCD. */
         if ((uint32_t)(HAL_GetTick() - height_at) >= 200U) {
             Motor_Service(); draw_height(); height_at = HAL_GetTick();
-            if (!Touch_IsPressed()) Motor_Stop();
+            if (!Touch_IsPressed() && !MotorSound_Busy()) Motor_Stop();
             Motor_Service();
         }
         bool has_fault = Motor_GetFault() != MOTOR_FAULT_NONE || height_store_failed;
@@ -1754,7 +1773,7 @@ void hmi_main(void)
             else if (height_store_failed) ILI9341_DrawStringNoDMA(8,130,"HEIGHT SAVE FAILED",RED,ui_background);
             motor_fault_shown = has_fault;
         }
-        HAL_Delay(10);
+        ui_delay(10);
     }
 }
 
