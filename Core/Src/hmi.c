@@ -11,7 +11,8 @@ static const unsigned hz[24]={16,22,30,40,55,75,100,140,190,260,350,480,650,900,
 static uint16_t ui_background=BLACK,ui_text=WHITE,ui_highlight=GREEN;
 static uint32_t ui_last_touch;
 static volatile bool running, bipolar, positive;
-static volatile uint32_t started, lease;
+static volatile uint32_t started, lease, bipolar_blank;
+#define BIPOLAR_MIN_BLANK_COUNTS 3000U /* 20 us at 150 MHz */
 static bool hw_ok, timer_ready;
 static unsigned duty=10;
 static DeviceSettings settings;
@@ -46,6 +47,9 @@ void Beep_TimerIRQ(void)
     uint32_t key=MotorIO_Lock();
     if(!running || !bipolar) { MotorIO_Unlock(key); return; }
     if(!limits_clear()) { Beep_Stop(); MotorIO_Unlock(key); return; }
+    if(bipolar_blank && LL_TIM_GetCounter(TIM2)>=bipolar_blank) {
+        Beep_Stop(); MotorIO_Unlock(key); return;
+    }
     positive=!positive;
     GPIOB->BSRR=positive ? (INa_Pin | ((uint32_t)INb_Pin<<16)) :
                            (INb_Pin | ((uint32_t)INa_Pin<<16));
@@ -76,7 +80,19 @@ static bool start_tone(unsigned f)
     uint32_t key=MotorIO_Lock();
     if(!limits_clear()) { MotorIO_Unlock(key); Beep_Stop(); return false; }
     LL_TIM_SetAutoReload(TIM2,counts-1U);
-    LL_TIM_OC_SetCompareCH1(TIM2,bipolar ? counts : (counts*duty)/100U);
+    /* PWM2 leaves a low interval before each polarity pulse.
+       100% preserves the original continuous square wave. */
+    bipolar_blank=0;
+    if(bipolar && duty<100U) {
+        bipolar_blank=counts-(counts*duty)/100U;
+        if(bipolar_blank<BIPOLAR_MIN_BLANK_COUNTS)
+            bipolar_blank=BIPOLAR_MIN_BLANK_COUNTS;
+        LL_TIM_OC_SetMode(TIM2,LL_TIM_CHANNEL_CH1,LL_TIM_OCMODE_PWM2);
+        LL_TIM_OC_SetCompareCH1(TIM2,bipolar_blank);
+    } else {
+        LL_TIM_OC_SetMode(TIM2,LL_TIM_CHANNEL_CH1,LL_TIM_OCMODE_PWM1);
+        LL_TIM_OC_SetCompareCH1(TIM2,(counts*duty)/100U);
+    }
     LL_TIM_SetCounter(TIM2,0);
     LL_TIM_GenerateEvent_UPDATE(TIM2);
     LL_TIM_ClearFlag_UPDATE(TIM2);
@@ -225,6 +241,7 @@ static void duty_menu(void)
         ILI9341_FillScreen(BLACK);
         snprintf(b,sizeof b,"DUTY %u%%",duty);
         ILI9341_DrawStringNoDMA(10,5,b,WHITE,BLACK);
+        if(bipolar) ILI9341_DrawStringNoDMA(10,27,"EACH POLARITY",WHITE,BLACK);
         tile(5,50,150,40,"- 1%",WHITE);tile(165,50,150,40,"+ 1%",WHITE);
         tile(5,100,150,40,"- 10%",WHITE);tile(165,100,150,40,"+ 10%",WHITE);
         tile(5,160,310,50,"DONE",GREEN);
@@ -268,16 +285,17 @@ void hmi_main(void)
             if(!start_tone(hz[i])){ status="START BLOCKED";draw();continue; }
             /* No drawing or flash while energized. Touch anywhere stops.
                Current sensing is averaged and cannot guarantee peak protection. */
-            bool fault=false;
+            const char *result="STOPPED";
             while(running){
                 uint16_t raw;bool clipped;
                 if(Touch_IsPressed()) { Beep_Stop(); break; }
-                if(!MotorIO_ReadCurrent(&raw,&clipped) ||
-                   clipped || raw>1982U){ fault=true;Beep_Stop();break; }
+                if(!MotorIO_ReadCurrent(&raw,&clipped)) { result="ADC READ FAILED"; Beep_Stop(); break; }
+                if(clipped) { result="ADC CLIPPED"; Beep_Stop(); break; }
+                if(raw>1982U) { result="3A CURRENT STOP"; Beep_Stop(); break; }
                 lease=HAL_GetTick();
             }
             Beep_Stop();
-            status=fault?"CURRENT / SENSE STOP":"STOPPED";
+            status=result;
             draw();
             while(!wait_release(10000)) {}
         }
