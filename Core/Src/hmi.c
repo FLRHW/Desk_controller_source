@@ -151,10 +151,17 @@ static PlayResult play_note(unsigned f,unsigned ms)
     MotorIO_Unlock(key);
     while(running) {
         uint16_t raw; bool clipped;
-        if(Touch_IsPressed()) { finish(PLAY_TOUCH); break; }
-        if(!MotorIO_ReadCurrent(&raw,&clipped)) { finish(PLAY_ADC); break; }
-        if(clipped) { finish(PLAY_CLIPPED); break; }
-        if(raw>1982U) { finish(PLAY_CURRENT); break; }
+        PlayResult fault=PLAY_IDLE;
+        if(Touch_IsPressed()) fault=PLAY_TOUCH;
+        else if(!MotorIO_ReadCurrent(&raw,&clipped)) fault=PLAY_ADC;
+        else if(clipped) fault=PLAY_CLIPPED;
+        else if(raw>1982U) fault=PLAY_CURRENT;
+        if(fault!=PLAY_IDLE) {
+            finish(fault);
+            /* A sample spanning the normal note-end IRQ must still abort
+               the entire sequence if it detected a fault. */
+            return fault;
+        }
         lease=HAL_GetTick();
     }
     PlayResult result=play_result;
