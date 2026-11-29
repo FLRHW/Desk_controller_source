@@ -7,6 +7,8 @@ static volatile bool sound_running, sound_positive;
 static volatile unsigned sound_result=3;
 static uint32_t sound_blank, sound_cycles;
 static bool current_adc_ready;
+static volatile bool motion_adc;
+static void motion_timer_stop(void);
 
 uint32_t MotorIO_Millis(void) { return HAL_GetTick(); }
 uint32_t MotorIO_Lock(void) { uint32_t key = __get_PRIMASK(); __disable_irq(); return key; }
@@ -51,6 +53,7 @@ void MotorIO_Off(void)
 {
     if (!ready) return;
     sound_running=false;
+    if(current_adc_ready)motion_timer_stop();
     if(sound_result==0)sound_result=3;
     LL_TIM_DisableIT_UPDATE(TIM2);
     NVIC_ClearPendingIRQ(TIM2_IRQn);
@@ -133,7 +136,14 @@ bool MotorIO_CurrentInit(void)
     start = HAL_GetTick();
     while (!LL_ADC_IsActiveFlag_ADRDY(ADC1))
         if ((uint32_t)(HAL_GetTick() - start) >= 2U) return false;
-    adc_pending=audio_adc=false;
+    adc_pending=audio_adc=motion_adc=false;
+    LL_APB1_GRP1_EnableClock(LL_APB1_GRP1_PERIPH_TIM6);
+    LL_APB1_GRP1_ForceReset(LL_APB1_GRP1_PERIPH_TIM6);
+    LL_APB1_GRP1_ReleaseReset(LL_APB1_GRP1_PERIPH_TIM6);
+    LL_TIM_SetPrescaler(TIM6,149); /*1MHz,250us updates independent of foreground. */
+    LL_TIM_SetAutoReload(TIM6,MOTOR_CURRENT_SAMPLE_US-1);
+    LL_TIM_GenerateEvent_UPDATE(TIM6);LL_TIM_ClearFlag_UPDATE(TIM6);
+    NVIC_SetPriority(TIM6_DAC_IRQn,2);NVIC_EnableIRQ(TIM6_DAC_IRQn);
     LL_ADC_DisableIT_EOC(ADC1);
     NVIC_SetPriority(ADC1_2_IRQn,2);NVIC_EnableIRQ(ADC1_2_IRQn);
     current_adc_ready = true;
@@ -160,20 +170,45 @@ int MotorIO_CurrentPoll(uint16_t *raw, bool *active, bool start)
     MotorIO_Unlock(key);return 0;
 }
 
-bool MotorIO_ReadCurrent(uint16_t *raw, bool *clipped)
+/* Stop requests leave any in-flight conversion tagged as it began. */
+static void motion_timer_stop(void)
 {
-    if(!current_adc_ready || !raw || !clipped)return false;
-    uint32_t at=HAL_GetTick(),sum=0;unsigned n=0;
-    *clipped=false;
-    /* Normal motion retains32 fresh samples / bounded2-ms read. Sound uses
-       the same converter asynchronously and exclusively while it owns TIM2. */
-    while(n<32) {
-        uint16_t sample;bool active;
-        int result=MotorIO_CurrentPoll(&sample,&active,true);
+    LL_TIM_DisableCounter(TIM6);LL_TIM_DisableIT_UPDATE(TIM6);
+    LL_TIM_ClearFlag_UPDATE(TIM6);NVIC_ClearPendingIRQ(TIM6_DAC_IRQn);
+    motion_adc=false;
+}
+void MotorIO_MotionCurrentStart(void)
+{
+    if(!current_adc_ready || audio_adc || adc_pending){Motor_CurrentError();return;}
+    motion_adc=true;LL_ADC_EnableIT_EOC(ADC1);
+    LL_TIM_SetCounter(TIM6,0);LL_TIM_ClearFlag_UPDATE(TIM6);
+    LL_TIM_EnableIT_UPDATE(TIM6);LL_TIM_EnableCounter(TIM6);
+}
+void MotorIO_CurrentTimerIRQ(void)
+{
+    if(!LL_TIM_IsActiveFlag_UPDATE(TIM6))return;
+    LL_TIM_ClearFlag_UPDATE(TIM6);
+    if(!motion_adc)return;
+    uint32_t key=MotorIO_Lock();
+    /* A previous conversion must finish before the next scheduled trigger.
+       Do not bunch catch-up readings after a delayed ISR. */
+    if(adc_pending || LL_TIM_GetCounter(TIM6)>=50U)Motor_CurrentError();
+    else {uint16_t raw;bool active;(void)MotorIO_CurrentPoll(&raw,&active,true);}
+    MotorIO_Unlock(key);
+}
+bool MotorIO_ReadCurrent(uint16_t *raw,bool *clipped)
+{
+    /* Used only for stopped reset health checks, never steals the running ADC. */
+    if(!current_adc_ready || !raw || !clipped || motion_adc || audio_adc)return false;
+    uint32_t key=MotorIO_Lock();
+    if(adc_pending){MotorIO_Unlock(key);return false;} /* Let tagged IRQ finish first. */
+    LL_ADC_DisableIT_EOC(ADC1);NVIC_ClearPendingIRQ(ADC1_2_IRQn);
+    MotorIO_Unlock(key);
+    uint32_t at=HAL_GetTick();bool active;int result;
+    do {result=MotorIO_CurrentPoll(raw,&active,true);
         if(result<0 || (uint32_t)(HAL_GetTick()-at)>=2U)return false;
-        if(result==1){sum+=sample;++n;if(sample>=4090U)*clipped=true;}
-    }
-    *raw=(uint16_t)((sum+16U)/32U);return true;
+    } while(result!=1);
+    *clipped=*raw>=4090U;return true;
 }
 
 bool MotorIO_SoundAvailable(void){return ready && current_adc_ready;}
@@ -243,9 +278,18 @@ bool MotorIO_SoundSampleStart(void)
 }
 void MotorIO_SoundADCIRQ(void)
 {
-    if(!audio_adc || !LL_ADC_IsActiveFlag_EOC(ADC1))return;
+    if(!LL_ADC_IsActiveFlag_EOC(ADC1))return;
     uint16_t raw;bool active;
-    if(MotorIO_CurrentPoll(&raw,&active,false)==1)MotorSound_Sample(raw,active);
+    if(adc_pending && LL_ADC_IsActiveFlag_OVR(ADC1)) {
+        LL_ADC_ClearFlag_OVR(ADC1);adc_pending=false;
+        if(audio_adc)MotorSound_Sample(4096,adc_active);else Motor_CurrentError();
+        return;
+    }
+    if(MotorIO_CurrentPoll(&raw,&active,false)==1) {
+        if(audio_adc)MotorSound_Sample(raw,active);
+        else Motor_CurrentSample(raw,active);
+    }
+    if(!audio_adc){if(!motion_adc)LL_ADC_DisableIT_EOC(ADC1);return;}
     if(MotorSound_Sampling())(void)MotorIO_CurrentPoll(&raw,&active,true);
     else {audio_adc=false;LL_ADC_DisableIT_EOC(ADC1);}
 }

@@ -44,7 +44,7 @@ static void setup(void){
  assert(Settings_Set(&cfg,SET_ENCODER_SCALE,10000));cfg.raise_current_da=cfg.lower_current_da=50;
  Motor_Configure(&cfg);assert(Motor_SetHeight(90));MotorSound_Init(prepare_sound);
 }
-static void advance(unsigned n,bool service){for(unsigned i=0;i<n;++i){++tick;if(audio_edges&&wave)++encoder_counter;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);if(service){MotorSound_Service(false);Motor_Service();}}}
+static void advance(unsigned n,bool service){for(unsigned i=0;i<n;++i){++tick;if(audio_edges&&wave)++encoder_counter;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);if(service){MotorSound_Service(false);Motor_Service();}}}
 static MotorSoundStatus stats(void){MotorSoundStatus s;MotorSound_ReadStatus(&s);return s;}
 static void start(void){MotorSound_Service(false);advance(255,true);assert(wave);}
 int main(void){
@@ -82,6 +82,11 @@ int main(void){
  unsigned before=stats().requested[1];for(unsigned i=0;i<20;++i)Motor_Service();assert(stats().requested[1]==before);
  MotorSound_Notify(MOTOR_SOUND_FAULT);MotorSound_Service(false);advance(1000,true);assert(!starts&&!wave&&Motor_GetFault()==MOTOR_FAULT_SENSE&&!Motor_ResetFault());
  for(unsigned why=0;why<3;++why){setup();if(why==0)can_prepare=false;if(why==1)physical_limits=2;if(why==2)assert(Motor_BeginTeach());MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!starts&&!wave&&!MotorSound_Busy());assert(stats().last_reason==(why==0?MOTOR_SOUND_HEIGHT_SAVE:why==1?MOTOR_SOUND_LIMIT_SWITCH:MOTOR_SOUND_TEACHING));}
+ /* Motion startup exceptions must never weaken sound clipping protection. */
+ setup();cfg.envelope[0].time_ms[0]=10;cfg.envelope[0].time_ms[1]=50;
+ cfg.envelope[0].current_da[0]=0;cfg.startup_clip_flags=1;Motor_Configure(&cfg);
+ adc_mode=2;MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);
+ assert(Motor_GetFault()==MOTOR_FAULT_SENSE&&!wave&&!stats().completed[2]);
  /* Operating endpoints allow notifications but still block outward travel. */
  for(unsigned end=0;end<2;++end){
   setup();assert(Motor_SetHeight(end?cfg.max_cm:cfg.min_cm));MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(900,true);

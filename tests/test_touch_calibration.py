@@ -80,6 +80,13 @@ void MotorIO_PWM(unsigned p){
     motor_output=true;motor_duty=p;
     if(motor_direction==MOTOR_RAISE)++motor_raises;else ++motor_lowers;
 }
+/* Emulate the independent4-kHz ADC for host HMI/controller tests. */
+static bool host_adc_enabled=true;
+static void host_adc_tick(void){
+    if(!host_adc_enabled || !motor_output || MotorSound_Driving())return;
+    if(!current_adc_ok){Motor_CurrentError();return;}
+    for(unsigned i=0;i<4;++i)Motor_CurrentSample(current_adc_clipped?4095:current_adc_raw,true);
+}
 uint32_t MotorIO_Millis(void){return HAL_GetTick();}
 uint32_t MotorIO_Lock(void){return 0;}
 void MotorIO_Unlock(uint32_t key){}
@@ -103,7 +110,7 @@ static TouchCalibration active;
 static const uint16_t target[5][2]={{24,24},{295,24},{24,215},{295,215},{159,119}};
 uint32_t HAL_GetTick(void){return tick;}
 void HAL_Delay(uint32_t ms){
-    for(uint32_t i=0;i<ms;++i){++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);}
+    for(uint32_t i=0;i<ms;++i){++tick;host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);}
     if(step>=0)assert(!motor_output);
     if(step<0 && ready_count>=goal && tick-ready_at>350)longjmp(stop,1);
     assert(tick<120000);
@@ -179,7 +186,7 @@ int main(void){
             assert(TouchCal_Apply(&cal,r[0],r[1],&sx,&sy));
             assert(abs((int)sx-(int)x)<=1 && abs((int)sy-(int)y)<=1);
         }
-        assert(TouchCal_Save(&cal) && locked && programs==16);
+        assert(TouchCal_Save(&cal) && locked && programs==18);
         assert(TouchCal_Load(&loaded) && memcmp(&cal,&loaded,sizeof cal)==0);
     }
     uint16_t same[3][2]={{1000,1000},{1000,1000},{1000,1000}};
@@ -187,7 +194,7 @@ int main(void){
     uint16_t line[3][2]={{100,100},{1000,1000},{2000,2000}};
     assert(!TouchCal_Build(&loaded,line,target));
     uint16_t sx,sy;assert(!TouchCal_Apply(&cal,65535,0,&sx,&sy));
-    for(int interrupted=0;interrupted<16;++interrupted){
+    for(int interrupted=0;interrupted<18;++interrupted){
         memset(flash,255,2048);fail_after=interrupted;
         assert(!TouchCal_Save(&cal) && locked && !TouchCal_Load(&loaded));
     }
@@ -196,7 +203,7 @@ int main(void){
     flash[128+12]^=1;assert(!TouchCal_Load(&loaded));
     assert(TouchCal_Save(&cal));
     memset(flash,255,2048);
-    for(unsigned i=0;i<15;++i)assert(TouchCal_Save(&cal));
+    for(unsigned i=0;i<13;++i)assert(TouchCal_Save(&cal));
     erase_fail=1;assert(!TouchCal_Save(&cal) && locked);
     assert(TouchCal_Load(&loaded));erase_fail=0;
     puts("PASS: rotated/swapped/skewed mappings, degenerate taps, CRC, interrupted writes, flash errors");

@@ -9,7 +9,7 @@ static void setup(unsigned cm,unsigned millimetres){
  cfg.raise_pct=50;cfg.lower_pct=75;cfg.decel_distance_mm=millimetres;
  Motor_Configure(&cfg);assert(Motor_SetHeight(cm));
 }
-static void advance_tick(void){++tick;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);Motor_Service();}
+static void advance_tick(void){++tick;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);Motor_Service();}
 static void start(unsigned cm){assert(Motor_MoveTo(cm));for(unsigned i=0;i<3;++i)advance_tick();assert(motor_output);}
 static void count_at(int64_t total,bool flipped){
  EncoderSnapshot e;Encoder_Read(&e);
@@ -96,7 +96,7 @@ int main(void){
  setup(20,50);start(50);count_at(2999,false);for(unsigned i=0;i<1001;++i)advance_tick();
  assert(!motor_output&&Motor_GetFault()==MOTOR_FAULT_STALL);
  setup(20,50);start(50);count_at(2900,false);
- for(unsigned i=0;i<60;++i){++tick;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);}
+ for(unsigned i=0;i<60;++i){++tick;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);}
  assert(!motor_output&&Motor_GetFault()==MOTOR_FAULT_TIMEOUT);
  setup(20,50);start(50);count_at(2900,false);current_adc_clipped=true;
  for(unsigned i=0;i<25;++i)advance_tick();
@@ -128,7 +128,7 @@ int main(void){
  current_adc_clipped=true;for(unsigned i=0;i<25;++i)advance_tick();
  assert(!motor_output&&Motor_GetFault()==MOTOR_FAULT_SENSE);
  setup(20,50);cfg.min_pwm_pct=20;Motor_Configure(&cfg);start(50);count_at(2999,false);
- for(unsigned i=0;i<60;++i){++tick;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);}
+ for(unsigned i=0;i<60;++i){++tick;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);}
  assert(!motor_output&&Motor_GetFault()==MOTOR_FAULT_TIMEOUT);
  setup(20,50);cfg.min_pwm_pct=20;Motor_Configure(&cfg);start(50);count_at(2999,false);
  for(unsigned i=0;i<1001;++i)advance_tick();

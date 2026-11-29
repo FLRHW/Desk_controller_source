@@ -27,6 +27,7 @@ uint8_t Motor_Limits(void){return limits;}
 '''
 s=(root/'Core/Src/motor_io.c').read_text();body=s.split('/* ADC1 is owned')[0]+s[s.index('bool MotorIO_SoundAvailable'):]
 body=body.split('/* At native conversion cadence')[0]
+body=body.replace('static void motion_timer_stop(void);','static void motion_timer_stop(void){}')
 body='\n'.join(l for l in body.splitlines() if not l.startswith('#include'))
 tests=r'''
 static void irq(void){gb.BSRR=0;tim.update=true;MotorIO_SoundIRQ();unsigned b=gb.BSRR;gb.latch=(gb.latch&~(b>>16))|(b&65535U);}

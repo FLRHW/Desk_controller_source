@@ -9,15 +9,41 @@ mock=r'''
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-typedef struct {unsigned clock,resolution,align,channel,sampling,trigger,length,rank,continuous,overrun;bool regulator,calibrated,enabled,started,it;} ADC_TypeDef;
+typedef struct {unsigned clock,resolution,align,channel,sampling,trigger,length,rank,continuous,overrun;bool regulator,calibrated,enabled,started,it,over;} ADC_TypeDef;
 static ADC_TypeDef adc;
 static unsigned tick,fail,sample_at,resets,clears;
 static uint16_t samples[32];
 static bool current_adc_ready,pwm_enabled=true,sound_running;
+static volatile bool motion_adc;
 static unsigned last_duty=50,lock;
 #define ADC1_2_IRQn 3U
-static void NVIC_SetPriority(unsigned irq,unsigned priority){assert(irq==3&&priority==2);}
-static void NVIC_EnableIRQ(unsigned irq){assert(irq==3);}
+#define TIM6_DAC_IRQn 6U
+#define MOTOR_CURRENT_SAMPLE_US 250U
+#define LL_APB1_GRP1_PERIPH_TIM6 6U
+typedef struct{unsigned PSC,ARR,CNT;bool enabled,update,it;} TIM_TypeDef;
+static TIM_TypeDef timer;
+#define TIM6 (&timer)
+static void LL_APB1_GRP1_EnableClock(unsigned v){assert(v==6);}
+static void LL_APB1_GRP1_ForceReset(unsigned v){assert(v==6);timer=(TIM_TypeDef){0};}
+static void LL_APB1_GRP1_ReleaseReset(unsigned v){assert(v==6);}
+static void LL_TIM_SetPrescaler(TIM_TypeDef*t,unsigned v){t->PSC=v;}
+static void LL_TIM_SetAutoReload(TIM_TypeDef*t,unsigned v){t->ARR=v;}
+static void LL_TIM_GenerateEvent_UPDATE(TIM_TypeDef*t){t->update=true;}
+static void LL_TIM_ClearFlag_UPDATE(TIM_TypeDef*t){t->update=false;}
+static void LL_TIM_DisableCounter(TIM_TypeDef*t){t->enabled=false;}
+static void LL_TIM_EnableCounter(TIM_TypeDef*t){t->enabled=true;}
+static void LL_TIM_DisableIT_UPDATE(TIM_TypeDef*t){t->it=false;}
+static void LL_TIM_EnableIT_UPDATE(TIM_TypeDef*t){t->it=true;}
+static void LL_TIM_SetCounter(TIM_TypeDef*t,unsigned v){t->CNT=v;}
+static unsigned LL_TIM_GetCounter(TIM_TypeDef*t){return t->CNT;}
+static bool LL_TIM_IsActiveFlag_UPDATE(TIM_TypeDef*t){return t->update;}
+static void NVIC_ClearPendingIRQ(unsigned n){assert(n==6||n==3);}
+static unsigned motion_callbacks,motion_active,motion_errors;
+void Motor_CurrentSample(uint16_t raw,bool active){++motion_callbacks;if(active)++motion_active;}
+void Motor_CurrentError(void){++motion_errors;}
+
+static void NVIC_SetPriority(unsigned irq,unsigned priority){assert((irq==3||irq==6)&&priority==2);}
+static void NVIC_EnableIRQ(unsigned irq){assert(irq==3||irq==6);}
 static bool sampling;
 static unsigned active_clips,off_clips,callbacks;
 bool MotorSound_Sampling(void){return sampling;}
@@ -75,7 +101,8 @@ static void LL_ADC_DisableIT_EOC(ADC_TypeDef*a){a->it=false;}
 static void LL_ADC_EnableIT_EOC(ADC_TypeDef*a){a->it=true;}
 static void LL_ADC_ClearFlag_EOC(ADC_TypeDef *a){assert(a==ADC1);++clears;}
 static void LL_ADC_ClearFlag_EOS(ADC_TypeDef *a){assert(a==ADC1);++clears;}
-static void LL_ADC_ClearFlag_OVR(ADC_TypeDef *a){assert(a==ADC1);++clears;}
+static void LL_ADC_ClearFlag_OVR(ADC_TypeDef *a){assert(a==ADC1);a->over=false;++clears;}
+static bool LL_ADC_IsActiveFlag_OVR(ADC_TypeDef*a){return a->over;}
 static bool LL_ADC_IsActiveFlag_EOC(ADC_TypeDef *a){if(fail==3){++tick;return false;}return a->started;}
 static uint16_t LL_ADC_REG_ReadConversionData12(ADC_TypeDef *a){assert(sample_at<32);a->started=false;return samples[sample_at++];}
 '''
@@ -86,10 +113,10 @@ int main(void){
  assert(MotorIO_CurrentInit()&&resets==1);
  assert(adc.clock==1&&adc.resolution==12&&!adc.align&&adc.channel==1&&adc.sampling==2475);
  assert(!adc.trigger&&!adc.length&&adc.rank==1&&adc.continuous==0&&adc.overrun==1);
- for(unsigned i=0;i<32;++i)samples[i]=i%2?1000:2000;
- assert(MotorIO_ReadCurrent(&raw,&clipped)&&raw==1500&&!clipped&&sample_at==32&&clears==96);
+ samples[0]=1500;
+ assert(MotorIO_ReadCurrent(&raw,&clipped)&&raw==1500&&!clipped&&sample_at==1&&clears==3);
  sample_at=0;memset(samples,0,sizeof samples);samples[0]=4095;
- assert(MotorIO_ReadCurrent(&raw,&clipped)&&raw==128&&clipped&&sample_at==32);
+ assert(MotorIO_ReadCurrent(&raw,&clipped)&&raw==4095&&clipped&&sample_at==1);
  assert(!MotorIO_ReadCurrent(NULL,&clipped)&&!MotorIO_ReadCurrent(&raw,NULL));
  fail=3;tick=UINT32_MAX;unsigned start=tick;
  assert(!MotorIO_ReadCurrent(&raw,&clipped)&&(unsigned)(tick-start)==2);
@@ -114,7 +141,24 @@ int main(void){
  MotorIO_SoundADCIRQ();assert(active_clips==1&&off_clips==1);
  sample_at=0;sampling=true;assert(MotorIO_SoundSampleStart());tick=2;
  assert(!MotorIO_SoundSampleStart());sampling=false;MotorIO_SoundADCIRQ();assert(sample_at==1&&!adc_pending&&!adc.it);
- puts("PASS: ADC1 PA0/channel/clock/sample configuration, calibration/ready timeouts, 32-sample averaging, single-sample clipping, native32-conversion IRQ chain, start-tagged active/off clips, unserviced IRQ deadline, acquisition timeout and tick wrap");
+ /* Timer-scheduled motion conversions do not need a foreground service. */
+ assert(MotorIO_CurrentInit());sample_at=0;pwm_enabled=false;sound_running=false;
+ MotorIO_MotionCurrentStart();assert(motion_adc&&timer.enabled&&timer.it&&adc.it);
+ assert(timer.PSC==149&&timer.ARR==249&&!adc_pending);
+ pwm_enabled=true;
+ for(unsigned i=0;i<8;++i){timer.update=true;timer.CNT=0;MotorIO_CurrentTimerIRQ();assert(adc_pending);MotorIO_SoundADCIRQ();assert(!adc_pending);}
+ assert(motion_callbacks==8&&motion_active==8&&!motion_errors);
+ /* A stop during acquisition retains active classification at completion. */
+ timer.update=true;MotorIO_CurrentTimerIRQ();motion_timer_stop();pwm_enabled=false;
+ MotorIO_SoundADCIRQ();assert(motion_active==9&&!adc.it&&!timer.enabled);
+ /* A late IRQ and an undrained conversion fault rather than burst catch-up. */
+ MotorIO_MotionCurrentStart();timer.update=true;timer.CNT=60;MotorIO_CurrentTimerIRQ();assert(motion_errors==1&&!adc_pending);
+ timer.CNT=0;timer.update=true;MotorIO_CurrentTimerIRQ();timer.update=true;MotorIO_CurrentTimerIRQ();assert(motion_errors==2);
+ motion_timer_stop();MotorIO_SoundADCIRQ();
+ MotorIO_MotionCurrentStart();timer.update=true;MotorIO_CurrentTimerIRQ();adc.over=true;
+ MotorIO_SoundADCIRQ();assert(motion_errors==3&&!adc_pending&&!adc.over);
+ motion_timer_stop();
+ puts("PASS: ADC1 PA0/channel/clock/sample configuration, calibration/ready timeouts, stopped health read, regular250us motion triggers, late/missed acquisition, active stop tagging, single-sample clipping, native32-conversion IRQ chain, start-tagged active/off clips, unserviced IRQ deadline, acquisition timeout and tick wrap");
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:

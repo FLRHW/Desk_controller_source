@@ -9,8 +9,8 @@
 #define MOTOR_SETUP_MS 2U
 #define MOTOR_REVERSE_MS 250U
 #define MOTOR_COMMAND_LEASE_MS 50U
-#define MOTOR_CURRENT_SAMPLE_MS 20U
-#define MOTOR_CURRENT_STALE_MS 100U
+#define MOTOR_CURRENT_SAMPLE_US 250U
+#define MOTOR_CURRENT_STALE_MS 2U
 #define MOTOR_OVERCURRENT_MS 40U
 #define MOTOR_NO_PROGRESS_MS 1000U
 #define MOTOR_PRESET_MAX_MS 120000U /* Legacy full-span parameter only; never a direct per-move cutoff. */
@@ -39,13 +39,14 @@ typedef struct {
     MotorCurrentState state;
     uint32_t milliamps;
     uint16_t adc_raw;
+    bool startup_clipped; /* Sticky until next motion; development exception was exercised. */
 } MotorCurrent;
 /* Nominal estimate used by the display and software cutoff: 820-ohm R11, nominal VNH7070 K=1540 and VDDA=3300 mV. */
 #define MOTOR_CURRENT_SENSE_OHMS 820U
 #define MOTOR_CURRENT_RATIO 1540U
 #define MOTOR_CURRENT_VDDA_MV 3300U
 /* Foreground supervision must run at least every 50 ms during any movement.
-   It samples current every 20 ms. Configured limits trip; they do not regulate PWM. */
+   IRQ acquisition runs every250us. Configured ceilings trip; they do not regulate PWM. */
 void Motor_Configure(const DeviceSettings *settings);
 void Motor_Service(void);
 /* Logical active switches after saved swap: bit0 Lower, bit1 Upper. */
@@ -64,6 +65,9 @@ bool Motor_MoveTo(unsigned cm);
 bool Motor_MovingTo(void);
 const char *Motor_FaultText(void);
 void Motor_CurrentInit(void);
+/* Acquisition-start-tagged samples from the ADC IRQ. */
+void Motor_CurrentSample(uint16_t raw, bool active);
+void Motor_CurrentError(void);
 void Motor_ReadCurrent(MotorCurrent *current);
 void Motor_ReadStatus(MotorStatus *status);
 /* Initialize only after MX_GPIO_Init. No output is enabled by initialization. */

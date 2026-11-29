@@ -10,13 +10,20 @@ static volatile MotorFault fault;
 static MotorDirection requested, active, previous;
 static unsigned duty, applied_duty;
 static uint32_t renewed_at, stopped_at, prepared_at;
-static bool supervised, over_current, teaching;
+static bool supervised, teaching;
 static uint8_t limit_blocked, limit_filter;
 static uint32_t limit_release_at[2];
 static volatile bool height_valid, moving_to;
 static DeviceSettings config;
 static volatile uint32_t service_at, current_at;
-static uint32_t sampled_at, over_at, reference_epoch, teaching_epoch;
+static uint32_t reference_epoch, teaching_epoch;
+static volatile MotorCurrent motion_current;
+static uint32_t excitation_at;
+static bool excitation_started, motion_sample_valid;
+static unsigned motion_direction;
+static uint16_t current_ring[4];
+static unsigned ring_at,ring_count,last_stage;
+static uint32_t current_sum;
 static int64_t reference_count, low_count, high_count, target_count, progress_count;
 static int32_t reference_height;
 static uint32_t move_at, progress_at, move_runtime_ms;
@@ -99,7 +106,7 @@ static void stop_at(uint32_t now)
 {
     MotorSound_Cancel();
     MotorIO_Off();
-    applied_duty = 0;
+    applied_duty = 0; excitation_started=false;
     if (active != MOTOR_STOP) stopped_at = now;
     active = MOTOR_STOP;
     if (fault == MOTOR_FAULT_NONE) state = MOTOR_STOPPED;
@@ -108,10 +115,10 @@ static void stop_at(uint32_t now)
 void Motor_Init(void)
 {
     uint32_t key = MotorIO_Lock();
-    initialized = false;
+    initialized = false; motion_current=(MotorCurrent){0};excitation_started=motion_sample_valid=false;
     sound_reset();target_reached=false;
     direction_reversed = false; current_ready = false;
-    supervised = height_valid = moving_to = over_current = teaching = false;
+    supervised = height_valid = moving_to = teaching = false;
     requested = active = previous = MOTOR_STOP;
     duty = applied_duty = 0;
     renewed_at = stopped_at = prepared_at = MotorIO_Millis();
@@ -192,8 +199,8 @@ bool Motor_ResetFault(void)
         requested == MOTOR_STOP && active == MOTOR_STOP && !applied_duty;
     if (safe) {
         uint32_t now = MotorIO_Millis();
-        moving_to = over_current = false; requested = MOTOR_STOP; duty = applied_duty = 0;
-        renewed_at = service_at = sampled_at = current_at = now;
+        moving_to = false; requested = MOTOR_STOP; duty = applied_duty = 0;
+        renewed_at = service_at = current_at = now;
         fault = MOTOR_FAULT_NONE; state = MOTOR_STOPPED;
     }
     MotorIO_Unlock(key); return safe;
@@ -221,7 +228,7 @@ void Motor_Request(MotorDirection direction, unsigned percent)
     MotorIO_Unlock(key);
 }
 
-void Motor_Tick1ms(uint32_t now)
+static void motor_tick(uint32_t now)
 {
     uint32_t sound_key=MotorIO_Lock();sound_tick(now);MotorIO_Unlock(sound_key);
     if (!initialized || fault != MOTOR_FAULT_NONE || MotorSound_Driving()) return;
@@ -250,7 +257,7 @@ void Motor_Tick1ms(uint32_t now)
             (requested == MOTOR_RAISE ? MOTOR_LOWER : MOTOR_RAISE) : requested;
         MotorIO_Direction(physical); /* PWM remains low throughout setup. */
         active = previous = requested; prepared_at = now; state = MOTOR_STARTING;
-        current_at = now; over_current = false;
+        current_at = now;
         return;
     }
     if ((uint32_t)(now - prepared_at) >= MOTOR_SETUP_MS) {
@@ -265,11 +272,24 @@ void Motor_Tick1ms(uint32_t now)
             unsigned approach=limit_approach(moving_to?preset_cruise_duty:duty,e.counts,requested);
             if(output>approach)output=approach;
         }
-        if (output && !applied_duty) current_at=now;
+        if (output && !excitation_started) {
+            excitation_started=motion_sample_valid=true;motion_direction=active==MOTOR_LOWER;excitation_at=current_at=now;
+            ring_at=ring_count=current_sum=0;last_stage=3;
+            motion_current=(MotorCurrent){0};
+            MotorIO_MotionCurrentStart(); /* Arm before the first PWM edge. */
+            if(fault)return;
+        }
         if (output || applied_duty) MotorIO_PWM(output);
         applied_duty = output;
         state = active == MOTOR_RAISE ? MOTOR_RAISING : MOTOR_LOWERING;
     }
+}
+
+/* ADC faults must not preempt a state transition and allow its remaining
+   writes to re-enable PWM after stop. Nested existing locks preserve PRIMASK. */
+void Motor_Tick1ms(uint32_t now)
+{
+    uint32_t key=MotorIO_Lock();motor_tick(now);MotorIO_Unlock(key);
 }
 
 MotorState Motor_GetState(void) { return state; }
@@ -293,32 +313,22 @@ void Motor_CurrentInit(void)
 void Motor_ReadCurrent(MotorCurrent *current)
 {
     if (!current) return;
-    *current = (MotorCurrent){.state = MOTOR_CURRENT_UNAVAILABLE};
+    *current = (MotorCurrent){.state = MOTOR_CURRENT_UNAVAILABLE,.startup_clipped=motion_current.startup_clipped};
     if (!current_ready || MotorSound_Driving()) return;
     MotorStatus before, after;
     Motor_ReadStatus(&before);
     if ((before.state != MOTOR_RAISING && before.state != MOTOR_LOWERING) || !before.duty_percent) {
         current->state = MOTOR_CURRENT_OFF; return;
     }
-    /* Reject startup/direction-select settling and stale samples on stop/reverse. */
-    if ((uint32_t)(MotorIO_Millis() - prepared_at) < 10U) return;
-    uint16_t raw; bool clipped;
-    if (!MotorIO_ReadCurrent(&raw, &clipped) || raw > 4095U) return;
+    uint32_t key=MotorIO_Lock();*current=motion_current;MotorIO_Unlock(key);
     Motor_ReadStatus(&after);
-    if (before.state != after.state || before.direction != after.direction ||
-        before.duty_percent != after.duty_percent || before.command != after.command) {
-        current->state = MOTOR_CURRENT_OFF; return;
-    }
-    current->adc_raw = raw;
-    if (clipped) { current->state = MOTOR_CURRENT_CLIPPED; return; }
-    const uint32_t divisor = 4095U * MOTOR_CURRENT_SENSE_OHMS;
-    current->milliamps = (uint32_t)(((uint64_t)raw * MOTOR_CURRENT_VDDA_MV * MOTOR_CURRENT_RATIO + divisor / 2U) / divisor);
-    current->state = MOTOR_CURRENT_VALID;
+    if(before.state!=after.state || before.direction!=after.direction || before.command!=after.command)
+        current->state=MOTOR_CURRENT_OFF;
 }
 
 
 /* All shared changes use the same interrupt lock as the low-level controller.
-   ADC acquisition stays in foreground; SysTick independently enforces freshness,
+   ADC acquisition/protection run in timer/ADC IRQs; SysTick independently enforces freshness,
    target/limit stopping, progress and run time even during LCD/foreground stalls. */
 static void trip(MotorFault reason, uint32_t now)
 {
@@ -326,6 +336,46 @@ static void trip(MotorFault reason, uint32_t now)
     bool fresh=fault==MOTOR_FAULT_NONE;
     stop_at(now); fault = reason; state = MOTOR_FAULT;
     if(fresh)MotorSound_Notify(MOTOR_SOUND_FAULT);
+}
+
+void Motor_CurrentError(void)
+{
+    uint32_t key=MotorIO_Lock();
+    if(supervised && excitation_started && !MotorSound_Driving())
+        trip(MOTOR_FAULT_SENSE,MotorIO_Millis());
+    MotorIO_Unlock(key);
+}
+void Motor_CurrentSample(uint16_t raw,bool energized)
+{
+    uint32_t key=MotorIO_Lock(),now=MotorIO_Millis();
+    if(!energized || !motion_sample_valid || fault || MotorSound_Driving()) {
+        MotorIO_Unlock(key);return;
+    }
+    current_at=now;
+    unsigned d=motion_direction;
+    const CurrentEnvelope *e=&config.envelope[d];
+    uint32_t elapsed=now-excitation_at;
+    unsigned stage=elapsed<e->time_ms[0]?0:elapsed<e->time_ms[1]?1:2;
+    bool bypass=stage==0 && (config.startup_clip_flags&(1U<<d));
+    if(stage!=last_stage){ring_count=ring_at=current_sum=0;last_stage=stage;}
+    if(raw>4095 || (raw>=4090 && !bypass)) {
+        motion_current.state=MOTOR_CURRENT_CLIPPED;trip(MOTOR_FAULT_SENSE,now);
+        MotorIO_Unlock(key);return;
+    }
+    if(raw>=4090)motion_current.startup_clipped=true;
+    if(ring_count==4)current_sum-=current_ring[ring_at];else ++ring_count;
+    current_ring[ring_at]=raw;current_sum+=raw;ring_at=(ring_at+1)&3;
+    motion_current.adc_raw=(current_sum+ring_count/2)/ring_count;
+    const uint32_t divisor=4095U*MOTOR_CURRENT_SENSE_OHMS;
+    motion_current.milliamps=((uint64_t)motion_current.adc_raw*MOTOR_CURRENT_VDDA_MV*MOTOR_CURRENT_RATIO+divisor/2)/divisor;
+    motion_current.state=MOTOR_CURRENT_VALID;
+    unsigned limit=stage<2?e->current_da[stage]*100U:
+                   (d?config.lower_current_da:config.raise_current_da)*100U;
+    /* Four freshly acquired samples (~1ms), no old40ms overload delay.
+       Unlimited is legal only during timed Point1; clipping is independent. */
+    if(supervised && ring_count==4 && limit && motion_current.milliamps>limit)
+        trip(MOTOR_FAULT_CURRENT,now);
+    MotorIO_Unlock(key);
 }
 
 static bool position_sample(EncoderSnapshot *e)
@@ -365,7 +415,7 @@ void Motor_Configure(const DeviceSettings *settings)
             config.encoder_reversed != settings->encoder_reversed ||
             config.counts_configured != settings->counts_configured) height_valid = false;
         config = *settings; supervised = true;
-        service_at = sampled_at = current_at = MotorIO_Millis();
+        service_at = current_at = MotorIO_Millis();
         if (height_valid) {
             low_count = reference_count + ((int64_t)config.min_cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
             high_count = reference_count + ((int64_t)config.max_cm * 100 - reference_height) * config.counts_per_cm_centi / 10000;
@@ -563,27 +613,6 @@ void Motor_Service(void)
         trip(MOTOR_FAULT_TIMEOUT, now);
     service_at = now;
     if (moving_to && fault == MOTOR_FAULT_NONE) renewed_at = now;
-    bool running = state == MOTOR_RAISING || state == MOTOR_LOWERING;
-    MotorDirection direction = active;
-    MotorIO_Unlock(key);
-    if (!running || (uint32_t)(now - sampled_at) < MOTOR_CURRENT_SAMPLE_MS) return;
-    sampled_at = now;
-    MotorCurrent current; Motor_ReadCurrent(&current);
-    key = MotorIO_Lock();
-    if (active == direction && (state == MOTOR_RAISING || state == MOTOR_LOWERING)) {
-        if (current.state == MOTOR_CURRENT_CLIPPED) trip(MOTOR_FAULT_SENSE, now);
-        else if (current.state == MOTOR_CURRENT_VALID) {
-            current_at = now;
-            unsigned limit = (direction == MOTOR_RAISE ? config.raise_current_da : config.lower_current_da) * 100U;
-            if (current.milliamps > limit) {
-                if (!over_current) { over_current = true; over_at = now; }
-                /* Twofold overload trips at the first valid sample; modest
-                   excess must remain present for 40 ms. No long inrush bypass. */
-                if (current.milliamps >= limit * 2U || (uint32_t)(now - over_at) >= MOTOR_OVERCURRENT_MS)
-                    trip(MOTOR_FAULT_CURRENT, now);
-            } else over_current = false;
-        }
-    }
     MotorIO_Unlock(key);
 }
 
@@ -761,7 +790,7 @@ static void sound_tick(uint32_t now)
         sound_completed=false;sound_owned=false;sound_phase=SOUND_IDLE;
         /* A newly accepted motion command has not owned the service clock
            during audio. Begin its ordinary lease at this stopped handoff. */
-        service_at=sampled_at=current_at=now;over_current=false;
+        service_at=current_at=now;
         sound_guard=true;return;
     }
     EncoderSnapshot encoder;

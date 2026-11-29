@@ -98,9 +98,9 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 17U
+#define CONFIG_VERSION 18U
 #define CONFIG_START 128U
-#define CONFIG_SLOTS 15U
+#define CONFIG_SLOTS 13U
 typedef struct {
     uint32_t magic, version, width, height, orientation, reserved;
     TouchCalibration cal;
@@ -108,7 +108,7 @@ typedef struct {
     uint32_t crc, reserved2;
     uint64_t commit;
 } ConfigRecord;
-_Static_assert(sizeof(DeviceSettings) == 64, "Settings storage layout changed");
+_Static_assert(sizeof(DeviceSettings) == 80, "Settings storage layout changed");
 _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, colour_index) == 20 &&
                offsetof(DeviceSettings, saver_seconds) == 24 &&
@@ -122,11 +122,11 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, decel_distance_mm) == 44 &&
                offsetof(DeviceSettings, min_pwm_pct) == 46 &&
                offsetof(DeviceSettings, max_run_seconds) == 48 &&
-               offsetof(DeviceSettings, run_reserved) == 50 &&
+               offsetof(DeviceSettings, startup_clip_flags) == 50 &&
                offsetof(DeviceSettings, ramp_up_ds) == 52 &&
                offsetof(DeviceSettings, learned_scale_centi) == 60, "Legacy settings prefix changed");
-_Static_assert(sizeof(ConfigRecord) == 128, "Configuration must fit a slot");
-_Static_assert(offsetof(ConfigRecord, crc) == 112, "Unexpected record padding");
+_Static_assert(sizeof(ConfigRecord) == 144, "Configuration must fit a slot");
+_Static_assert(offsetof(ConfigRecord, crc) == 128, "Unexpected record padding");
 
 /* Version 1 stored one shared current limit and no rotation ratio. */
 typedef struct {
@@ -145,26 +145,26 @@ _Static_assert(sizeof(SettingsV1) == 14, "Legacy settings layout changed");
 _Static_assert(sizeof(ConfigRecordV1) == 128 && offsetof(ConfigRecordV1, crc) == 112,
                "Legacy record layout changed");
 
-static const uint8_t *slot_address(unsigned slot)
-{
-    return _touch_calibration_start + CONFIG_START + slot * sizeof(ConfigRecord);
-}
-
 static bool latest_config(ConfigRecord *record)
 {
-    for (int slot = CONFIG_SLOTS - 1; slot >= 0; --slot) {
-        const volatile ConfigRecord *stored = (const volatile ConfigRecord *)slot_address((unsigned)slot);
-        if (stored->commit != CAL_COMMIT) continue;
-        memcpy(record, slot_address((unsigned)slot), sizeof(*record));
-        if (record->magic != CONFIG_MAGIC ||
-            (record->version < 1U || record->version > CONFIG_VERSION) ||
-            record->width != DISPWIDTH || record->height != DISPHEIGHT ||
-            record->orientation != CAL_ORIENTATION ||
-            record->crc != crc_bytes(record, offsetof(ConfigRecord, crc)) ||
-            !valid_matrix(&record->cal)) continue;
+    /* v1..17 use128-byte records; v18 uses144. Scan aligned starts in
+       descending address order, so mixed append histories and failed writes work. */
+    for (int offset=2048-128; offset>=CONFIG_START; offset-=8) {
+        const uint8_t *bytes=_touch_calibration_start+offset;
+        uint32_t magic,version;memcpy(&magic,bytes,4);memcpy(&version,bytes+4,4);
+        if(magic!=CONFIG_MAGIC || version<1 || version>CONFIG_VERSION)continue;
+        unsigned size=version<18?128:sizeof(*record),crc_at=version<18?112:offsetof(ConfigRecord,crc);
+        if((unsigned)offset+size>2048)continue;
+        uint64_t commit;uint32_t crc;
+        memcpy(&commit,bytes+size-8,8);memcpy(&crc,bytes+crc_at,4);
+        if(commit!=CAL_COMMIT || crc!=crc_bytes(bytes,crc_at))continue;
+        memset(record,0,sizeof(*record));
+        memcpy(record,bytes,version<18?112:sizeof(*record));
+        if(record->width!=DISPWIDTH || record->height!=DISPHEIGHT ||
+           record->orientation!=CAL_ORIENTATION || !valid_matrix(&record->cal))continue;
         if (record->version == 1U) {
             ConfigRecordV1 old;
-            memcpy(&old, record, sizeof(old));
+            memcpy(&old, bytes, sizeof(old));
             Settings_Default(&record->settings);
             record->settings.colour_index = 0; /* Version-1 grey in the old palette. */
             record->settings.raise_current_da = old.settings.current_da;
@@ -243,7 +243,7 @@ static bool latest_config(ConfigRecord *record)
         if (record->version < 14U) {
             /* Old record padding must never become an arbitrary timeout. */
             record->settings.max_run_seconds = 120;
-            record->settings.run_reserved = 0;
+            record->settings.startup_clip_flags = 0;
         }
         if (record->version < 15U) {
             record->settings.ramp_up_ds=0;
@@ -252,6 +252,7 @@ static bool latest_config(ConfigRecord *record)
             record->settings.learned_scale_centi=0;
         }
         if (record->version < 16U) record->settings.limits_swapped = record->settings.limits_nc = 0;
+        if(record->version<18)Settings_InitEnvelopes(&record->settings);
         if (Settings_Error(&record->settings) == NULL) return true;
     }
     return false;
@@ -297,18 +298,16 @@ bool TouchCal_SaveSettings(const TouchCalibration *cal, const DeviceSettings *se
         .orientation = CAL_ORIENTATION, .commit = CAL_COMMIT
     };
     record.crc = crc_bytes(&record, offsetof(ConfigRecord, crc));
-    unsigned slot;
-    for (slot = 0; slot < CONFIG_SLOTS; ++slot) {
-        bool erased = true;
-        const volatile uint8_t *data = slot_address(slot);
-        for (unsigned i = 0; i < sizeof(record); ++i)
-            if (data[i] != 0xffU) { erased = false; break; }
-        if (erased) break;
-    }
+    /* Append after every used byte, including partial legacy records. Never
+       put a new record before a later legacy record or overwrite its tail. */
+    unsigned used=CONFIG_START;
+    for(unsigned i=CONFIG_START;i<2048;++i)
+        if(_touch_calibration_start[i]!=0xffU)used=i+1;
+    unsigned slot=(used-CONFIG_START+sizeof(record)-1)/sizeof(record);
     ILI9341_WaitForIdle();
     if (HAL_FLASH_Unlock() != HAL_OK) return false;
     bool ok = true;
-    if (slot == CONFIG_SLOTS) {
+    if (slot >= CONFIG_SLOTS) {
         FLASH_EraseInitTypeDef erase = {
             .TypeErase = FLASH_TYPEERASE_PAGES, .Banks = FLASH_BANK_1,
             .Page = (page - FLASH_BASE) / FLASH_PAGE_SIZE, .NbPages = 1

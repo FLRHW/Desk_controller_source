@@ -12,7 +12,7 @@ static void setup(unsigned seconds,uint32_t start){
 static void advance(unsigned ms,bool service,bool manual,bool edges){while(ms--){
  if(manual)Motor_Request(MOTOR_RAISE,50);
  if(edges){MotorStatus s;Motor_ReadStatus(&s);encoder_counter=(uint16_t)(encoder_counter+(s.command==MOTOR_LOWER?-1:1));}
- ++tick;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);if(service)Motor_Service();
+ ++tick;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);if(service)Motor_Service();
 }}
 static void cutoff(unsigned allowance){
  advance(allowance-1,true,false,true);assert(Motor_MovingTo()&&!Motor_GetFault());

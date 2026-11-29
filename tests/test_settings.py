@@ -253,7 +253,7 @@ int main(void){
     uint8_t v13[128];memcpy(v13,v12,128);version=13;memcpy(v13+4,&version,4);
     previous.min_pwm_pct=25;memcpy(v13+48,&previous,48);memset(v13+96,0xa5,16);
     crc=record_crc(v13,112);memcpy(v13+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v13,128);
-    assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==120&&!loaded.run_reserved&&
+    assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==120&&!loaded.startup_clip_flags&&
            loaded.min_pwm_pct==25&&loaded.decel_distance_mm==50&&loaded.height_saved&&
            loaded.saved_height_centi_cm==9000&&loaded.motor_reversed&&loaded.encoder_reversed);
     assert(TouchCal_SaveSettings(&cal,&loaded));
@@ -266,7 +266,7 @@ int main(void){
     /* Version 14 uses only the 52-byte prefix. Ignore all twelve old padding
        bytes, rather than inventing a ramp, physical bounds or learned scale. */
     uint8_t v14[128];memcpy(v14,v13,128);version=14;memcpy(v14+4,&version,4);
-    previous.max_run_seconds=3600;previous.run_reserved=0;
+    previous.max_run_seconds=3600;previous.startup_clip_flags=0;
     memcpy(v14+48,&previous,52);memset(v14+100,0xa5,12);
     crc=record_crc(v14,112);memcpy(v14+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v14,128);
     assert(TouchCal_LoadSettings(&loaded)&&loaded.max_run_seconds==3600&&!loaded.ramp_up_ds&&

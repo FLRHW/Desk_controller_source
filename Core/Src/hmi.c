@@ -626,9 +626,19 @@ static void text_button(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 
 static const char *field_names[SET_COUNT] = {
     "RAISE STEADY CURRENT", "LOWER STEADY CURRENT", "ENCODER SCALE", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
-    "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT", "SCREENSAVER TIME", "DECEL DISTANCE", "MIN PWM", "MAX RUN TIME", "RAMP UP TIME"
+    "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT", "SCREENSAVER TIME", "DECEL DISTANCE", "MIN PWM", "MAX RUN TIME", "RAMP UP TIME",
+    "RAISE P1 CURRENT", "RAISE P1 END TIME", "RAISE P2 CURRENT", "RAISE P2 END TIME",
+    "LOWER P1 CURRENT", "LOWER P1 END TIME", "LOWER P2 CURRENT", "LOWER P2 END TIME"
 };
 
+static const char *field_unit(SettingField field)
+{
+    if(Settings_EnvelopeField(field))return Settings_EnvelopeTime(field)?"ms":"A";
+    return (field==SET_SAVER_TIME||field==SET_MAX_RUN_TIME||field==SET_RAMP_UP)?"s":
+           field==SET_ENCODER_SCALE?"cnt/cm":field==SET_DECEL_DISTANCE?"cm":
+           Settings_Decimals(field)==1?"A":
+           (field==SET_LOWER||field==SET_RAISE||field==SET_MIN_PWM)?"%":"cm";
+}
 static void draw_editor(const DeviceSettings *draft, SettingField field, const char *value, const char *error)
 {
     static const char *keys[16] = {"1","2","3","DEL","4","5","6","CLR",
@@ -636,11 +646,13 @@ static void draw_editor(const DeviceSettings *draft, SettingField field, const c
     ILI9341_FillScreen(ui_background);
     ILI9341_DrawStringNoDMA(8, 2, editing_height ? "SET CURRENT HEIGHT" : field_names[field], ui_text, ui_background);
     ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", ui_value, ui_background);
-    const char *unit = (field == SET_SAVER_TIME || field == SET_MAX_RUN_TIME || field == SET_RAMP_UP) ? "s" : field == SET_ENCODER_SCALE ? "cnt/cm" : field == SET_DECEL_DISTANCE ? "cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "%" : "cm";
+    const char *unit = field_unit(field);
     unsigned unit_x = 8 + ((value[0] ? strlen(value) : 1) + 1) * CHARWIDTH;
     ILI9341_DrawStringNoDMA(unit_x, 27, unit, ui_value, ui_background);
     const char *hint = field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "0-100 PERCENT" : "0-180 cm";
+    if(Settings_EnvelopeField(field))hint=Settings_EnvelopeTime(field)?"0-5000 ms / FROM START":
+        Settings_EnvelopeUnlimited(field)?"0=UNLIMITED / 0.1-5 A":"0.1-5.0 A / STEP 0.1";
     char range[24];
     if (field >= SET_M1 && field <= SET_M3) {
         char low[SETTINGS_TEXT_CAPACITY], high[SETTINGS_TEXT_CAPACITY];
@@ -1007,8 +1019,9 @@ static void motor_test(void)
         format_signed(encoder.counts,count);
         MotorCurrent measured;Motor_ReadCurrent(&measured);
         uint16_t current_colour=ui_value;
-        if(measured.state==MOTOR_CURRENT_VALID) {
-            Settings_Format(SET_ENCODER_SCALE,(measured.milliamps+5U)/10U,current);strcat(current," A");
+        if(measured.startup_clipped && measured.state!=MOTOR_CURRENT_VALID) {strcpy(current,"STARTUP CLIPPED");current_colour=ui_value;}
+        else if(measured.state==MOTOR_CURRENT_VALID) {
+            Settings_Format(SET_ENCODER_SCALE,(measured.milliamps+5U)/10U,current);strcat(current," A");if(measured.startup_clipped)strcat(current," *");
         } else if(measured.state==MOTOR_CURRENT_OFF)strcpy(current,"OFF");
         else {strcpy(current,measured.state==MOTOR_CURRENT_CLIPPED?"CS LIMIT":"NO DATA");current_colour=RED;}
         motor_test_poll(&touch);
@@ -1102,11 +1115,12 @@ typedef enum {
     PAGE_ROOT, PAGE_UI, PAGE_PRESETS, PAGE_COLOURS, PAGE_CALIBRATION,
     PAGE_MOTION, PAGE_SPEED, PAGE_DECEL, PAGE_SAVER, PAGE_ENVELOPE,
     PAGE_RAISE_ENV, PAGE_LOWER_ENV, PAGE_RAISE_P3, PAGE_LOWER_P3,
-    PAGE_LIMITS, PAGE_OVERRIDES, PAGE_DIAGNOSTICS, PAGE_COUNT
+    PAGE_LIMITS, PAGE_OVERRIDES, PAGE_DIAGNOSTICS,
+    PAGE_RAISE_P1,PAGE_RAISE_P2,PAGE_LOWER_P1,PAGE_LOWER_P2, PAGE_COUNT
 } MenuPage;
 typedef enum { ITEM_PAGE, ITEM_FIELD, ITEM_COLOUR, ITEM_THEME, ITEM_SAVER_TYPE,
     ITEM_DIRECTIONS, ITEM_MODE, ITEM_TOUCH, ITEM_HEIGHT, ITEM_MOTOR,
-    ITEM_EMPTY, ITEM_SWITCHES, ITEM_TEACH, ITEM_RESULTS, ITEM_RESTORE, ITEM_UNFINISHED, ITEM_SCALE, ITEM_FAULT, ITEM_SOUNDS } MenuAction;
+    ITEM_EMPTY, ITEM_SWITCHES, ITEM_TEACH, ITEM_RESULTS, ITEM_RESTORE, ITEM_UNFINISHED, ITEM_SCALE, ITEM_FAULT, ITEM_SOUNDS, ITEM_CLIP } MenuAction;
 typedef struct { const char *label; MenuAction action; unsigned value; } MenuItem;
 #define LINK(label,page) {label,ITEM_PAGE,page}
 #define FIELD(label,field) {label,ITEM_FIELD,field}
@@ -1121,10 +1135,14 @@ static const MenuItem speed_items[] = {FIELD("LOWER SPEED",SET_LOWER),FIELD("RAI
 static const MenuItem decel_items[] = {FIELD("DISTANCE",SET_DECEL_DISTANCE),FIELD("MINIMUM PWM",SET_MIN_PWM)};
 static const MenuItem saver_items[] = {{"TYPE",ITEM_SAVER_TYPE,0},FIELD("TIME",SET_SAVER_TIME)};
 static const MenuItem envelope_items[] = {LINK("LOWER ENVELOPE",PAGE_LOWER_ENV),LINK("RAISE ENVELOPE",PAGE_RAISE_ENV)};
-static const MenuItem raise_env_items[] = {PLANNED("POINT 1"),PLANNED("POINT 2"),LINK("POINT 3",PAGE_RAISE_P3)};
-static const MenuItem lower_env_items[] = {PLANNED("POINT 1"),PLANNED("POINT 2"),LINK("POINT 3",PAGE_LOWER_P3)};
+static const MenuItem raise_env_items[] = {LINK("POINT 1",PAGE_RAISE_P1),LINK("POINT 2",PAGE_RAISE_P2),LINK("POINT 3",PAGE_RAISE_P3)};
+static const MenuItem lower_env_items[] = {LINK("POINT 1",PAGE_LOWER_P1),LINK("POINT 2",PAGE_LOWER_P2),LINK("POINT 3",PAGE_LOWER_P3)};
 static const MenuItem raise_p3_items[] = {FIELD("STEADY CURRENT",SET_RAISE_CURRENT)};
 static const MenuItem lower_p3_items[] = {FIELD("STEADY CURRENT",SET_LOWER_CURRENT)};
+static const MenuItem raise_p1_items[]={FIELD("CURRENT",SET_RAISE_I1),FIELD("END TIME",SET_RAISE_T1),{"STARTUP CLIP",ITEM_CLIP,0}};
+static const MenuItem raise_p2_items[]={FIELD("CURRENT",SET_RAISE_I2),FIELD("END TIME",SET_RAISE_T2)};
+static const MenuItem lower_p1_items[]={FIELD("CURRENT",SET_LOWER_I1),FIELD("END TIME",SET_LOWER_T1),{"STARTUP CLIP",ITEM_CLIP,1}};
+static const MenuItem lower_p2_items[]={FIELD("CURRENT",SET_LOWER_I2),FIELD("END TIME",SET_LOWER_T2)};
 static const MenuItem limit_items[] = {FIELD("MINIMUM HEIGHT",SET_MIN),FIELD("MAXIMUM HEIGHT",SET_MAX)};
 static const MenuItem override_items[] = {{"ENCODER",ITEM_SCALE,0},{"RESTORE CAL",ITEM_RESTORE,0},{"SET CURRENT HEIGHT",ITEM_HEIGHT,0},{"",ITEM_EMPTY,0}};
 static const MenuItem diagnostic_items[] = {{"MOTOR TEST",ITEM_MOTOR,0},{"FAULT / RESET",ITEM_FAULT,0},{"LIMIT SWITCHES",ITEM_SWITCHES,0},{"",ITEM_EMPTY,0}};
@@ -1138,7 +1156,9 @@ static const MenuDefinition menu_definitions[PAGE_COUNT] = {
     MENU("RAISE ENVELOPE",raise_env_items,true),MENU("LOWER ENVELOPE",lower_env_items,true),
     MENU("RAISE POINT 3",raise_p3_items,false),MENU("LOWER POINT 3",lower_p3_items,false),
     MENU("HEIGHT LIMITS",limit_items,false),MENU("CALIBRATION OVERRIDES",override_items,true),
-    MENU("DIAGNOSTICS",diagnostic_items,true)
+    MENU("DIAGNOSTICS",diagnostic_items,true),
+    MENU("RAISE POINT 1",raise_p1_items,true),MENU("RAISE POINT 2",raise_p2_items,true),
+    MENU("LOWER POINT 1",lower_p1_items,true),MENU("LOWER POINT 2",lower_p2_items,true)
 };
 #undef MENU
 #undef LINK
@@ -1198,9 +1218,9 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
         if (item->action == ITEM_FIELD) {
             SettingField field = (SettingField)item->value;
             Settings_Format(field, Settings_Get(draft,field),value);
-            unit = (field == SET_SAVER_TIME || field == SET_MAX_RUN_TIME || field == SET_RAMP_UP) ? "s" : field == SET_RAISE_CURRENT || field == SET_LOWER_CURRENT ? "A" :
-                field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM ? "%" : "cm";
+            unit = field_unit(field);
         }
+        if(item->action==ITEM_FIELD&&Settings_EnvelopeUnlimited(item->value)&&!Settings_Get(draft,item->value)){strcpy(value,"UNLIMITED");unit="";}
         if(item->action==ITEM_FIELD&&item->value==SET_SAVER_TIME&&!draft->saver_seconds){strcpy(value,"OFF");unit="";}
         if(item->action==ITEM_FIELD&&item->value==SET_SAVER_TIME&&draft->saver_seconds) {
             strcat(value," s"); unit=""; /* Right-align complete value+unit. */
@@ -1209,6 +1229,7 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
             if (value[0]) { strcat(value," "); strcat(value,unit); }
             const char *detail=item->action==ITEM_UNFINISHED?"PLANNED":value;
             if(item->action==ITEM_SOUNDS)detail="ON";
+            if(item->action==ITEM_CLIP)detail=(draft->startup_clip_flags&(1U<<item->value))?"ALLOW (DEV)":"FAULT";
             if(item->action==ITEM_THEME)detail=draft->light_mode?"LIGHT":"DARK";
             if(item->action==ITEM_MODE)detail=timed_preview?"TIMED PLANNED":"ENCODER";
             if(item->action==ITEM_SCALE)detail=draft->cal_valid&&!draft->scale_manual?"CAL":"MAN";
@@ -1652,6 +1673,10 @@ static void settings_menu(void)
         case ITEM_PAGE: if (depth+1<sizeof(stack)/sizeof(stack[0])) { stack[++depth]=(MenuPage)item->value; pages[depth]=0; } break;
         case ITEM_FIELD: edit_setting(&draft,(SettingField)item->value); break;
         case ITEM_COLOUR: edit_colour(&draft,(ThemeRole)item->value); break;
+        case ITEM_CLIP:
+                if(!(draft.startup_clip_flags&(1U<<item->value)) &&
+                   !menu_prompt("DEVELOPMENT OPTION","ADC OVERVOLTAGE UNSAFE",true,false))break;
+                draft.startup_clip_flags^=1U<<item->value;break;
         case ITEM_THEME: draft.light_mode^=1; break;
         case ITEM_SAVER_TYPE: draft.saver_type=(draft.saver_type+1)%SETTINGS_SAVER_TYPES; break;
         case ITEM_DIRECTIONS: edit_directions(&draft); break;

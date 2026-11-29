@@ -302,7 +302,7 @@ void ADC1_2_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
-
+void TIM6_DAC_IRQHandler(void){MotorIO_CurrentTimerIRQ();}
 /* USER CODE END 1 */
 
 

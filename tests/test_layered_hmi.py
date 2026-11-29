@@ -49,8 +49,8 @@ int main(void){
  /* Saver types cycle directly, wrap and persist; time retains its editor. */
  for(unsigned type=0;type<4;++type){assert(TouchCal_LoadSettings(&loaded));unsigned turns=(type+4-loaded.saver_type)%4;
  reset();root();tap(240,64);tap(60,140);for(unsigned i=0;i<turns;++i)tap(30,64);tap(30,140);number("300");tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.saver_type==type&&loaded.saver_seconds==300);}
- /* Mode preview stays on the motion page; Points1/2 remain placeholders. */
- reset();motion();tap(240,140);tap(240,140);tap(60,140);tap(60,64);tap(60,64);tap(40,217);tap(240,64);tap(40,217);tap(260,217);run();assert(not_implemented>=2);
+ /* Mode preview and implemented Points1/2 navigate without placeholder notice. */
+ reset();motion();tap(240,140);tap(240,140);tap(60,140);tap(60,64);tap(60,64);tap(40,217);tap(240,64);tap(40,217);tap(260,217);run();assert(!not_implemented);
  /* Ramp-up is now a real saved tenths-of-a-second editor. */
  reset();motion();tap(60,64);tap(60,140);number("2.5");tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.ramp_up_ds==25);
  /* Page 2 remembers page when returning from Height limits / overrides. */

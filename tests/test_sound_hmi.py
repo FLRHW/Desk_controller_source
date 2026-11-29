@@ -71,7 +71,7 @@ if __name__=='__main__':
  source=source.replace('static bool motor_output;','static bool wave;static unsigned wave_result;\nstatic bool motor_output;')
  source=source.replace('void MotorIO_Off(void){','void MotorIO_Off(void){wave=false;if(wave_result==0)wave_result=3;')
  source=source.replace('void HAL_Delay(uint32_t ms){','static unsigned end_at;static bool simulate;\nvoid HAL_Delay(uint32_t ms){')
- source=source.replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(simulate&&motor_output)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?2:-2));Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
+ source=source.replace('++tick;host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(simulate&&motor_output)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?2:-2));host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
  source=source.replace('    assert(tick<120000);','    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
  source=source.replace('    assert(!locked && addr>=','    assert(!wave);\n    assert(!locked && addr>=')
  backend=sound_mock.replace('static bool wave,','static bool ').replace('wave_result=3;','wave_result;')

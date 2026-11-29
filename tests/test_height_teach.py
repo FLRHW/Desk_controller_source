@@ -8,7 +8,7 @@ static void setup(void){
  Settings_Set(&cfg,SET_ENCODER_SCALE,10000);cfg.raise_current_da=cfg.lower_current_da=50;
  Motor_Configure(&cfg);assert(Motor_SetHeight(0));
 }
-static void held(MotorDirection d,unsigned ms){while(ms--){Motor_Request(d,50);++tick;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);Motor_Service();}}
+static void held(MotorDirection d,unsigned ms){while(ms--){Motor_Request(d,50);++tick;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);Motor_Service();}}
 typedef struct {unsigned at,duration,x,y;} Event;
 static Event events[100];static unsigned n,next_at;
 static bool inject_save_failure;
@@ -77,7 +77,7 @@ int main(void){
  Motor_EndTeach();int32_t height;assert(!motor_output&&!Motor_GetHeight(&height));
  setup();assert(Motor_BeginTeach());cfg.lower_current_da=1;Motor_EndTeach();Motor_Configure(&cfg);assert(Motor_BeginTeach());
  current_adc_raw=1000;held(MOTOR_LOWER,100);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);Motor_EndTeach();
- setup();assert(Motor_BeginTeach());held(MOTOR_LOWER,20);tick+=50;Motor_Tick1ms(tick);assert(Motor_GetFault()==MOTOR_FAULT_TIMEOUT&&!motor_output);Motor_EndTeach();
+ setup();assert(Motor_BeginTeach());held(MOTOR_LOWER,20);tick+=50;host_adc_tick();Motor_Tick1ms(tick);assert(Motor_GetFault()==MOTOR_FAULT_TIMEOUT&&!motor_output);Motor_EndTeach();
  /* Restore an endpoint captured before a flash write, retaining later edges. */
  setup();EncoderSnapshot e;Encoder_Read(&e);encoder_counter=100;Encoder_Tick1ms(++tick);
  assert(Motor_RestoreHeightAt(15000,e.counts,e.epoch));assert(Motor_GetHeight(&height)&&height==15100);
@@ -132,7 +132,7 @@ int main(void){
 '''
 if __name__=='__main__':
  source=fixture.replace('int main(void){','int calibration_suite_main(void){')
- source=source.replace('void HAL_Delay(uint32_t ms){','static void simulate(void);\nvoid HAL_Delay(uint32_t ms){').replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;simulate();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
+ source=source.replace('void HAL_Delay(uint32_t ms){','static void simulate(void);\nvoid HAL_Delay(uint32_t ms){').replace('++tick;host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;simulate();host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
  source=source.replace('void ILI9341_DrawStringNoDMA(', 'static void cal_glyph(uint16_t,uint16_t,const char*);\nvoid ILI9341_DrawStringNoDMA(')
  source=source.replace('    if(label_override)label_override(s);','    cal_glyph(x,y,s);\n    if(label_override)label_override(s);')
  source=source.replace('void ILI9341_FillRect(', 'static void cal_clear(uint16_t,uint16_t,uint16_t,uint16_t);\nvoid ILI9341_FillRect(')

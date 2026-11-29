@@ -10,6 +10,10 @@
 #define SETTINGS_SCALE_MAX_CENTI 100000000U
 
 typedef struct {
+    uint16_t current_da[2]; /* Point 1:0=Unlimited; otherwise0.1..5 A. Point2:0.1..5 A. */
+    uint16_t time_ms[2]; /* Absolute elapsed excitation times,0..5000 ms,T1<=T2. */
+} CurrentEnvelope;
+typedef struct {
     uint32_t counts_per_cm_centi; /* Hundredths of decoded encoder counts/cm. */
     uint16_t raise_current_da, lower_current_da; /* Tenths of an amp; 1..50 means 0.1..5.0 A. */
     uint16_t min_cm, max_cm, memory_cm[3];
@@ -29,16 +33,19 @@ typedef struct {
     uint8_t min_pwm_pct; /* Approach floor, capped at the direction's cruise duty. */
     uint8_t decel_reserved;
     uint16_t max_run_seconds; /* Full configured-height-span travel time, 1..3600 s; default 120. */
-    uint16_t run_reserved;
+    uint16_t startup_clip_flags; /* Development exception:bit0 Raise,bit1 Lower; only before T1. */
     uint16_t ramp_up_ds; /* 0..50 tenths of a second, zero disables. */
     uint16_t cal_low_cm, cal_high_cm;
     uint8_t cal_valid, scale_manual;
     uint32_t learned_scale_centi;
+    CurrentEnvelope envelope[2]; /* Raise, Lower; Point3 uses existing steady limits. */
 } DeviceSettings;
 
 typedef enum {
     SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_ENCODER_SCALE, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
-    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_MAX_RUN_TIME, SET_RAMP_UP, SET_COUNT
+    SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_MAX_RUN_TIME, SET_RAMP_UP,
+    SET_RAISE_I1, SET_RAISE_T1, SET_RAISE_I2, SET_RAISE_T2,
+    SET_LOWER_I1, SET_LOWER_T1, SET_LOWER_I2, SET_LOWER_T2, SET_COUNT
 } SettingField;
 
 typedef enum { THEME_BOXES, THEME_TEXT, THEME_HIGHLIGHT, THEME_VALUES, THEME_ROLES } ThemeRole;
@@ -56,6 +63,10 @@ bool Settings_InputAllowed(SettingField field, const char *text);
 /* Compute from decoded counts, never multiply x4 again. Does not change limits/presets. */
 bool Settings_Teach(DeviceSettings *s, unsigned low, unsigned high, int64_t delta);
 bool Settings_RestoreScale(DeviceSettings *s);
+bool Settings_EnvelopeField(SettingField f);
+bool Settings_EnvelopeTime(SettingField f);
+bool Settings_EnvelopeUnlimited(SettingField f);
+void Settings_InitEnvelopes(DeviceSettings *s);
 unsigned Settings_Decimals(SettingField field);
 void Settings_Format(SettingField field, uint32_t value, char text[SETTINGS_TEXT_CAPACITY]);
 #endif

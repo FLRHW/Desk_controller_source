@@ -2,6 +2,7 @@
  * override these weak seams; production does not compile this file. */
 #include "motor_io.h"
 #define WEAK __attribute__((weak))
+WEAK void MotorIO_MotionCurrentStart(void){}
 WEAK bool MotorIO_SoundAvailable(void){return false;}
 WEAK void MotorIO_SoundDirection(void){}
 WEAK void MotorIO_SoundStart(unsigned f,unsigned ms,unsigned duty){}

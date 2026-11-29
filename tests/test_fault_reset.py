@@ -3,7 +3,7 @@ from test_touch_calibration import fixture, run_test
 extra=r'''
 static DeviceSettings cfg;
 static void setup(void){tick=0;current_adc_ok=true;current_adc_clipped=false;current_adc_raw=0;Motor_Init();Encoder_Init();Motor_CurrentInit();Settings_Default(&cfg);cfg.raise_current_da=cfg.lower_current_da=1;Motor_Configure(&cfg);}
-static void fault_current(void){current_adc_raw=1000;for(unsigned i=0;i<100&&!Motor_GetFault();++i){Motor_Service();Motor_Request(MOTOR_RAISE,50);++tick;Motor_Tick1ms(tick);}assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);}
+static void fault_current(void){current_adc_raw=1000;for(unsigned i=0;i<100&&!Motor_GetFault();++i){Motor_Service();Motor_Request(MOTOR_RAISE,50);++tick;host_adc_tick();Motor_Tick1ms(tick);}assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);}
 typedef struct {unsigned from,to,x,y;bool valid;} Contact;
 static Contact contacts[8];static unsigned count,end_at,reset_labels;
 static bool clear_sensor;
@@ -16,7 +16,7 @@ static void run(unsigned end){tick=ready_at=0;step=-1;ready_count=0;goal=100;boo
  assert(!motor_output&&reset_labels);
 }
 int main(void){
- setup();fault_current();assert(Motor_ResetFault());assert(!motor_output&&!Motor_MovingTo()&&Motor_GetState()==MOTOR_STOPPED);++tick;Motor_Tick1ms(tick);assert(!motor_output);current_adc_raw=0;Motor_Service();Motor_Request(MOTOR_LOWER,50);for(unsigned i=0;i<260;++i){Motor_Service();Motor_Request(MOTOR_LOWER,50);++tick;Motor_Tick1ms(tick);}assert(motor_output&&motor_direction==MOTOR_LOWER);Motor_Stop();
+ setup();fault_current();assert(Motor_ResetFault());assert(!motor_output&&!Motor_MovingTo()&&Motor_GetState()==MOTOR_STOPPED);++tick;host_adc_tick();Motor_Tick1ms(tick);assert(!motor_output);current_adc_raw=0;Motor_Service();Motor_Request(MOTOR_LOWER,50);for(unsigned i=0;i<260;++i){Motor_Service();Motor_Request(MOTOR_LOWER,50);++tick;host_adc_tick();Motor_Tick1ms(tick);}assert(motor_output&&motor_direction==MOTOR_LOWER);Motor_Stop();
  setup();fault_current();current_adc_ok=false;assert(!Motor_ResetFault()&&Motor_GetFault()==MOTOR_FAULT_CURRENT);current_adc_ok=true;current_adc_clipped=true;assert(!Motor_ResetFault());current_adc_clipped=false;encoder_counter=(uint16_t)(encoder_counter+32768);Encoder_Tick1ms(++tick);assert(!Motor_ResetFault());Encoder_Zero();assert(Motor_ResetFault());
  setup();Motor_EmergencyStop();assert(!Motor_ResetFault()&&Motor_GetFault()==MOTOR_FAULT_EMERGENCY);
  flash=mmap((void*)0x0800f000,4096,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);assert(flash!=MAP_FAILED);flash+=2048;memset(flash,255,2048);

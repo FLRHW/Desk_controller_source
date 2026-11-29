@@ -12,7 +12,7 @@ static void setup(void){
 static void advance(unsigned ms,int counts,bool service){
  for(unsigned i=0;i<ms;++i){
   if(motor_output)encoder_counter=(uint16_t)(encoder_counter+counts);
-  ++tick;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);
+  ++tick;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);
   if(service && tick%10==0)Motor_Service();
  }
 }
@@ -47,10 +47,8 @@ int main(void){
  Motor_Release();held(MOTOR_RAISE,200);assert(!motor_output); /* Latched. */
  setup();Motor_SetReversed(true);current_adc_raw=1000;held(MOTOR_RAISE,120);assert(motor_output);
  Motor_Stop();held(MOTOR_LOWER,400);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT);
- /* Above limit for less than 40ms clears; sustained modest excess trips. */
- setup();current_adc_raw=1400;held(MOTOR_RAISE,30);assert(!Motor_GetFault());
- current_adc_raw=0;held(MOTOR_RAISE,50);assert(motor_output);
- current_adc_raw=1400;held(MOTOR_RAISE,80);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);
+ /* Four-sample envelope average replaces the old40ms excess delay. */
+ setup();current_adc_raw=1400;held(MOTOR_RAISE,6);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);
  setup();current_adc_raw=3000;held(MOTOR_RAISE,25);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT);
  setup();current_adc_clipped=true;held(MOTOR_RAISE,25);assert(Motor_GetFault()==MOTOR_FAULT_SENSE);
  setup();current_adc_ok=false;held(MOTOR_RAISE,120);assert(Motor_GetFault()==MOTOR_FAULT_SENSE);

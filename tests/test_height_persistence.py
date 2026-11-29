@@ -104,7 +104,7 @@ if __name__=='__main__':
  source=source.replace('memcpy((void *)(uintptr_t)addr,&value,8);++programs;', 'memcpy((void *)(uintptr_t)addr,&value,8);++programs;++total_programs;if(flash_cost)HAL_Delay(flash_cost);')
  source=source.replace('static bool motor_output;', 'static bool motor_output;\nstatic void flash_guard(void){assert(!motor_output);}')
  source=source.replace('void HAL_Delay(uint32_t ms){','static unsigned end_at,numbers,clears;static bool simulate_motion=true;\nvoid HAL_Delay(uint32_t ms){')
- source=source.replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&simulate_motion)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
+ source=source.replace('++tick;host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&simulate_motion)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
  source=source.replace('    assert(tick<120000);','    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
  source=source.replace('    assert(x+w<=320 && y+h<=240);','    assert(x+w<=320 && y+h<=240);if(x==53&&y==62&&w==180&&h==64)++clears;')
  source=source.replace('void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){','void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(x==53&&y==58)++numbers;')

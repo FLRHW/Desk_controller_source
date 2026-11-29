@@ -62,7 +62,7 @@ if __name__=='__main__':
  source=fixture.replace('int main(void){','int calibration_suite_main(void){')
  source=source.replace('void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){','void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(label_override)label_override(s);')
  source=source.replace('void HAL_Delay(uint32_t ms){','static unsigned end_at;static bool stall_sim;\nvoid HAL_Delay(uint32_t ms){')
- source=source.replace('++tick;Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&!stall_sim)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
+ source=source.replace('++tick;host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&!stall_sim)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
  source=source.replace('    assert(tick<120000);','    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
  extra=extra.replace(',end_at,seen_presets',',seen_presets').replace('static bool stall_sim;','')
  run_test(source+extra)

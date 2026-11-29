@@ -12,7 +12,7 @@ static void setup(unsigned ds){
 static unsigned applied(void){MotorStatus s;Motor_ReadStatus(&s);return s.duty_percent;}
 static void step_ticks(unsigned ms,MotorDirection held){while(ms--){
  if(held!=MOTOR_STOP)Motor_Request(held,held==MOTOR_RAISE?80:60);
- ++tick;Encoder_Tick1ms(tick);Motor_Tick1ms(tick);Motor_Service();
+ ++tick;Encoder_Tick1ms(tick);host_adc_tick();Motor_Tick1ms(tick);Motor_Service();
 }}
 int main(void){
  uint32_t v;char text[SETTINGS_TEXT_CAPACITY];
@@ -53,7 +53,7 @@ int main(void){
  setup(20);step_ticks(100,MOTOR_RAISE);current_adc_ok=false;
  step_ticks(120,MOTOR_RAISE);assert(Motor_GetFault()==MOTOR_FAULT_SENSE&&!motor_output);
  setup(20);step_ticks(100,MOTOR_RAISE);
- for(unsigned i=0;i<50;++i){Motor_Request(MOTOR_RAISE,80);++tick;Motor_Tick1ms(tick);}
+ for(unsigned i=0;i<50;++i){Motor_Request(MOTOR_RAISE,80);++tick;host_adc_tick();Motor_Tick1ms(tick);}
  assert(Motor_GetFault()==MOTOR_FAULT_TIMEOUT&&!motor_output);
  /* Unsigned elapsed time handles SysTick rollover without a jump in duty. */
  setup(20);Motor_Stop();tick=UINT32_MAX-400;Motor_Init();Motor_CurrentInit();Motor_Configure(&cfg);assert(Motor_SetHeight(20));

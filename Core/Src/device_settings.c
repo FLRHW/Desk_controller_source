@@ -55,11 +55,24 @@ bool Settings_SetTheme(DeviceSettings *s, ThemeRole role, unsigned index)
     return true;
 }
 
+bool Settings_EnvelopeField(SettingField f){return f>=SET_RAISE_I1 && f<=SET_LOWER_T2;}
+bool Settings_EnvelopeTime(SettingField f){return Settings_EnvelopeField(f)&&((f-SET_RAISE_I1)&1);}
+bool Settings_EnvelopeUnlimited(SettingField f){return f==SET_RAISE_I1||f==SET_LOWER_I1;}
+void Settings_InitEnvelopes(DeviceSettings *s)
+{
+    s->startup_clip_flags=0;
+    for(unsigned d=0;d<2;++d){
+        uint16_t limit=d?s->lower_current_da:s->raise_current_da;
+        s->envelope[d]=(CurrentEnvelope){.current_da={limit,limit},.time_ms={0,0}};
+    }
+}
+
 void Settings_Default(DeviceSettings *s)
 {
     *s = (DeviceSettings){.counts_per_cm_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
                          .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60, .colour_index = 10, .text_colour_index = 11,
                          .highlight_colour_index = 4, .value_colour_index = 4, .max_run_seconds = 120};
+    Settings_InitEnvelopes(s);
 }
 
 const char *Settings_Error(const DeviceSettings *s)
@@ -69,7 +82,14 @@ const char *Settings_Error(const DeviceSettings *s)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
         s->highlight_colour_index >= SETTINGS_COLOUR_COUNT || s->value_colour_index >= SETTINGS_COLOUR_COUNT || s->light_mode > 1) return "INVALID UI COLOUR";
-    if (s->max_run_seconds < 1 || s->max_run_seconds > 3600 || s->run_reserved) return "RUN TIME: 1-3600 s";
+    if (s->max_run_seconds < 1 || s->max_run_seconds > 3600 || s->startup_clip_flags>3) return "RUN TIME: 1-3600 s";
+    for(unsigned d=0;d<2;++d){
+        const CurrentEnvelope *e=&s->envelope[d];
+        if(e->current_da[0]>50 || e->current_da[1]<1 || e->current_da[1]>50 ||
+           e->time_ms[0]>e->time_ms[1] || e->time_ms[1]>5000 ||
+           ((!e->current_da[0] || (s->startup_clip_flags&(1U<<d))) && !e->time_ms[0]))
+            return "INVALID ENVELOPE";
+    }
     if (s->ramp_up_ds > 50 || s->cal_valid > 1 || s->scale_manual > 1) return "INVALID RAMP / CAL";
     if (s->cal_valid) {
         if (s->cal_low_cm >= s->cal_high_cm || s->cal_high_cm > 180 ||
@@ -98,6 +118,10 @@ const char *Settings_Error(const DeviceSettings *s)
 
 uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
 {
+    if(Settings_EnvelopeField(f)) {
+        unsigned n=f-SET_RAISE_I1;const CurrentEnvelope *e=&s->envelope[n/4];
+        return (n&1)?e->time_ms[(n%4)/2]:e->current_da[(n%4)/2];
+    }
     switch (f) {
     case SET_RAISE_CURRENT: return s->raise_current_da;
     case SET_LOWER_CURRENT: return s->lower_current_da;
@@ -119,8 +143,15 @@ uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
 bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 {
     if (f >= SET_COUNT || f < 0) return false;
+    if(Settings_EnvelopeField(f)) {
+        bool time=Settings_EnvelopeTime(f);
+        if(v>(time?5000U:50U) || (!time&&!v&&!Settings_EnvelopeUnlimited(f)))return false;
+        unsigned n=f-SET_RAISE_I1;CurrentEnvelope *e=&s->envelope[n/4];
+        if(time)e->time_ms[(n%4)/2]=v;else e->current_da[(n%4)/2]=v;
+        return true;
+    }
     bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
-    uint32_t max = f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? 50 :
+    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:50U): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? 50 :
                    f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     if (v > max || (f == SET_MAX_RUN_TIME && v < 1) || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v && v < 10)) return false;
     switch (f) {
@@ -143,7 +174,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 
 unsigned Settings_Decimals(SettingField f)
 {
-    return f == SET_ENCODER_SCALE ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT || f == SET_DECEL_DISTANCE || f == SET_RAMP_UP) ? 1 : 0;
+    return Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?0:1): f == SET_ENCODER_SCALE ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT || f == SET_DECEL_DISTANCE || f == SET_RAMP_UP) ? 1 : 0;
 }
 
 /* Parse partial decimals without floating point. Bound each digit before the
@@ -154,7 +185,7 @@ static bool read_number(SettingField f, const char *text, uint32_t *value,
     if (text == NULL || f < 0 || f >= SET_COUNT) return false;
     unsigned precision = Settings_Decimals(f), count = 0;
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
-    uint32_t max = f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
+    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:50U): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
                    (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 50 :
                    f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     uint32_t whole = 0, fraction = 0;
@@ -200,7 +231,7 @@ bool Settings_InputAllowed(SettingField f, const char *text)
     if (!read_number(f, text, &v, &fractional, &digit)) return false;
     if (text[0] == '0' && text[1] && text[1] != '.') return false;
     unsigned precision = Settings_Decimals(f);
-    uint32_t min = f == SET_MAX_RUN_TIME ? 1 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MIN_CENTI :
+    uint32_t min = Settings_EnvelopeField(f)?(!Settings_EnvelopeTime(f)&&!Settings_EnvelopeUnlimited(f)): f == SET_MAX_RUN_TIME ? 1 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MIN_CENTI :
                    (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
     /* Incomplete fractions (e.g. 0.0) may still become 0.10. */
     return fractional < precision || v >= min;
