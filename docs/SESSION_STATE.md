@@ -272,7 +272,7 @@ Exact flashed revision for these visual observations was not supplied.
 
 - UI-31: In every numeric-entry screen, draw both the entered figure and its unit in Values colour (including initially selected/replacement text); place the unit after a readable single-space gap. Cover M1/M2/M3, Screensaver time, Lower/Raise speed, Min/Max height and all other figure-entry screens, including scale/current/decel/ramp/runtime/current-height/teaching entry. Keep selected-input replacement semantics, validation and button feedback unchanged.
 - UI-32: Add missing colons: LOWER: and UPPER:, consistent with CONTACT: and MAPPING:. Align the left edge of CLEAR/ACTIVE with NORMAL/SWAPPED and the contact-behaviour values (currently x107). Preserve Text labels and Values-coloured results; no switch logic changes.
-- UI-33: Use LOW: 73 cm; HIGH: 118 cm; Scale: 3624 cnt/cm; Active: Calibrated (example values). Consistent row spacing, common left edge for figures/status, labels including colon in Text colour and figures/status/units in Values colour. Display learned scale as whole counts/cm (3624.78 -> 3624 as requested), without changing stored 0.01 precision or motor calculations. Active can also show Manual override; preserve no-calibration notice. Explain learned-versus-active scale distinction.
+- UI-33: Use LOW: 73 cm; HIGH: 118 cm; Scale: 3624.78 cnt/cm; Active: Calibrated (example values). Consistent row spacing, common left edge for figures/status, labels including colon in Text colour and figures/status/units in Values colour. Retain two-decimal counts/cm display (e.g. 3624.78), stored 0.01 precision and existing motor calculations; user clarified the integer example was a typo. Active can also show Manual override; preserve no-calibration notice. Explain learned-versus-active scale distinction.
 
 Results meaning verified against source: LOW/HIGH and Scale describe the saved
 two-point physical calibration, with Scale using learned_scale_centi, not necessarily
@@ -284,7 +284,7 @@ scale-source badge. Restore cal copies the learned scale into the draft and clea
 scale_manual; a changed scale on Save still invalidates height. Without a valid
 learned calibration, Results shows NO HEIGHT CALIBRATION rather than either row.
 The reworked Scale row will retain its meaning as the learned calibration scale,
-including when Active shows Manual override. Its integer display must not quantize
+including when Active shows Manual override. Its two-decimal display must not quantize
 the stored or active scale. Await implementation go-ahead for this collected set.
 
 ## Screensaver wake bug in Calibration Results (2026-11-29; UI-34)
