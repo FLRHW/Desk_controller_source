@@ -14,7 +14,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | HW-02 | Hardware revision / travel limits | Add relays and diodes activated by end-of-travel switches | Define switch/relay/diode wiring and direction-dependent stop/recovery behaviour, including reversing away from a reached limit and relevant failure states. | Planned |
 | FW-03 | Firmware / commissioning | Add height calibration | Two-point teach procedure specified on 2026-11-28: jog to the lowest position with Lower/Raise, enter measured height; jog to the highest position with the same controls, enter measured height; derive counts/cm from the encoder-count and height differences. Review preserves valid limits/presets and requires explicit corrections. Physical travel/learned scale/active source persisted separately. See FW-03 details below. | Implemented / offline-tested; hardware pending |
 | UI-02 | Firmware / fault handling | Change UI behaviour upon reaching current limit | Agree displayed feedback, motion response, acknowledgement and recovery/retry behaviour. Current firmware stops/latches protection faults. Coordinate recovery with UI-05 (3-second on-screen reset); current-limit-specific feedback and response remain to be agreed. | Planned |
-| FW-04 | Firmware / hardware feasibility | Generate beeps using the motor as a speaker | Investigate audible motor excitation through the driver. Define beep events, tone/duration/level and enable/mute behaviour; assess unintended motion, current/heating, driver compatibility and interaction with existing protections before implementation. | Planned |
+| FW-04 | Firmware / motor notifications | Generate beeps using the motor as a speaker | Selectively integrated accepted Invalid/Fault/Save/Target tables from beep5861c76d. Non-blocking PWM2 waveform, native tagged ADC IRQ, ownership/current/limits/encoder/reference gates. All current latched motor faults suppress excitation; Fault table retained without bypass. No new persistent sound controls. See SOUND_INTEGRATION.md. | Bench melody parameters accepted / production33 suites + ARM-linked; hardware integration pending |
 | UI-03 | Firmware / live display | Update home-screen height during held Lift/Lower | Reported: height does not update while a manual movement button is held. Desired: continuously update encoder-derived height during manual motion without flicker or compromising fresh touch sampling, stop response or command lease. | Implemented / offline-tested; hardware pending |
 | UI-04 | Firmware / preset UI | Keep the home screen visible during M1/M2/M3 moves | Reported: a preset switches to a completely different screen. Desired: retain the home layout/live height; additional status such as "Moving to M2" is acceptable. Preserve an immediately available movement-cancel action. | Implemented / offline-tested; hardware pending |
 | UI-05 | Firmware / fault recovery | Add a Reset button held for 3 seconds | Reported: fault messages request RESET with no on-screen recovery. Desired: display a Reset button; a continuous 3-second hold resets the fault/control state and permits further movement without needing a power cycle. Implemented for healthy-sensor software motor faults; clock/emergency or unhealthy ADC/encoder refuse reset; keep outputs stopped during reset, retain appropriate settings/reference, and require a fresh movement command rather than resuming the old one. Coordinate with UI-02. | Implemented / offline-tested; hardware pending |
@@ -174,3 +174,16 @@ labels/values and sentence-case source badge. Shared editors uniformly use Value
 colour and close units. Results and calibration intro now redraw after wake;
 invalid touches do not repaint. Hardware validation pending. See SESSION_STATE.md
 for exact geometry, provenance meaning, repeated-wake tests and bench checks.
+
+## Production sound and hardware findings (2026-11-29)
+
+FW-04 integration source b0641214 selectively ports beep5861c76d; no full branch
+merge. All33 suites and ARM link pass; production hardware validation pending.
+Accepted duty4% for Invalid/Fault,10% Save/Target;30-ms gaps and cycle rounding.
+Existing motor faults remain latched and silent; a safe-fault excitation policy or
+independent buzzer would require separate engineering, not a reset bypass.
+Current envelope Points1/2 and timed operation remain planned.
+
+| ID | Area | Requested change | Scope / decisions still needed | Status |
+| --- | --- | --- | --- | --- |
+| HW-03 | Hardware / ADC protection | Address ~4-V shutdown MOT_CS input | Scope evidence is consistent with off-state diagnostics; native per-conversion tagging records off clips but cannot make PA0 overvoltage safe. Review input protection/clamping/current-sense accuracy and driver diagnostic behaviour. Earlier40-V reading was a probe attenuation error. | Unresolved hardware concern; no circuit change |

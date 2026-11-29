@@ -1,12 +1,66 @@
 # Current session state
 
 Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `026da339f20965170a16eadaf5b38b69abd73102`.
+Implementation source commit: `b06412143b6351e96e576ca810a27923cf732717`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent fba6d24a collected UI-31..34 and clarified two-decimal scale display. Draft PR #3 targets
+tip. Parent678be4b was the editor/Results/wake delivery. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: consistent editors, Results layout and saver wake (2026-11-29)
+## Latest delivery: production motor notifications (2026-11-29)
+
+Implementation selectively ports beep5861c76d waveform/tables, not its experimental
+HMI or bypass. See SOUND_INTEGRATION.md for exact architecture, hardware evidence,
+policy and bench checks. Accepted bench parameters: Invalid160/110 Hz55/55 ms4%;
+Fault200/130/200/130 Hz150/180/150/180 ms4%; Save1200/1600 Hz55/65 ms10%;
+Target900/1200/1600 Hz90/90/180 ms10%;30-ms nominal gaps. Whole-cycle rounding and
+250-ms initial off guard/2-ms setup retained. **These acoustic parameters were
+hardware-accepted; this new production integration is not hardware-validated.**
+
+- Non-blocking scheduler lives in motor_control.c; waveform in motor_io.c, same
+  two-polarity PWM2/20-us minimum blank, no four-state alternative. TIM2 IRQ1,
+  ADC1_2 IRQ2, SysTick safety and cooperative HMI servicing. Ordinary motion,
+  any touch, stop and emergency take priority; no deferred replay. Full-cycle
+  normal end, immediate abort,50-ms foreground lease and note+22-ms IRQ deadline.
+- ADC single conversions are tagged atomically at trigger. Native-rate EOC IRQ
+  chaining avoids1-ms sampling-grid aliasing. Every active sample/partial block,
+  including final/cancel-spanning data, remains protected; off clips are counted
+  separately. ADC/IRQ-service timeout2 ms faults. Normal motion retains bounded32-
+  sample acquisition. Source/.ioc updated for single mode and IRQ priorities.
+- Bipolar audio uses min(saved Raise current,Lower current,3 A), immediate clipping,
+  twofold/40-ms overload protection, both physical/filtered limits, known height
+  bounds, encoder health/epoch and exclusive TIM2/ADC ownership. Fresh motion
+  handoff drains pending data and restores PWM1/15 kHz with250-ms polarity guard.
+- Fault policy is deliberately conservative: **all existing latched motor faults
+  suppress excitation.** Each new fault is detected once; no reset/latch bypass
+  or motor reenergisation to play its melody. Fault table is retained/tested, but
+  no present fault has been declared a safe playback condition.
+- Numeric invalid attempts/confirmation and invalid Save request Invalid once;
+  successful settings Save (including acknowledged unchanged settings), measured
+  height or taught-settings Save request Save. Draft OK/automatic checkpoints do
+  not beep. Failed/cancelled Save never reports success. Explicit target-crossing
+  flag distinguishes reached from touch/fault/physical-stop/timeout cancellation;
+  already-there does not beep. Safety gates can legitimately suppress any sound.
+- Known height is dirty-marked while stopped before ownership; encoder/reference
+  remain live, checkpoints wait until audio/coasting finish. No NVM layout/version
+  change. UI/Sounds now shows ON with a status notice. Other UI/USB retained.
+
+Preserved engineering findings:100 Hz/10% caused overcurrent; audible bipolar
+operation confirmed to3 kHz; shutdown MOT_CS ~4-V pulses consistent with off-state
+diagnostics; six earlier melodies completed once at10% as FINISHED / OFF CLIP after
+per-conversion tagging. This does not make a4-V ADC input electrically safe. No
+clipping protection or whole shutdown-overlap acquisition block was disabled.
+Hardware protection/clamping remains a separate unresolved concern.
+
+All33 host suites pass, including real waveform/ADC IRQ seams, exact note tables,
+trigger edges, cancellation/gaps/final conversion, ownership/handoff, continued
+encoder reference, prepare/flash failure, unsafe-fault silence and normal motion/
+UI/current/limit/reset/NVM regressions. Real ARM13.2.1 -Os link passes:
+FLASH56924/63488 (6564 free), linker RAM21864/32768 (10904 free). Delta +3196 FLASH,
++136 linker RAM vs prior driver. Build report source hashes updated; real IRQ/backend
+symbols checked. ISR latency, CPU load and nested peak stack remain bench work.
+No CI run or board programming here; no claim of production hardware validation.
+
+## Previous delivery: consistent editors, Results layout and saver wake (026da339)
 
 User authorized UI-31..UI-34. All four are implemented and offline/ARM-tested;
 hardware validation remains pending.
@@ -268,7 +322,7 @@ scope/feature decisions and validation; the audit itself changed no firmware.
 UI-17/18/19, direct tile UI-21 and UI-22..34 are implemented/offline-tested, hardware pending.
 UI-20 is a Restore cal explanation/review. See BACKLOG.md for exact scope. Long-term unimplemented work: envelope Points 1/2 timing/interpolation
 (await user current-shape measurements), timed/no-encoder mode/calibration, motor
-sounds, additional current-limit-specific UI policy, TVS/relay/diode hardware work.
+additional current-limit-specific UI policy, TVS/relay/diode hardware work.
 Do not treat these as part of the completed recent-refinement list.
 
 - Physical switches remove drive, not mechanical inertia; no certified protection,
@@ -281,11 +335,20 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is9760B in measured build; check
+  requires height confirmation. Code headroom is6564B in measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 
 ## Next bench steps
+
+First follow SOUND_INTEGRATION.md: pull/Clean/Build/flash the exact driver source;
+check invalid/save/mid-range target sounds, touch/motion priority, restored15-kHz
+PWM, active/off ADC clipping classification and current limits under the native
+IRQ chain, encoder/height dirty/checkpoint/reboot, limits and USB/drawing load.
+All current latched faults remain silent. Do not force unsafe excitation for a
+Fault tone. Record flashed SHA and actual outcomes separately from beep acceptance.
+
+Earlier checks remain applicable:
 
 First verify UI-31..34 on hardware: initial/edited numbers and close units all in
 Values colour; LIMIT SWITCHES colons/common x107; Results exact case, two decimals,

@@ -11,8 +11,9 @@ FLASH (9696 free), saving7388; RAM unchanged. All27 host suites and ARM link pas
 hardware pending. USB explicitly retained. The tables and variants below remain
 historical audit measurements for ad4d07f1, not a new attribution of the ASCII image.
 Direct-tile checkpoint used53476 FLASH (10012 free); unit/value-layout checkpoint
-used53700 FLASH (9788 free); latest editor/Results/wake delivery uses53728 FLASH
-(9760 free), RAM unchanged.
+used53700 FLASH (9788 free); editor/Results/wake checkpoint used53728 FLASH
+(9760 free). Production sound integration now uses56924 FLASH (6564 free),
+21864 linker RAM (10904 free); these historical audit tables remain unchanged.
 See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 
 ## Time travel

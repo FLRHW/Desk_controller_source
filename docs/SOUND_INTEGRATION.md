@@ -1,0 +1,196 @@
+# Production motor notifications
+
+Date: 2026-11-29. Branch: `driver`. Implementation source:
+`b06412143b6351e96e576ca810a27923cf732717`.
+Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
+its latest source and both handover/state documents were inspected. This is a
+selective integration, not a merge of the experimental HMI or controller bypass.
+
+## Evidence and parameters
+
+**Hardware accepted:** user reports the four melodies/duties below are suitable.
+**New production integration:** implemented, 33 host suites pass, real ARM target
+build/link passes; not yet hardware-validated. Exact flashed SHA for acoustic
+bench observations was not supplied. Acceptance is not proof of safety at every
+load/supply/current-limit setting or actual symmetric terminal voltage.
+
+| Notification | Frequencies Hz | Requested durations ms | Duty per half-cycle |
+| --- | --- | --- | --- |
+| Prohibited value | 160, 110 | 55, 55 | 4% |
+| Fault | 200, 130, 200, 130 | 150, 180, 150, 180 | 4% |
+| Settings saved | 1200, 1600 | 55, 65 | 10% |
+| Target reached | 900, 1200, 1600 | 90, 90, 180 | 10% |
+
+Nominal inter-note off gap30 ms at the1-ms scheduler resolution, including the
+next direction's2-ms setup. Initial selection waits250 ms off plus2-ms setup.
+Durations round up to complete cycles, exactly as in the tested beep generator:
+`cycles=ceil(frequency*duration_ms/1000)`. Thus110 Hz/55 ms lasts7 cycles (~63.64 ms),
+not a truncated55-ms half-cycle. Final note includes at least2 ms off observation
+and drains its outstanding conversion before completion/handoff is recorded.
+
+Preserved hardware findings:
+
+- 100 Hz/10% caused overcurrent; low frequencies need lower duty. No such100-Hz
+  test tone was added to production. Accepted low motifs use4%.
+- Bipolar excitation was audible up to3 kHz. Production's highest note is1600 Hz.
+  Actual terminal voltage symmetry/full polarity reversal is not established;
+  VNH7070AS switching delay can affect short half-cycles.
+- MOT_CS ~4-V pulses after intentional off (INA/INB low), with captures consistent
+  with off-state diagnostics. This is not proof of internal cause or electrical
+  safety. The corrected earlier scope reading was4 V, not40 V.
+- Old melodies sometimes aborted because acquisition overlapped shutdown. After
+  per-conversion drive tagging, all six earlier experimental melodies completed
+  once sequentially at10%, reporting FINISHED / OFF CLIP.
+- The ~4-V ADC-pin input remains an unresolved **hardware protection concern**.
+  Recording an off-state clip neither clamps the input nor establishes it is safe.
+
+## Waveform and ownership
+
+`motor_control.c` owns the scheduler and ordinary motor state. `motor_io.c` owns
+GPIO, TIM2 and ADC. No new production C build unit or alternate experimental HMI.
+UI/Sounds now displays ON and a notifications-enabled notice; no new persistent
+mute/duty/frequency setting or NVM layout/version change was added.
+
+The tested waveform is retained: timer half-period counts `150000000/(2*f)`,
+PWM2 compare `counts-counts*duty/100`, minimum3000 counts (20 us) command blank.
+TIM2 update flips only the two complementary INA/INB states and follows HSDA/HSDB
+with SEL0. **No alternative four-state bipolar waveform.** Normal end is after a
+negative half-cycle, before commanding the next positive. Late IRQ after its PWM
+blank stops/faults; explicit cancellation and emergency termination are immediate.
+TIM2 update IRQ priority1 is higher than ADC1_2 IRQ priority2.
+
+| State | Motor outputs / ownership |
+| --- | --- |
+| Pending event | No ownership yet; normal motion wins and discards request |
+| Prepare | Stopped-only height dirty marker first, then recheck health/ownership |
+| Guard / setup | Sound owns TIM2/ADC; outputs remain PWM-off until setup completes |
+| Note | IRQ-driven bipolar output, native-rate ADC monitoring, independent SysTick supervision |
+| Gap / tail | Outputs off, conversion tags retained and off clips recorded |
+| Cleanup | Outputs off immediately; drain pending conversion, restore PWM1/ARR9999/15 kHz and disable audio IRQ acquisition |
+| Handoff | Fresh ordinary service clock;250-ms polarity guard from last sound off, existing setup/command leases still apply |
+
+Sound never borrows an ordinary motion command or changes MOTOR_FAULT to STOPPED.
+A new touch cancels the pending/active selection; normal Request/MoveTo/Stop,
+configuration changes and emergency stop have priority. No melody resumes later.
+Pending/active events are not queued indefinitely; overlapping notifications can
+be suppressed. Every invalid tap/confirmation, actual Save success, new fault or
+target-completion edge is detected once, not retriggered by a persistent display.
+Foreground sound servicing must remain fresh within50 ms; a display/UI stall
+cannot keep the waveform alive. There are no playback delays/busy waits in IRQs.
+The existing synchronous dirty-marker flash occurs before ownership/excitation.
+
+## Eligibility and fault policy
+
+All notifications require stopped ordinary motion, healthy initialized encoder
+and current backend, saved valid settings, no teaching, no active/filtered limit
+switch in either direction and (if referenced) position strictly inside configured
+height limits. Raw limit contact also stops directly in the waveform IRQ. Encoder
+epoch/health, bounds and limit state continue to be supervised during sound.
+Unknown height remains unknown; no audio path zeros encoder counts or invents a
+reference. Targets at a boundary can therefore complete silently.
+
+**Every existing latched motor fault is conservatively ineligible for excitation.**
+Current/sense, encoder, stall, wrong direction, runtime, lease, clock and emergency
+faults imply an unsafe or unverified motor condition. A new fault is counted once
+and suppresses/cancels sound; its latch/recovery policy remains intact. The tested
+Fault melody is ported, but no current latched-fault condition has been declared
+safe just to make it audible. Making a particular fault audible needs a justified
+safe policy or a separate annunciator, not a fault bypass. Reset is never invoked
+by sound. Cleanup sample errors cannot overwrite an earlier emergency latch.
+
+Audio current limit is the lower of saved Raise/Lower limits, capped at the beep
+bench's nominal3 A. This never raises configured protection. Nominal current gain
+is unchanged (1540,820 ohm,3.3 V). Twofold overload trips at the first valid partial
+mean; smaller sustained excess trips after40 ms. Active clipping>=4090 trips
+immediately. A partial mean is updated as active samples accumulate, reset after32
+and at the next note; final active samples are processed even after normal stop.
+Normal motion keeps its direction-specific limits,20-ms sampling and bounded32-
+sample read; current-read settling, reset-health checks and all ordinary motion
+supervision remain. Low saved limits may legitimately suppress/abort sounds.
+
+## ADC acquisition and shutdown classification
+
+ADC remains12-bit,15-MHz asynchronous clock and247.5-cycle sampling. Single software
+conversions replace the old continuously running mode in source and Touch.ioc.
+Normal motion obtains32 fresh samples with the original total2-ms bound. During
+sound, ADC1_2 EOC interrupt immediately starts the next single conversion after
+processing the preceding one: acquisition runs at conversion cadence, **not a1-kHz
+scheduler grid**, avoiding aliasing the short higher-frequency PWM pulses.
+A2-ms conversion/IRQ-service deadline faults rather than accepting stale data.
+
+Tag and trigger occur atomically against stop/timer interrupts. Active means an
+entire driven note (including its PWM blank/recirculation intervals); a conversion
+which starts active and completes after shutdown remains active. Each EOC is
+classified separately. Active clipping trips, off clipping increments cumulative
+`sound_stats.off_clipped`; no whole acquisition block crossing shutdown is ignored.
+ADC errors abort, including final partial acquisition. Final completion is only
+counted after the converter is drained. Stop/preemption drains without excitation
+before ordinary current polling regains ownership; IRQs are disabled/cleared at
+handoff. Both acquisition and waveform handlers are in STM32 IRQ source; CubeMX
+NVIC entries match priorities. Single-bank flash is never written while audio owns
+the hardware; stopped height checkpoints wait for sound completion/coasting.
+
+## Notification edges and persistence
+
+- Invalid/prohibited numeric input or confirmation, invalid settings Save and
+  relevant height/calibration validation attempts request the prohibited motif.
+  Safety gates can suppress it (notably while teaching or faulted).
+- Save motif is requested after successful settings Save, including acknowledged
+  unchanged valid settings, explicit measured-height save and taught-settings save.
+  Field OK/palette OK only edits a draft; automatic height checkpoints never beep.
+  Flash failure/cancel never announces Save success.
+- Target motif uses an explicit reached flag for actual automatic target crossing,
+  including a target at a configured bound. Cancel/fault/physical switch/stall or
+  already-at-target does not synthesize a success event. Physical safety wins.
+- A clean known height is marked dirty before any audible excitation. TIM4 keeps
+  counting; the existing stopped/coasting checkpoint later preserves the actual
+  position. Interrupting playback/power still requires height confirmation as
+  before. Single-page journal rollover/off-power movement limitations remain.
+
+## Verification and bench work
+
+All33 Python/GCC host suites pass. New tests:
+
+- `test_motor_sound.py`: all exact tables/duties/gaps, once-only completion, normal
+  motion priority/handoff, touch during note/gap, stop/emergency, clock wrap,
+  bounds/limits, encoder health/epoch/tracking, lease/timer/ADC/current failures,
+  final/cancel-spanning active clipping, off clips, failure of prepare callback,
+  no latched-fault bypass, target-completion reasons and no automatic restart.
+- `test_sound_wave.py`: actual production LL waveform code/register ordering,
+  two-state polarity updates, ceil cycles/blank/duties, full-cycle end, immediate
+  IRQ aborts, restore15-kHz normal PWM. No synthetic four-state generator.
+- `test_sound_hmi.py`: real HMI/flash/height path for invalid, Save, reached/cancelled
+  target and fault events; failed Save silence, checkpoint/dirty marker, active
+  safety gates and fresh-touch cancellation.
+- ADC backend test now executes the native32-conversion IRQ chain without a tick,
+  trigger tags across off/on changes, active/off clipping and missing IRQ deadline;
+  existing initialization/calibration/acquisition/tick-wrap tests remain.
+- Existing UI, USB source/build, NVM, encoder, current, switch, calibration, reset,
+  ramp, deceleration, timeout and motion regression coverage retained. Host-only
+  weak sound seams are excluded from production source folders/build.
+
+Actual ARM13.2.1 -Os/hard-float/nano section-GC link: FLASH56924/63488B (6564 free),
+RAM21864/32768B (10904 free). Delta versus prior driver image: +3196 FLASH and
++136 linker-RAM bytes (data+bss delta140; previous image had4-byte alignment).
+Latest ARM_BUILD_REPORT.json records source hashes/compiler/linker/header/ioc data.
+Linked ADC/TIM2 IRQ and real backend symbols were checked. Whole-program peak
+stack/IRQ latency/CPU load still require hardware measurement; per-function .su
+is not a full nested-stack proof. No CI run or board programming performed here.
+
+Bench next (record exact flashed SHA in mandatory handover/state documents):
+
+1. Pull driver, refresh/Clean/Build CubeIDE. Confirm normal15-kHz PWM and saved
+   settings/reference/palette/USB before testing audio; compiler sizes can differ.
+2. Use the same unloaded/current-limited bench setup. Check invalid value motif,
+   successful changed/unchanged Save and a mid-range preset target. Verify one
+   notification per action and no Save success tone on invalid/cancelled input.
+3. Probe PWM/INA/INB/SEL0/MOT_CS for note shape, full-cycle shutdown, gaps and active
+   vs off-state clipping. Inspect cumulative sound_stats counters/sound_phase in
+   debugger if needed. Do not equate an off clip with safe ADC input voltage.
+4. Touch/new movement during tone/gap: immediate off, no replay, normal motion
+   returns after polarity guard at15 kHz. Verify limits/bounds/encoder tracking,
+   coasting checkpoint and reboot reference. Do not provoke hazardous faults just
+   to obtain a Fault tone: all present latches are intentionally silent.
+5. Recheck current thresholds under the production IRQ acquisition and foreground
+   drawing/USB load, lease cutoff/reset behavior and complete melody termination.
+   Acoustic acceptance on beep does not validate these production interactions.

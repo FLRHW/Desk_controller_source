@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `026da339f20965170a16eadaf5b38b69abd73102` (2026-11-29).
+Implementation source: `b06412143b6351e96e576ca810a27923cf732717` (2026-11-29).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -17,19 +17,23 @@ historical decisions; BACKLOG.md tracks pending firmware and hardware work.
   control lines or bus ownership. No framebuffer. DIV2 was out of spec; retain
   the corrected divisors in both source and .ioc. User estimated SCK at 50 ns
   high/50 ns low by eye, not a precision timing verification.
-- TIM2 CH1/PA15: 15-kHz active-high PWM, ARR9999 at 150 MHz. PB5/PB4: VNH7070
+- TIM2 CH1/PA15: ordinary15-kHz active-high PWM, ARR9999 at150 MHz; exclusively
+  borrowed for notifications and restored at handoff (see SOUND_INTEGRATION.md). PB5/PB4: VNH7070
   INa/INb; PA1 SEL0 follows the physically active high-side sense leg. Stops
   force PWM and direction inputs low (all-off, not active braking).
 - TIM4/PB6/PB7 counts quadrature x4. SysTick 1 ms extends counts and supervises
   motor outputs. Motor/encoder/ADC use LL backends, existing HAL tick/flash.
 - PA0/ADC1_IN1 senses CS through R10 2.2-kohm series, R11 820-ohm burden/filter.
   ADC: single-ended calibrated 12-bit, asynchronous 15 MHz, 247.5-cycle sampling,
-  average 32 fresh samples (~0.55 ms). Bounded waits; interrupts remain enabled.
+  normal motion averages32 fresh software-triggered samples with a2-ms total
+  bound (~0.55 ms conversion time plus software). Sound uses native EOC IRQ
+  chaining with atomic acquisition-start tags, active clipping/off-clip counters.
+  Single mode/ADC IRQ2/TIM2 IRQ1 are mirrored in Touch.ioc. Interrupts remain enabled.
 - `motor_control.c`: state machine, ramps, referenced position and protection.
   `motor_io.c`: GPIO/TIM2/ADC. `encoder.c`/`encoder_io.c`: acquisition/conversion.
   `hmi.c`: touch UI, drafts, teaching and stopped checkpoints. `device_settings.c`:
   integer-only bounds/parsing/theme/calibration model. `touch_calibration.c`:
-  affine touch mapping and shared flash journal. No new build units or .ioc changes.
+  affine touch mapping and shared flash journal. No new production build units. The sound integration updates .ioc ADC mode/NVIC.
 
 ## UI and settings
 
@@ -44,7 +48,8 @@ a combined value+unit in Values colour, right edge x232; Height-limit units use
 Values colour. All numeric-entry figures/units use Values colour, including initial selected
 input, with a single character-space gap; replacement semantics unchanged.
 
-UI: Colours/Theme/Screensaver/Sounds. Theme directly toggles Dark/Light with draft
+UI: Colours/Theme/Screensaver/Sounds. Sounds shows ON and an enabled notice;
+  no new persistent sound settings were added. Theme directly toggles Dark/Light with draft
 preview. Screensaver Type directly cycles the four saved types; no child selector.
 Both persist only on Save and are discarded by root Cancel. Mode directly toggles
 Encoder/Timed planned as a session-only preview; actual motor control stays encoder
@@ -259,7 +264,8 @@ UI-06/07/08/09 and FW-07 are implemented; BACKLOG.md records remaining work.
 
 User explicitly authorized all remaining recent refinements together. UI-10/11/12/
 13 and FW-09 are implemented/offline-tested, not pending. Other long-term backlog
-items (envelope Points 1/2, timed mode, sounds, hardware work) are still planned.
+items (envelope Points1/2, timed mode, hardware work) remain planned. Sounds were
+subsequently integrated; see current production section below.
 
 Time travel replaces Blank at saved type 0. Integer-only squared radial phase moves
 16 star streaks from centre to edges; erase old small rectangles before drawing
@@ -311,11 +317,11 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH53728/63488 bytes:9760 free (84.63% used); text53300 + data428.
-  Editor/Results/wake update adds28 vs53700-byte previous checkpoint.
+- FLASH56924/63488 bytes:6564 free (89.66% used); text56492 + data432.
+  Production sounds add3196 vs53728-byte editor/Results/wake checkpoint.
   Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
-- Linker RAM 21728/32768 bytes:11040 free, including alignment and linker reserved
-  heap/stack in its allocation. size data+bss 21724 differs by 4 bytes of alignment.
+- Linker RAM21864/32768 bytes:10904 free; data432+bss21432, including linker
+  heap/stack reserve. Delta136 vs prior21728-byte allocation (old4-byte alignment).
 - Time travel read-only table 32 bytes/function stack frame 48 bytes; no new per-star
   static RAM/framebuffer. Caller/interrupt stack depth is not this isolated frame.
 - `docs/ARM_BUILD_REPORT.json` records compiler, memory, per-source hashes, linker
@@ -375,7 +381,8 @@ universally detected.
 
 TVS/relay/diode hardware changes, timed/no-encoder
 mode, automatic homing, active braking/holding, stopping-distance compensation,
-full current envelopes and motor-generated sounds remain planned. Software height
+full current envelopes remain planned; production motor notifications were
+subsequently integrated and remain hardware-pending (see SOUND_INTEGRATION.md). Software height
 and current thresholds are not safety-certified collision protection. Keep actual
 hardware evidence separate from implementation and offline tests.
 
@@ -536,3 +543,58 @@ pins/clocks/USB or motor algorithms changed. No CI run or hardware programming h
 The user's apparent frozen-saver observation is consistent with the verified old
 missing redraw; exact flashed SHA/MCU-lockup evidence was not supplied. This fix is
 offline-validated, not yet hardware-confirmed.
+
+
+## Production integration: production motor notifications (2026-11-29)
+
+Implementation selectively ports beep5861c76d waveform/tables, not its experimental
+HMI or bypass. See SOUND_INTEGRATION.md for exact architecture, hardware evidence,
+policy and bench checks. Accepted bench parameters: Invalid160/110 Hz55/55 ms4%;
+Fault200/130/200/130 Hz150/180/150/180 ms4%; Save1200/1600 Hz55/65 ms10%;
+Target900/1200/1600 Hz90/90/180 ms10%;30-ms nominal gaps. Whole-cycle rounding and
+250-ms initial off guard/2-ms setup retained. **These acoustic parameters were
+hardware-accepted; this new production integration is not hardware-validated.**
+
+- Non-blocking scheduler lives in motor_control.c; waveform in motor_io.c, same
+  two-polarity PWM2/20-us minimum blank, no four-state alternative. TIM2 IRQ1,
+  ADC1_2 IRQ2, SysTick safety and cooperative HMI servicing. Ordinary motion,
+  any touch, stop and emergency take priority; no deferred replay. Full-cycle
+  normal end, immediate abort,50-ms foreground lease and note+22-ms IRQ deadline.
+- ADC single conversions are tagged atomically at trigger. Native-rate EOC IRQ
+  chaining avoids1-ms sampling-grid aliasing. Every active sample/partial block,
+  including final/cancel-spanning data, remains protected; off clips are counted
+  separately. ADC/IRQ-service timeout2 ms faults. Normal motion retains bounded32-
+  sample acquisition. Source/.ioc updated for single mode and IRQ priorities.
+- Bipolar audio uses min(saved Raise current,Lower current,3 A), immediate clipping,
+  twofold/40-ms overload protection, both physical/filtered limits, known height
+  bounds, encoder health/epoch and exclusive TIM2/ADC ownership. Fresh motion
+  handoff drains pending data and restores PWM1/15 kHz with250-ms polarity guard.
+- Fault policy is deliberately conservative: **all existing latched motor faults
+  suppress excitation.** Each new fault is detected once; no reset/latch bypass
+  or motor reenergisation to play its melody. Fault table is retained/tested, but
+  no present fault has been declared a safe playback condition.
+- Numeric invalid attempts/confirmation and invalid Save request Invalid once;
+  successful settings Save (including acknowledged unchanged settings), measured
+  height or taught-settings Save request Save. Draft OK/automatic checkpoints do
+  not beep. Failed/cancelled Save never reports success. Explicit target-crossing
+  flag distinguishes reached from touch/fault/physical-stop/timeout cancellation;
+  already-there does not beep. Safety gates can legitimately suppress any sound.
+- Known height is dirty-marked while stopped before ownership; encoder/reference
+  remain live, checkpoints wait until audio/coasting finish. No NVM layout/version
+  change. UI/Sounds now shows ON with a status notice. Other UI/USB retained.
+
+Preserved engineering findings:100 Hz/10% caused overcurrent; audible bipolar
+operation confirmed to3 kHz; shutdown MOT_CS ~4-V pulses consistent with off-state
+diagnostics; six earlier melodies completed once at10% as FINISHED / OFF CLIP after
+per-conversion tagging. This does not make a4-V ADC input electrically safe. No
+clipping protection or whole shutdown-overlap acquisition block was disabled.
+Hardware protection/clamping remains a separate unresolved concern.
+
+All33 host suites pass, including real waveform/ADC IRQ seams, exact note tables,
+trigger edges, cancellation/gaps/final conversion, ownership/handoff, continued
+encoder reference, prepare/flash failure, unsafe-fault silence and normal motion/
+UI/current/limit/reset/NVM regressions. Real ARM13.2.1 -Os link passes:
+FLASH56924/63488 (6564 free), linker RAM21864/32768 (10904 free). Delta +3196 FLASH,
++136 linker RAM vs prior driver. Build report source hashes updated; real IRQ/backend
+symbols checked. ISR latency, CPU load and nested peak stack remain bench work.
+No CI run or board programming here; no claim of production hardware validation.
