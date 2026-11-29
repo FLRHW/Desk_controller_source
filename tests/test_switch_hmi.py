@@ -24,10 +24,10 @@ int main(void){
  uint16_t raw[3][2];TouchCalibration cal;for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],raw[i]);assert(TouchCal_Build(&cal,raw,target));
  DeviceSettings cfg,loaded;Settings_Default(&cfg);Settings_Set(&cfg,SET_ENCODER_SCALE,10000);assert(Settings_Teach(&cfg,0,180,18000));assert(TouchCal_SaveSettings(&cal,&cfg));
  /* Diagnostics lower active/upper clear from saved polarity and mapping. */
- physical_limits=1;reset();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(240,64);tap(60,140);tap(40,217);tap(260,217);run();
+ physical_limits=1;reset();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(240,140);tap(60,140);tap(40,217);tap(260,217);run();
  assert(saw_switches&&saw_contact&&saw_lower&&saw_upper&&!saw_test);
  /* Calibration retains Results bottom-right with an empty lower-left space. */
- physical_limits=0;reset();tap(20,20);tap(240,140);tap(60,140);tap(40,217);tap(60,140);tap(150,217);tap(60,140);
+ physical_limits=0;reset();tap(20,20);tap(240,140);tap(240,140);tap(40,217);tap(60,140);tap(150,217);tap(60,140);
  /* Single-page Overrides: Set current height is bottom-left. */
  tap(60,140);tap(199,95);tap(121,212);tap(277,173); /* 3,0,OK ->30cm. */
  tap(40,217);tap(40,217);tap(40,217);run();

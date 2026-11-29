@@ -16,7 +16,7 @@ static void glyph(uint16_t x,uint16_t y,const char*s){
  if(y==52&&!strcmp(s,"NO MOTOR FAULT")&&Touch_IsPressed())cleared_at=tick;
 }
 static void open(void){count=menu_resets=cleared_at=blocked_labels=0;in_fault_menu=false;
- contact(100,500,275,45,true);tap(800,20,20);tap(1100,60,140);tap(1400,150,217);tap(1700,240,140);tap(2000,240,140);
+ contact(100,500,275,45,true);tap(800,20,20);tap(1100,60,140);tap(1400,150,217);tap(1700,240,140);tap(2000,240,64);
 }
 static void run(unsigned end){tick=ready_at=0;step=-1;ready_count=0;goal=100;boot_hold=menu_test=0;
  fault_menu_end=end;motor_runs=0;current_adc_ok=true;current_adc_clipped=false;current_adc_raw=1000;

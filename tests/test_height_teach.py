@@ -91,7 +91,7 @@ int main(void){
  jog(240);tap(260,217);number("150");tap(150,217);
  tap(260,217);tap(40,217); /* Cannot Save until limits corrected. */
  tap(150,217);tap(30,64);number("20");tap(30,140);number("150");tap(40,217);
- tap(260,217);tap(240,140);tap(40,217);tap(40,217); /* Results -> Calibration -> Root. */
+ tap(260,217);tap(60,140);tap(40,217);tap(40,217); /* Results -> Calibration -> Root. */
  tap(60,140);tap(150,217);tap(60,140);tap(260,217);run_ui();
  DeviceSettings loaded;assert(TouchCal_LoadSettings(&loaded)&&loaded.cal_valid&&!loaded.scale_manual);
  assert(loaded.cal_low_cm==20&&loaded.cal_high_cm==150&&loaded.min_cm==20&&loaded.max_cm==150);
@@ -102,7 +102,7 @@ int main(void){
  assert(loaded.height_saved&&!loaded.height_dirty&&loaded.saved_height_centi_cm==15000);
  assert(loaded.memory_cm[0]==70&&loaded.memory_cm[1]==100&&loaded.memory_cm[2]==120);
  /* Simulated reboot restores the taught coordinate and physical results. */
- reset_events();tap(20,20);tap(240,140);tap(240,140);tap(40,217);tap(260,217);run_ui();
+ reset_events();tap(20,20);tap(240,140);tap(60,140);tap(40,217);tap(260,217);run_ui();
  assert(Motor_GetHeight(&height)&&height==15000&&saw_results);
  /* Cancelling after a jog keeps the learned scale and invalidates stale height. */
  reset_events();open_cal();jog(60);tap(40,217);tap(260,217);run_ui();

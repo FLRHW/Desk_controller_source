@@ -22,14 +22,14 @@ static void glyph(uint16_t x,uint16_t y,const char*s){
  if(view==2&&!strcmp(s,"cnt/cm"))assert(x==132&&y==27);
  if(view==3){
   if(!strcmp(s,"HEIGHT"))assert(x==14&&y==78);
-  if(!strcmp(s,"cm")){assert(x==286&&y==78);++unit_seen;}
-  if(y==78&&x==110){assert(x+strlen(s)*11<=275);++height_seen;}
+  if(y==78&&strstr(s," cm")){assert(x==110);++unit_seen;}
+  if(y==78&&x==110){assert(x+strlen(s)*11<=308);++height_seen;}
  }
  if(!strcmp(s,"OFF")){++off_seen;}
  if(!strcmp(s,"TIME TRAVEL"))++warp_seen;
 }
 static void rect(uint16_t x,uint16_t y,uint16_t w,uint16_t h){
- if(view==3&&y==78&&x>=110)assert(x+w<=275); /* Tail cannot erase cm. */
+ if(view==3&&y==78&&x>=110)assert(x+w<=308); /* Tail cannot erase cm. */
 }
 static void reset(void){n=0;next_at=100;view=0;}
 static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=menu_test=0;point_override=point;pressed_override=pressed;
@@ -56,7 +56,7 @@ int main(void){
   cfg=loaded;cfg.height_saved=mode!=2;cfg.height_dirty=0;cfg.saved_height_centi_cm=mode==1?-1000:12000;
   assert(TouchCal_SaveSettings(&cal,&cfg));reset();tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(60,64);tap(40,217);tap(260,217);run();
  }
- assert(unit_seen>=3&&height_seen>=3);
+ assert(unit_seen>=2&&height_seen>=3);
  puts("PASS: single-page CAL/MAN overrides/editor/blank slot, concise titles, Time travel/OFF save and non-overlapping protected height unit");
 }
 '''

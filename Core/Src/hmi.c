@@ -627,7 +627,9 @@ static void draw_editor(const DeviceSettings *draft, SettingField field, const c
     ILI9341_DrawStringNoDMA(8, 2, editing_height ? "SET CURRENT HEIGHT" : field_names[field], ui_text, ui_background);
     ILI9341_DrawStringNoDMA(8, 27, value[0] ? value : "_", selected ? ui_highlight : ui_value, ui_background);
     const char *unit = (field == SET_SAVER_TIME || field == SET_MAX_RUN_TIME || field == SET_RAMP_UP) ? "s" : field == SET_ENCODER_SCALE ? "cnt/cm" : field == SET_DECEL_DISTANCE ? "cm" : Settings_Decimals(field) == 1 ? "A" : (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "%" : "cm";
-    ILI9341_DrawStringNoDMA(field == SET_ENCODER_SCALE ? 132 : 110, 27, unit, ui_text, ui_background);
+    unsigned unit_x = field >= SET_M1 && field <= SET_M3 ?
+        8 + ((value[0] ? strlen(value) : 1) + 1) * CHARWIDTH : field == SET_ENCODER_SCALE ? 132 : 110;
+    ILI9341_DrawStringNoDMA(unit_x, 27, unit, ui_text, ui_background);
     const char *hint = field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "0-100 PERCENT" : "0-180 cm";
     char range[24];
@@ -806,7 +808,6 @@ static void edit_colour(DeviceSettings *draft, ThemeRole role)
             apply_theme(&preview);
             ILI9341_FillScreen(ui_background);
             ILI9341_DrawStringNoDMA(8, 2, theme_names[role], ui_text, ui_background);
-            ILI9341_DrawStringNoDMA(220, 2, "123", ui_value, ui_background);
             /* Four columns by three rows, with 70x44 touch targets and gutters. */
             for (unsigned i = 0; i < SETTINGS_COLOUR_COUNT; ++i) {
                 unsigned index = i;
@@ -970,7 +971,6 @@ static void motor_test(void)
     ILI9341_DrawStringNoDMA(14,28,"COUNT",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(14,53,"CURRENT",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(14,78,"HEIGHT",ui_text,ui_background);
-    ILI9341_DrawStringNoDMA(286,78,"cm",ui_text,ui_background);
     text_button(166,130,150,58,"RAISE",ui_box);
     text_button(4,130,150,58,"LOWER",ui_box);
     text_button(4,194,100,46,"BACK",ui_box);
@@ -1001,7 +1001,7 @@ static void motor_test(void)
             char number[SETTINGS_TEXT_CAPACITY];
             uint32_t magnitude=height<0?(uint32_t)-(int64_t)height:(uint32_t)height;
             Settings_Format(SET_ENCODER_SCALE,magnitude,number);
-            strcpy(height_text,height<0?"-":"");strcat(height_text,number);
+            strcpy(height_text,height<0?"-":"");strcat(height_text,number);strcat(height_text," cm");
         } else strcpy(height_text,"SET HEIGHT");
         inputs[2]=(encoder.ab&1)?'1':'0';inputs[6]=(encoder.ab&2)?'1':'0';
         if(strcmp(count,old_count)){encoder_value(28,count,ui_value);strcpy(old_count,count);}
@@ -1009,7 +1009,7 @@ static void motor_test(void)
         if(strcmp(current,old_current)){encoder_value(53,current,current_colour);strcpy(old_current,current);}
         motor_test_poll(&touch);
         if(strcmp(height_text,old_height)) {
-            encoder_value_area(78,height_text,known?ui_value:RED,165);strcpy(old_height,height_text);
+            encoder_value(78,height_text,known?ui_value:RED);strcpy(old_height,height_text);
         }
         motor_test_poll(&touch);
         if(strcmp(inputs,old_inputs)) {
@@ -1021,7 +1021,11 @@ static void motor_test(void)
         motor_test_status(&motor,&encoder,status);
         if(strcmp(status,old_status)) {
             ILI9341_FillRect(8,103,304,23,ui_background);
-            ILI9341_DrawStringNoDMA(14,103,status,encoder.fault||motor.fault?RED:ui_text,ui_background);
+            motor_test_poll(&touch);
+            ILI9341_DrawStringNoDMA(14,103,"PWM",ui_text,ui_background);
+            motor_test_poll(&touch);
+            const char *detail = !strncmp(status,"PWM ",4) ? status+4 : status;
+            ILI9341_DrawStringNoDMA(58,103,detail,encoder.fault||motor.fault?RED:ui_value,ui_background);
             strcpy(old_status,status);
         }
         motor_test_poll(&touch);
@@ -1095,7 +1099,7 @@ static const MenuItem root_items[] = {LINK("HEIGHT PRESETS",PAGE_PRESETS),LINK("
 static const MenuItem ui_items[] = {LINK("COLOURS",PAGE_COLOURS),{"THEME",ITEM_THEME,0},LINK("SCREENSAVER",PAGE_SAVER),PLANNED("SOUNDS")};
 static const MenuItem preset_items[] = {FIELD("M1",SET_M1),FIELD("M2",SET_M2),FIELD("M3",SET_M3)};
 static const MenuItem colour_items[] = {{"BOXES",ITEM_COLOUR,THEME_BOXES},{"TEXT",ITEM_COLOUR,THEME_TEXT},{"HIGHLIGHTS",ITEM_COLOUR,THEME_HIGHLIGHT},{"VALUES",ITEM_COLOUR,THEME_VALUES}};
-static const MenuItem calibration_items[] = {{"HEIGHT",ITEM_TEACH,0},{"TOUCH SCREEN",ITEM_TOUCH,0},{"",ITEM_EMPTY,0},{"RESULTS",ITEM_RESULTS,0}};
+static const MenuItem calibration_items[] = {{"HEIGHT",ITEM_TEACH,0},{"TOUCH SCREEN",ITEM_TOUCH,0},{"RESULTS",ITEM_RESULTS,0},{"",ITEM_EMPTY,0}};
 static const MenuItem motion_items[] = {LINK("SPEED PROFILE",PAGE_SPEED),{"DIRECTIONS",ITEM_DIRECTIONS,0},LINK("CURRENT ENVELOPE",PAGE_ENVELOPE),{"MODE",ITEM_MODE,0},LINK("HEIGHT LIMITS",PAGE_LIMITS),FIELD("MAX RUN TIME",SET_MAX_RUN_TIME),LINK("CALIBRATION OVERRIDES",PAGE_OVERRIDES),LINK("DIAGNOSTICS",PAGE_DIAGNOSTICS)};
 static const MenuItem speed_items[] = {FIELD("LOWER SPEED",SET_LOWER),FIELD("RAISE SPEED",SET_RAISE),FIELD("RAMP UP TIME",SET_RAMP_UP),LINK("DECELERATION",PAGE_DECEL)};
 static const MenuItem decel_items[] = {FIELD("DISTANCE",SET_DECEL_DISTANCE),FIELD("MINIMUM PWM",SET_MIN_PWM)};
@@ -1107,7 +1111,7 @@ static const MenuItem raise_p3_items[] = {FIELD("STEADY CURRENT",SET_RAISE_CURRE
 static const MenuItem lower_p3_items[] = {FIELD("STEADY CURRENT",SET_LOWER_CURRENT)};
 static const MenuItem limit_items[] = {FIELD("MINIMUM HEIGHT",SET_MIN),FIELD("MAXIMUM HEIGHT",SET_MAX)};
 static const MenuItem override_items[] = {{"ENCODER",ITEM_SCALE,0},{"RESTORE CAL",ITEM_RESTORE,0},{"SET CURRENT HEIGHT",ITEM_HEIGHT,0},{"",ITEM_EMPTY,0}};
-static const MenuItem diagnostic_items[] = {{"MOTOR TEST",ITEM_MOTOR,0},{"",ITEM_EMPTY,0},{"LIMIT SWITCHES",ITEM_SWITCHES,0},{"FAULT / RESET",ITEM_FAULT,0}};
+static const MenuItem diagnostic_items[] = {{"MOTOR TEST",ITEM_MOTOR,0},{"FAULT / RESET",ITEM_FAULT,0},{"LIMIT SWITCHES",ITEM_SWITCHES,0},{"",ITEM_EMPTY,0}};
 typedef struct { const char *title; const MenuItem *items; uint8_t count; bool tiles; } MenuDefinition;
 #define MENU(title,items,tiles) {title,items,sizeof(items)/sizeof(items[0]),tiles}
 static const MenuDefinition menu_definitions[PAGE_COUNT] = {
@@ -1182,6 +1186,9 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
                 field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM ? "%" : "cm";
         }
         if(item->action==ITEM_FIELD&&item->value==SET_SAVER_TIME&&!draft->saver_seconds){strcpy(value,"OFF");unit="";}
+        if(item->action==ITEM_FIELD&&item->value==SET_SAVER_TIME&&draft->saver_seconds) {
+            strcat(value," s"); unit=""; /* Right-align complete value+unit. */
+        }
         if (menu->tiles) {
             if (value[0]) { strcat(value," "); strcat(value,unit); }
             const char *detail=item->action==ITEM_UNFINISHED?"PLANNED":value;
@@ -1204,7 +1211,8 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
             unsigned right = unit[0] || item->action == ITEM_SAVER_TYPE || (item->action==ITEM_FIELD&&item->value==SET_SAVER_TIME) ? SETTINGS_VALUE_RIGHT : 304;
             unsigned detail_y = grouped ? top + CHARHEIGHT + 2 : top;
             if (detail[0]) ILI9341_DrawStringNoDMA(right-strlen(detail)*CHARWIDTH,detail_y,detail,ui_value,ui_background);
-            if (unit[0]) ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT,detail_y,unit,ui_text,ui_background);
+            if (unit[0]) ILI9341_DrawStringNoDMA(SETTINGS_UNIT_LEFT,detail_y,unit,
+                item->action==ITEM_FIELD&&(item->value==SET_MIN||item->value==SET_MAX)?ui_value:ui_text,ui_background);
         }
     }
     /* Errors use a dedicated stopped modal, never overwrite the page count/title. */
@@ -1322,7 +1330,8 @@ static void calibration_results(const DeviceSettings *draft)
     Settings_Format(SET_MAX,draft->cal_high_cm,number); encoder_value(68,number,ui_value);
     ILI9341_DrawStringNoDMA(8,98,"cnt/cm",ui_text,ui_background);
     Settings_Format(SET_ENCODER_SCALE,draft->learned_scale_centi,number); encoder_value(98,number,ui_value);
-    ILI9341_DrawStringNoDMA(8,138,draft->scale_manual?"ACTIVE: MANUAL OVERRIDE":"ACTIVE: CALIBRATED",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(8,138,"ACTIVE:",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(96,138,draft->scale_manual?"MANUAL OVERRIDE":"CALIBRATED",ui_value,ui_background);
     text_button(4,194,100,46,"BACK",ui_box);
     uint16_t x,y; while(1) {if(next_tap(&x,&y) && x>=4&&x<104&&y>=194&&y<240)return;}
 }
@@ -1469,8 +1478,10 @@ static void switch_test(void)
 {
     Motor_Stop();bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
     ILI9341_FillScreen(ui_background);menu_header("LIMIT SWITCHES",0,1,false);
-    ILI9341_DrawStringNoDMA(8,30,ui_settings.limits_nc?"CONTACT: NC / OPEN=STOP":"CONTACT: NO / GND=STOP",ui_text,ui_background);
-    ILI9341_DrawStringNoDMA(8,62,ui_settings.limits_swapped?"MAPPING: SWAPPED":"MAPPING: NORMAL",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(8,30,"CONTACT:",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(107,30,ui_settings.limits_nc?"NC / OPEN=STOP":"NO / GND=STOP",ui_value,ui_background);
+    ILI9341_DrawStringNoDMA(8,62,"MAPPING:",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(107,62,ui_settings.limits_swapped?"SWAPPED":"NORMAL",ui_value,ui_background);
     ILI9341_DrawStringNoDMA(8,98,"LOWER",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(8,133,"UPPER",ui_text,ui_background);
     text_button(4,194,100,46,"BACK",ui_box);

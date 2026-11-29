@@ -57,7 +57,7 @@ int main(void){
  /* Failed write retains the draft. Dismiss error and retry Save. */
  reset();envelope(0);number("4.3");tap(260,217);tap(40,217);tap(260,217);retry_save=true;fail_after=3;run();retry_save=false;assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==43&&locked);
  /* Results without calibration and Sounds have honest notices, with no writes. */
- reset();root();tap(240,140);tap(240,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(260,217);run();assert(not_implemented>=1);
+ reset();root();tap(240,140);tap(60,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(260,217);run();assert(not_implemented>=1);
  puts("PASS: real layered tiles/pages, all palettes/themes/savers, nested drafts/cancel/save/retry, direction-specific Point 3 and inert planned features");
 }
 '''
