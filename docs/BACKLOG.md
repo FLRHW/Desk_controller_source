@@ -8,7 +8,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |
 | UI-01 | Firmware / UI | Revamp settings menu | User agrees to UI, Calibration, Motion control and Height presets as root groups, Diagnostics inside Motion control, a grouping layer inside motion, and separate physical/operating limits. Reviewed hierarchy is now implemented around existing functions, with explicit NOT IMPLEMENTED entries. Design preview remains richer than firmware. See SESSION_STATE.md. | Implemented / offline-tested; hardware pending |
-| FW-01 | Firmware / motor protection | Add current envelope | Two independent user-defined Raise/Lower envelopes replace standalone directional limits. Each has point 1 current/time, point 2 current/time and point 3 steady current only. Point 3 maps to existing limits in firmware; Points 1/2 are unfinished. Timing interpretation, interpolation, time bounds/steps, firmware migration and protection interactions remain to agree. Firmware still uses fixed limits. User will measure actual motor current first; defer timing/interpolation decisions and ask again after measurements. | Planned |
+| FW-01 | Firmware / motor protection | Add current envelope | Independent Raise/Lower3-stage constant ceilings; user-defined I1/T1,I2/T2,I3,0..5000ms absolute times; Point1 Unlimited and separate explicit clipping permission.250us timer-paced acquisition,4-sample cutoff, no old40ms ordinary delay. v18 migration preserves old settings with exceptions OFF. See CURRENT_ENVELOPES.md. | Implemented /35 suites + ARM-linked; hardware pending |
 | FW-02 | Firmware / motion | Add speed ramp-up | Ramp up time: 0–5 s in 0.1 s steps, applying to every motion start (M1/M2/M3 and held Lower/Raise); zero disables it. Implemented linear zero-to-cruise PWM, min(time ramp, preset decel), no startup floor, current/lease retained; progress timer starts after deliberate ramp. Default off. | Implemented / offline-tested; hardware pending |
 | HW-01 | Hardware revision | Add TVS diode across motor terminals | Review motor-terminal transient protection and select TVS type, ratings and placement for the reversible drive. Part and implementation are not yet selected. | Planned |
 | HW-02 | Hardware revision / travel limits | Add relays and diodes activated by end-of-travel switches | Define switch/relay/diode wiring and direction-dependent stop/recovery behaviour, including reversing away from a reached limit and relevant failure states. | Planned |
@@ -144,7 +144,7 @@ assumption that a full MCU reboot or automatic movement restart is required.
 The current code already has separate raise/lower current shutdown thresholds,
 manual height entry, decoded encoder scale, persisted stopped height, preset
 moves, distance-based deceleration and minimum approach PWM. Guided calibration, linear startup ramp and held fault reset are now
-implemented/offline-tested. Full current envelopes remain pending. Existing protection behaviour remains in force until explicitly changed.
+implemented/offline-tested. Full stepped current envelopes are implemented/offline-tested; hardware validation pending. Existing protection behaviour remains in force until explicitly changed.
 
 Hardware items belong to the next revision of FLRHW/Desk_controller. Recording
 them here does not mean its schematic, PCB or fitted board has been modified.
@@ -180,8 +180,8 @@ merge. All33 suites and ARM link pass; production hardware validation pending.
 Accepted duty4% for Invalid/Fault,10% Save/Target;30-ms gaps and cycle rounding.
 Existing motor faults remain latched and silent; a safe-fault excitation policy or
 independent buzzer would require separate engineering, not a reset bypass.
-Current envelope Points1/2 and timed operation remain planned.
+Current envelope Points1/2 are now implemented; timed operation remains planned.
 
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |
-| HW-03 | Hardware / ADC protection | Address ~4-V shutdown MOT_CS input | Scope evidence is consistent with off-state diagnostics; native per-conversion tagging records off clips but cannot make PA0 overvoltage safe. Review input protection/clamping/current-sense accuracy and driver diagnostic behaviour. Earlier40-V reading was a probe attenuation error. | Unresolved hardware concern; no circuit change |
+| HW-03 | Hardware / ADC protection | Address ~4-V shutdown MOT_CS input | Shutdown scope evidence is consistent with off-state diagnostics; later95% Raise/ramp0 startup trace also appears to exceed3.3V (~3.8-4V by eye). Timed startup clipping permission changes software response only; native per-conversion tagging records off clips but cannot make PA0 overvoltage safe. Review input protection/clamping/current-sense accuracy and driver diagnostic behaviour. Earlier40-V reading was a probe attenuation error. | Unresolved hardware concern; no circuit change |

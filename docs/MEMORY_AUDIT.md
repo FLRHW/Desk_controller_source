@@ -13,8 +13,8 @@ historical audit measurements for ad4d07f1, not a new attribution of the ASCII i
 Direct-tile checkpoint used53476 FLASH (10012 free); unit/value-layout checkpoint
 used53700 FLASH (9788 free); editor/Results/wake checkpoint used53728 FLASH
 (9760 free). Initial production sound integration used56924 FLASH/21864 RAM. Sound status
-checkpoint used57804 FLASH. Current endpoint policy uses57736 FLASH (5752 free),
-21872 linker RAM (10896 free); these
+checkpoint used57804 FLASH. Endpoint policy used57736 FLASH/21872 linker RAM. Current envelope/acquisition
+build uses59512 FLASH (3976 free),21944 linker RAM (10824 free); these
 historical audit tables remain unchanged.
 See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 

@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `557a98cb2f914ecc3af3b2124c8e09e6770e6747` (2026-11-29).
+Implementation source: `c01e7fc5470ba708df5c58da044a66a104df549d` (2026-11-29).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -134,13 +134,16 @@ The runtime clock starts at actual direction-setup completion, including zero-PW
 startup ramp; actual startup/reversal delay is thus added, not estimated or counted
 twice. Every move captures its budget once. Manual/teaching holds remain excluded.
 
-Current Point 3 per direction is the existing steady threshold, 0.1–5 A in 0.1-A
-steps, active throughout motion. Points 1/2 remain PLANNED; envelope timing and
-interpolation are deferred until the user measures actual current. Samples every
-20 ms: >limit for 40 ms or >=2x on first valid sample stops/latches. Clipping or
-100 ms without valid current during nonzero PWM faults; no extended inrush bypass.
-Zero-duty ramp time is not driven-current time. Command lease/current protection
-remain active while teaching. A changed encoder epoch during teaching faults.
+Current protection uses independently configured Raise/Lower stepped envelopes:
+I1 until T1, I2 until T2, then steady I3. Absolute elapsed times0..5000ms,T1<=T2;
+finite0.1..5A limits. Only Point1 allows0=Unlimited and an independent development
+clipping exception; both require positive T1 and expire at its boundary. Never
+apply these exceptions to sound. Timer-paced250us tagged ADC acquisition feeds
+four-sample rolling-average cutoff (~1ms), without old10ms exclusion/20ms bursts
+or40ms normal-motion overload delay. Individual clipping trips unless explicitly
+permitted at Point1; acquisitions/overruns/staleness, stops, switches and other
+protections remain enforced. Electrical ADC overvoltage is not made safe by an
+exception. See CURRENT_ENVELOPES.md and latest delivery below.
 
 Nominal current(mA)=round(raw*3300*1540/(4095*820)); K = 1540, VDDA3.3V and R11=820ohm
 require independent validation. K varies especially at low current; ST sense
@@ -210,7 +213,7 @@ Interrupted movement leaves CHECK HEIGHT for confirmation. Failed marker writes
 inhibit starts. No flash while outputs active; fresh held touch required after
 flash. Movement/back-driving while unpowered cannot be tracked.
 
-Config v16: DeviceSettings stays 64 bytes; former reserved direction bytes 34/35
+Historical v16/v17 layout (superseded by v18 below): DeviceSettings stayed64 bytes; former reserved direction bytes 34/35
 hold limits_swapped/limits_nc (0/1), added in v16. v1–15 migrate normal/NO;
 v17 stamps saver OFF/Time travel and normalized-runtime semantics without adding
 fields or changing offsets/CRC. Existing positive timeout/full-travel time values
@@ -269,7 +272,7 @@ UI-06/07/08/09 and FW-07 are implemented; BACKLOG.md records remaining work.
 
 User explicitly authorized all remaining recent refinements together. UI-10/11/12/
 13 and FW-09 are implemented/offline-tested, not pending. Other long-term backlog
-items (envelope Points1/2, timed mode, hardware work) remain planned. Sounds were
+items (timed mode, hardware work) remain planned; envelope Points1/2 are now implemented. Sounds were
 subsequently integrated; see current production section below.
 
 Time travel replaces Blank at saved type 0. Integer-only squared radial phase moves
@@ -322,11 +325,11 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH57736/63488 bytes:5752 free (90.94% used); text57304 + data432.
-  Removing software-height audio gating saves68 vs57804-byte diagnostic build.
+- FLASH59512/63488 bytes:3976 free (93.74% used); text59080 + data432.
+  Envelopes/acquisition add1776 versus57736-byte endpoint-sound build.
   Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
-- Linker RAM21872/32768 bytes:10896 free; data432+bss21440, including linker
-  heap/stack reserve. Delta8 vs initial sound allocation21864.
+- Linker RAM21944/32768 bytes:10824 free; data432+bss21512, including linker
+  heap/stack reserve. Delta72 vs endpoint-sound allocation21872.
 - Time travel read-only table 32 bytes/function stack frame 48 bytes; no new per-star
   static RAM/framebuffer. Caller/interrupt stack depth is not this isolated frame.
 - `docs/ARM_BUILD_REPORT.json` records compiler, memory, per-source hashes, linker
@@ -695,3 +698,77 @@ encoder/reference persistence and USB/load interactions still need explicit benc
 validation. Existing latched faults remain intentionally silent. No firmware change
 or test/build rerun for this documentation-only hardware-result update.
 
+
+
+## Latest delivery: stepped current envelopes and250-us acquisition (2026-11-29)
+
+Implemented source `c01e7fc5470ba708df5c58da044a66a104df549d`; the following documentation commit records it.
+All35 host regression suites pass. Actual ARM13.2.1 -Os/hard-float/nano link:
+FLASH59512/63488 bytes (3976 free), linker RAM21944/32768 (10824 free),
+text59080/data432/bss21512 (heap/stack reservation included). Delta versus the
+endpoint-sound image: +1776 FLASH,+72 RAM. No board programming or CI run here.
+New acquisition/envelope integration is **implemented/offline-tested/ARM-linked,
+hardware-pending**. Earlier user feedback "sounds work" remains valid evidence
+for production audio on the previous delivery, not this new protection path.
+
+- TIM6 schedules a software ADC trigger every250us (150MHz/150/250=4kHz).
+  ADC1 remains15MHz/247.5 sample cycles/12-bit, ~17.33us plus trigger overhead.
+  TIM6 and ADC IRQ priority2; TIM2 sound priority1. Timer-paced IRQ triggering
+  preserves atomic acquisition-start drive tags; this is not a DMA/hardware-TRGO
+  implementation. Nominal250us cadence has interrupt jitter; IRQ >=50us late,
+  previous conversion still pending, ADC overrun or2ms sample staleness stops drive.
+  No catch-up bursts. Native-rate sound acquisition is unchanged and exclusive.
+- Arm acquisition before the first nonzero PWM, start the first scheduled sample at
+  ~250us (~267us completion before IRQ overhead), remove the former10ms preparation exclusion and20ms foreground bursts.
+  Four-sample rolling average (~1ms) drives normal current cutoff. Individual
+  active samples >=4090 clip immediately unless the explicit Point1 exception
+  applies. Current ceilings now stop/latch on an over-limit four-sample average;
+  the former40ms persistence delay/twofold policy remains for SOUND ONLY.
+  Average resets at stage changes; worst ordinary stage-change allowance is about
+  four samples, not40ms. UI reads cached values; no ADC polling during movement.
+- Separate Raise/Lower3-stage constant ceilings. Point1: I1/T1 plus development
+  clipping toggle; Point2: I2/T2; Point3: existing steady I3. T1/T2 are absolute
+  elapsed milliseconds from first actual nonzero PWM,0..5000 in1ms steps,T1<=T2;
+  equal times skip a stage. Finite currents0.1..5A in0.1A steps. Point1 alone
+  accepts0=UNLIMITED; Point2/3 cannot be unlimited. No interpolation.
+- Unlimited bypasses only the programmable Point1 current ceiling; clipping still
+  faults unless STARTUP CLIP is separately set to ALLOW (DEV). Confirmation warns
+  ADC OVERVOLTAGE UNSAFE. Exceptions require T1>0, expire at T1, remain sampled,
+  cannot extend on command renewal and never apply to sound. A permitted clipped
+  sample sets a sticky diagnostic until the next motion: Motor Test shows a star
+  beside running current and STARTUP CLIPPED when stopped. Saturated values are
+  lower bounds, not accurate currents. A finite current ceiling still applies
+  with clipping permission. Malformed ADC data/acquisition failure, physical
+  switches, release/stop, leases, encoder and other faults are never bypassed.
+- Protection/state transitions are serialized so an ADC fault cannot interrupt
+  a tick transition and let its remaining writes restart PWM after the stop.
+  A conversion spanning shutdown retains its initial active tag. Stopped reset
+  health acquisition never steals an in-flight IRQ conversion.
+- Settings v18:80-byte DeviceSettings,144-byte records,CRC at128,commit at136,
+  13 slots in the same reserved2-KB page. First64 setting bytes retain offsets;
+  former run_reserved at50 stores two startup-clip bits. Read v1..17 journal
+  records at their original128-byte spacing/CRC112/commit120; initialise both
+  durations to0, both startup currents to saved directional steady limits and
+  clipping exceptions OFF. Preserve touch/height calibration, saved reference,
+  directions, presets, palette, USB and all unrelated settings. Mixed histories
+  append after the highest used byte; interrupted appends keep the old record.
+  Existing single-page erase/rollover power-loss caveat still applies. Older
+  firmware cannot read v18 records; do not assume downgrade preserves settings.
+
+Hardware evidence: user supplied a MOT_CS screenshot at Raise95%, ramp0,10ms/div,
+1V/div. By-eye startup peak ~3.8-4V, decays over ~30-40ms toward ~0.4-0.6V.
+Exact flashed SHA/load/supply/probe scaling not independently established. The
+former20ms bursts/~0.55ms coverage plus startup exclusion can miss this peak;
+absence of a fault did not prove that it stayed below ADC range/current limit.
+The user explicitly authorises timed startup Unlimited/clipping exceptions for
+commissioning, intending to increase ramp-up until they are unnecessary. Software
+exceptions do not protect the ADC input against overvoltage or recover clipped
+current magnitude. HW-03 now covers active startup as well as shutdown signalling.
+
+Bench next: pull/Clean/Build/flash exact source, verify CubeIDE size. Migrated
+settings have no startup allowance: configure both directional envelopes before
+high-duty tests or use a ramp that avoids clipping. Confirm first250us sampling,
+~1ms cutoff, T1/T2 transitions, development exception expiry/diagnostics, release/
+physical stops, fresh held reset, ordinary held/preset/reversal/ramp/height/NVM,
+and sounds/USB/LCD under load. Measure timer/ADC IRQ latency and peak stack; host
+seams do not establish real timing. See CURRENT_ENVELOPES.md for menu workflow.

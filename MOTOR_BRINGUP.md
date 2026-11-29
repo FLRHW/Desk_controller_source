@@ -107,16 +107,17 @@ to hold RESET for 3 seconds. Full release and a new movement press are required.
 
 ## Current shutdown and preset supervision (implemented, bench validation pending)
 
-Both main manual controls and Motor Test call the foreground Motor_Service;
-preset progress uses the same service. Software samples current every 20 ms
-using the existing nominal ADC conversion. Above the logical direction's saved
-threshold for 40 ms latches OVERCURRENT; at least twice the threshold trips on
-the first valid sample. The existing 10-ms direction/CS settling interval remains;
-there is no long startup blanking. Any clipped ADC burst latches CURRENT SENSE;
-no valid measurement for 100 ms of active drive likewise stops/latches a fault.
-Failed reads do not refresh the measurement age. Missing service or commands for
-50 ms trips the independent SysTick lease. Threshold selection remains logical
-when motor polarity is flipped. Cutoff timing constants are in motor_control.h.
+Ordinary motion uses independent TIM6-paced250us ADC sampling and4-sample rolling
+average current cutoff, independent of foreground/LCD service. Raise/Lower each
+have3 constant ceilings and user-defined absolute T1/T2 (0..5000ms); Point3 is the
+old steady current setting. Startup exclusions and20ms burst sampling are removed.
+No40ms ordinary overload delay: an over-limit four-sample average stops/latches.
+Per-sample clipping remains immediate unless Point1 STARTUP CLIP explicitly allows
+it. Point1 current0=Unlimited is separate from clipping permission; neither affects
+sound or other protections. Exceptions require T1>0 and end at T1. Missing conversion,
+overrun/late timer IRQ or2ms without active samples faults.50ms command/service lease
+remains. Logical direction selects the envelope even with motor direction flipped.
+Read [CURRENT_ENVELOPES.md](docs/CURRENT_ENVELOPES.md) before commissioning.
 
 These are stop-and-latch responses, not constant-current PWM regulation. Protection
 faults can be acknowledged on Home or Diagnostics / Fault / Reset by holding RESET for 3 seconds after
@@ -442,3 +443,7 @@ python3 scripts/check_firmware_build.py --toolchain-dir /path/to/arm/bin --out /
 CubeIDE 14.3 may generate different size; Clean/Build/check its actual image before
 flashing. Hardware validation for these changes remains pending. Set realistic
 full-travel time for duty/load/decel and check shorter-preset budgets on bench.
+
+
+Latest envelope/acquisition build: source `c01e7fc5470ba708df5c58da044a66a104df549d`,35 host suites and real ARM
+link pass; hardware validation pending. See docs/SESSION_STATE.md.

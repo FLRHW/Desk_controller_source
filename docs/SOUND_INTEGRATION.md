@@ -1,7 +1,7 @@
 # Production motor notifications
 
 Date: 2026-11-29. Branch: `driver`. Implementation source:
-`557a98cb2f914ecc3af3b2124c8e09e6770e6747`. Initial integration was b0641214 (delivered a9e2851).
+`c01e7fc5470ba708df5c58da044a66a104df549d`. Initial integration was b0641214 (delivered a9e2851).
 Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
@@ -253,3 +253,18 @@ Next bench: pull/build/flash; with physical end-stop inputs clear, retry invalid
 M1 entry while at Min and automatic arrival at M1=Min. Check sound and UI/Sounds
 Event/Result/Notes, regular travel limits, live height and normal current protection.
 Record exact flashed SHA and actual results in both handover documents.
+
+
+## Motion acquisition/envelope update (2026-11-29)
+
+Current implementation source `c01e7fc5470ba708df5c58da044a66a104df549d`. Normal motion now uses TIM6-paced
+250us individually tagged samples and4-sample rolling-average envelope cutoff.
+This supersedes the historical20ms/32-sample normal-motion path above. Shared
+ADC IRQ dispatch distinguishes motion from native-rate sound ownership. TIM6
+stops before audio; in-flight tagged conversions are drained, not discarded.
+The ordinary startup Unlimited/clipping exceptions NEVER apply to sound; existing
+sound tables, native sample chain, active/off classification, current threshold/
+40ms sound-overload policy and all latched-fault suppression remain.35 host suites,
+including an explicit motion-exception-versus-sound active-clipping test, pass;
+ARM59512 FLASH/21944 RAM. User previously confirmed production sounds work; new
+motion/sound handoff must be checked again on hardware. See CURRENT_ENVELOPES.md.
