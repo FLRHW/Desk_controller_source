@@ -7,7 +7,7 @@
 #include "motor_io.h"
 #include <stdio.h>
 
-static const unsigned hz[24]={16,22,30,40,55,75,100,140,190,260,350,480,650,900,1200,1600,2200,3000,4000,5500,7500,10000,15000,20000};
+static const unsigned hz[24]={50,65,80,100,130,160,200,250,320,400,500,650,800,900,1200,1600,2200,3000,4000,5500,7500,10000,15000,20000};
 static uint16_t ui_background=BLACK,ui_text=WHITE,ui_highlight=GREEN;
 static uint32_t ui_last_touch;
 static volatile bool running, bipolar, positive;
@@ -71,7 +71,7 @@ static bool start_tone(unsigned f)
 {
     Beep_Stop();
     if(!hw_ok || !limits_clear() || !duty ||
-       (bipolar && f>900U) || !prepare_height()) return false;
+       (bipolar && f>3000U) || !prepare_height()) return false;
     HAL_Delay(250);
     if(!limits_clear()) return false;
     uint32_t counts=150000000U/(bipolar ? 2U*f : f);
@@ -219,7 +219,7 @@ static void draw(void)
     for(unsigned i=0;i<24;i++){
         snprintf(b,sizeof b,"%u",hz[i]);
         tile((i%4U)*80U+1U,24U+(i/4U)*28U,78,27,b,
-             bipolar && hz[i]>900U ? 0x7BEF : WHITE);
+             bipolar && hz[i]>3000U ? 0x7BEF : WHITE);
     }
     snprintf(b,sizeof b,"DUTY %u%%",duty);
     tile(1,195,118,40,b,WHITE);
@@ -276,7 +276,7 @@ void hmi_main(void)
         int i=hit(x,y);
         if(!wait_release(10000)) continue;
         if(i==24){ duty_menu();status="READY";draw(); }
-        else if(i==25){ bipolar=!bipolar;status=bipolar?"BIPOLAR MAX 900 HZ":"READY";draw(); }
+        else if(i==25){ bipolar=!bipolar;status=bipolar?"BIPOLAR MAX 3 KHZ":"READY";draw(); }
         else if(i==26){ Beep_Stop();status="STOPPED";draw(); }
         else if(i>=0 && i<24){
             char playing[24];
