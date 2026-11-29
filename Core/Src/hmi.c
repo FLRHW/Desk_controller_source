@@ -12,7 +12,7 @@ static uint16_t ui_background=BLACK,ui_text=WHITE,ui_highlight=GREEN;
 static uint32_t ui_last_touch;
 static volatile bool running, bipolar, positive;
 static volatile uint32_t started, lease;
-static bool hw_ok, settings_ok;
+static bool hw_ok, timer_ready;
 static unsigned duty=10;
 static DeviceSettings settings;
 static TouchCalibration saved_cal;
@@ -22,9 +22,11 @@ void Beep_Stop(void)
 {
     uint32_t key=MotorIO_Lock();
     running=false;
-    LL_TIM_DisableIT_UPDATE(TIM2);
-    NVIC_ClearPendingIRQ(TIM2_IRQn);
-    MotorIO_Off();
+    if(timer_ready) {
+        LL_TIM_DisableIT_UPDATE(TIM2);
+        NVIC_ClearPendingIRQ(TIM2_IRQn);
+        MotorIO_Off();
+    }
     MotorIO_Unlock(key);
 }
 static bool limits_clear(void)
@@ -41,13 +43,15 @@ void Beep_TimerIRQ(void)
 {
     if(!LL_TIM_IsActiveFlag_UPDATE(TIM2)) return;
     LL_TIM_ClearFlag_UPDATE(TIM2);
-    if(!running || !bipolar) return;
-    if(!limits_clear()) { Beep_Stop(); return; }
+    uint32_t key=MotorIO_Lock();
+    if(!running || !bipolar) { MotorIO_Unlock(key); return; }
+    if(!limits_clear()) { Beep_Stop(); MotorIO_Unlock(key); return; }
     positive=!positive;
     GPIOB->BSRR=positive ? (INa_Pin | ((uint32_t)INb_Pin<<16)) :
                            (INb_Pin | ((uint32_t)INa_Pin<<16));
     if(positive) LL_GPIO_SetOutputPin(SEL0_GPIO_Port,SEL0_Pin);
     else LL_GPIO_ResetOutputPin(SEL0_GPIO_Port,SEL0_Pin);
+    MotorIO_Unlock(key);
 }
 static bool prepare_height(void)
 {
@@ -62,7 +66,7 @@ static bool prepare_height(void)
 static bool start_tone(unsigned f)
 {
     Beep_Stop();
-    if(!hw_ok || !settings_ok || !limits_clear() || !duty ||
+    if(!hw_ok || !limits_clear() || !duty ||
        (bipolar && f>900U) || !prepare_height()) return false;
     HAL_Delay(250);
     if(!limits_clear()) return false;
@@ -189,7 +193,7 @@ static bool calibrate_touch(void)
 static void tile(unsigned x,unsigned y,unsigned w,unsigned h,const char *label,uint16_t color)
 {
     ILI9341_DrawRect(x,y,w,h,1,color);
-    ILI9341_DrawStringNoDMA(x+3,y+3,label,color,BLACK);
+    ILI9341_DrawStringNoDMA(x+3,y+(h-23U)/2U,label,color,BLACK);
 }
 static void draw(void)
 {
@@ -202,16 +206,16 @@ static void draw(void)
              bipolar && hz[i]>900U ? 0x7BEF : WHITE);
     }
     snprintf(b,sizeof b,"DUTY %u%%",duty);
-    tile(1,193,118,24,b,WHITE);
-    tile(120,193,119,24,bipolar?"BIPOLAR":"UNIPOLAR",WHITE);
-    tile(240,193,79,24,"STOP",RED);
+    tile(1,195,118,40,b,WHITE);
+    tile(120,195,119,40,bipolar?"BIPOLAR":"UNIPOLAR",WHITE);
+    tile(240,195,79,40,"STOP",RED);
 }
 static int hit(uint16_t x,uint16_t y)
 {
     if(x>=320 || y>=240) return -1;
     if(y>=24 && y<192 && x%80U>0 && x%80U<79 && (y-24U)%28U<27)
         return (int)((y-24U)/28U*4U+x/80U);
-    if(y>=193 && y<217) return x<120?24:x<240?25:26;
+    if(y>=195 && y<235) return x<120?24:x<240?25:26;
     return -1;
 }
 static void duty_menu(void)
@@ -238,11 +242,12 @@ void hmi_main(void)
 {
     Beep_Stop();
     ILI9341_Init(); Touch_Init();
-    hw_ok=MotorIO_Init() && MotorIO_CurrentInit();
+    bool timer_ok=MotorIO_Init();
+    timer_ready=true;
+    hw_ok=timer_ok && MotorIO_CurrentInit();
     NVIC_SetPriority(TIM2_IRQn,1); NVIC_EnableIRQ(TIM2_IRQn);
     have_saved_cal=TouchCal_Load(&saved_cal);
     TouchCal_LoadSettings(&settings);
-    settings_ok=true;
     if(have_saved_cal) Touch_SetCalibration(&saved_cal);
     else while(!calibrate_touch()) {}
     while(!wait_release(10000)) {}
@@ -257,18 +262,22 @@ void hmi_main(void)
         else if(i==25){ bipolar=!bipolar;status=bipolar?"BIPOLAR MAX 900 HZ":"READY";draw(); }
         else if(i==26){ Beep_Stop();status="STOPPED";draw(); }
         else if(i>=0 && i<24){
+            char playing[24];
+            snprintf(playing,sizeof playing,"TEST %u HZ",hz[i]);
+            status=playing; draw();
             if(!start_tone(hz[i])){ status="START BLOCKED";draw();continue; }
             /* No drawing or flash while energized. Touch anywhere stops.
                Current sensing is averaged and cannot guarantee peak protection. */
             bool fault=false;
             while(running){
                 uint16_t raw;bool clipped;
-                if(Touch_IsPressed() || !MotorIO_ReadCurrent(&raw,&clipped) ||
+                if(Touch_IsPressed()) { Beep_Stop(); break; }
+                if(!MotorIO_ReadCurrent(&raw,&clipped) ||
                    clipped || raw>660U){ fault=true;Beep_Stop();break; }
                 lease=HAL_GetTick();
             }
             Beep_Stop();
-            status=fault?"STOP / CURRENT":"BURST ENDED";
+            status=fault?"CURRENT / SENSE STOP":"STOPPED";
             draw();
             while(!wait_release(10000)) {}
         }
