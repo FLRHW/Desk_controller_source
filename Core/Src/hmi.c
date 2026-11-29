@@ -7,10 +7,26 @@
 #include "motor_io.h"
 #include <stdio.h>
 
-static const unsigned hz[24]={50,65,80,100,130,160,200,250,320,400,500,650,800,900,1200,1600,2200,3000,4000,5500,7500,10000,15000,20000};
+static const unsigned hz[]={50,65,80,100,130,160,200,250,320,400,500,650,800,900,1200,1600,2200,3000};
+enum { TONE_COUNT=18, MELODY_COUNT=6, DUTY_TILE=24, STOP_TILE=25 };
+typedef struct { uint16_t hz, ms; } Note;
+typedef struct { const char *name; const Note *notes; unsigned count; } Melody;
+/* Original short, monophonic notification motifs; zero Hz is a rest. */
+static const Note up[]={{523,120},{659,120},{784,120},{1047,260}};
+static const Note down[]={{1047,120},{784,120},{659,120},{523,260}};
+static const Note alert[]={{880,140},{0,80},{880,140},{0,80},{1175,280}};
+static const Note ready[]={{659,100},{784,100},{988,180},{784,100},{1047,300}};
+static const Note soft[]={{392,200},{523,200},{659,240},{523,300}};
+static const Note fanfare[]={{523,100},{523,100},{784,180},{659,100},{784,100},{1047,380}};
+#define MELODY(n,a) {n,a,sizeof(a)/sizeof((a)[0])}
+static const Melody melodies[]={MELODY("UP",up),MELODY("DOWN",down),MELODY("ALERT",alert),MELODY("READY",ready),MELODY("SOFT",soft),MELODY("FANFR",fanfare)};
+typedef enum { PLAY_IDLE, PLAY_ACTIVE, PLAY_DONE, PLAY_TOUCH, PLAY_LIMIT,
+    PLAY_LEASE, PLAY_TIMING, PLAY_ADC, PLAY_CLIPPED, PLAY_CURRENT, PLAY_BLOCKED } PlayResult;
+static volatile PlayResult play_result;
+static volatile uint32_t note_ms;
 static uint16_t ui_background=BLACK,ui_text=WHITE,ui_highlight=GREEN;
 static uint32_t ui_last_touch;
-static volatile bool running, bipolar, positive;
+static volatile bool running, positive;
 static volatile uint32_t started, lease, bipolar_blank;
 #define BIPOLAR_MIN_BLANK_COUNTS 3000U /* 20 us at 150 MHz */
 static bool hw_ok, timer_ready;
@@ -23,6 +39,7 @@ void Beep_Stop(void)
 {
     uint32_t key=MotorIO_Lock();
     running=false;
+    if(play_result==PLAY_ACTIVE) play_result=PLAY_BLOCKED;
     if(timer_ready) {
         LL_TIM_DisableIT_UPDATE(TIM2);
         NVIC_ClearPendingIRQ(TIM2_IRQn);
@@ -35,20 +52,33 @@ static bool limits_clear(void)
     uint8_t raw=MotorIO_Limits();
     return settings.limits_nc ? raw==3U : raw==0U;
 }
+/* First stop reason wins, including interrupts during ADC acquisition. */
+static void finish(PlayResult why)
+{
+    uint32_t key=MotorIO_Lock();
+    if(play_result==PLAY_ACTIVE) {
+        play_result=why;
+        Beep_Stop();
+    }
+    MotorIO_Unlock(key);
+}
 void Beep_Tick(void)
 {
-    if(running && (!limits_clear() || (uint32_t)(HAL_GetTick()-started)>=1000U ||
-       (uint32_t)(HAL_GetTick()-lease)>=50U)) Beep_Stop();
+    if(!running) return;
+    uint32_t now=HAL_GetTick();
+    if(!limits_clear()) finish(PLAY_LIMIT);
+    else if((uint32_t)(now-lease)>=50U) finish(PLAY_LEASE);
+    else if((uint32_t)(now-started)>=note_ms) finish(PLAY_DONE);
 }
 void Beep_TimerIRQ(void)
 {
     if(!LL_TIM_IsActiveFlag_UPDATE(TIM2)) return;
     LL_TIM_ClearFlag_UPDATE(TIM2);
     uint32_t key=MotorIO_Lock();
-    if(!running || !bipolar) { MotorIO_Unlock(key); return; }
-    if(!limits_clear()) { Beep_Stop(); MotorIO_Unlock(key); return; }
+    if(!running) { MotorIO_Unlock(key); return; }
+    if(!limits_clear()) { finish(PLAY_LIMIT); MotorIO_Unlock(key); return; }
     if(bipolar_blank && LL_TIM_GetCounter(TIM2)>=bipolar_blank) {
-        Beep_Stop(); MotorIO_Unlock(key); return;
+        finish(PLAY_TIMING); MotorIO_Unlock(key); return;
     }
     positive=!positive;
     GPIOB->BSRR=positive ? (INa_Pin | ((uint32_t)INb_Pin<<16)) :
@@ -67,23 +97,35 @@ static bool prepare_height(void)
     settings=next;
     return true;
 }
-static bool start_tone(unsigned f)
+/* Called only while stopped. Gaps are cancellable; no flash or drawing
+   during any note. The initial 250 ms off guard is retained per selection. */
+static PlayResult off_wait(unsigned ms)
+{
+    uint32_t at=HAL_GetTick();
+    do {
+        if(Touch_IsPressed()) return PLAY_TOUCH;
+        if(!limits_clear()) return PLAY_LIMIT;
+        HAL_Delay(1);
+    } while((uint32_t)(HAL_GetTick()-at)<ms);
+    return PLAY_DONE;
+}
+static PlayResult play_note(unsigned f,unsigned ms)
 {
     Beep_Stop();
-    if(!hw_ok || !limits_clear() || !duty ||
-       (bipolar && f>3000U) || !prepare_height()) return false;
-    HAL_Delay(250);
-    if(!limits_clear()) return false;
-    uint32_t counts=150000000U/(bipolar ? 2U*f : f);
+    if(!f) return off_wait(ms);
+    if(!hw_ok || !duty || f<50U || f>3000U || !ms || ms>1000U)
+        return PLAY_BLOCKED;
+    if(!limits_clear()) return PLAY_LIMIT;
+    if(Touch_IsPressed()) return PLAY_TOUCH;
+    uint32_t counts=150000000U/(2U*f);
     MotorIO_Direction(MOTOR_RAISE);
-    HAL_Delay(1); /* driver wake-up before PWM */
+    PlayResult wait=off_wait(2);
+    if(wait!=PLAY_DONE) { Beep_Stop(); return wait; }
     uint32_t key=MotorIO_Lock();
-    if(!limits_clear()) { MotorIO_Unlock(key); Beep_Stop(); return false; }
+    if(!limits_clear()) { MotorIO_Unlock(key); Beep_Stop(); return PLAY_LIMIT; }
     LL_TIM_SetAutoReload(TIM2,counts-1U);
-    /* PWM2 leaves a low interval before each polarity pulse.
-       100% preserves the original continuous square wave. */
     bipolar_blank=0;
-    if(bipolar && duty<100U) {
+    if(duty<100U) {
         bipolar_blank=counts-(counts*duty)/100U;
         if(bipolar_blank<BIPOLAR_MIN_BLANK_COUNTS)
             bipolar_blank=BIPOLAR_MIN_BLANK_COUNTS;
@@ -91,20 +133,63 @@ static bool start_tone(unsigned f)
         LL_TIM_OC_SetCompareCH1(TIM2,bipolar_blank);
     } else {
         LL_TIM_OC_SetMode(TIM2,LL_TIM_CHANNEL_CH1,LL_TIM_OCMODE_PWM1);
-        LL_TIM_OC_SetCompareCH1(TIM2,(counts*duty)/100U);
+        LL_TIM_OC_SetCompareCH1(TIM2,counts);
     }
     LL_TIM_SetCounter(TIM2,0);
     LL_TIM_GenerateEvent_UPDATE(TIM2);
     LL_TIM_ClearFlag_UPDATE(TIM2);
+    NVIC_ClearPendingIRQ(TIM2_IRQn);
     positive=true;
+    note_ms=ms;
     started=lease=HAL_GetTick();
+    play_result=PLAY_ACTIVE;
     running=true;
-    if(bipolar) LL_TIM_EnableIT_UPDATE(TIM2);
+    LL_TIM_EnableIT_UPDATE(TIM2);
     LL_TIM_EnableCounter(TIM2);
     LL_GPIO_SetPinMode(PWM_GPIO_Port,PWM_Pin,LL_GPIO_MODE_ALTERNATE);
     LL_TIM_CC_EnableChannel(TIM2,LL_TIM_CHANNEL_CH1);
     MotorIO_Unlock(key);
-    return true;
+    while(running) {
+        uint16_t raw; bool clipped;
+        if(Touch_IsPressed()) { finish(PLAY_TOUCH); break; }
+        if(!MotorIO_ReadCurrent(&raw,&clipped)) { finish(PLAY_ADC); break; }
+        if(clipped) { finish(PLAY_CLIPPED); break; }
+        if(raw>1982U) { finish(PLAY_CURRENT); break; }
+        lease=HAL_GetTick();
+    }
+    PlayResult result=play_result;
+    Beep_Stop();
+    return result;
+}
+static PlayResult play_sequence(const Note *notes,unsigned count)
+{
+    Beep_Stop();
+    if(!hw_ok || !prepare_height()) return PLAY_BLOCKED;
+    PlayResult r=off_wait(250);
+    if(r!=PLAY_DONE) return r;
+    for(unsigned i=0;i<count;i++) {
+        r=play_note(notes[i].hz,notes[i].ms);
+        if(r!=PLAY_DONE) return r;
+        if(i+1<count) {
+            r=off_wait(30);
+            if(r!=PLAY_DONE) return r;
+        }
+    }
+    return PLAY_DONE;
+}
+static const char *result_text(PlayResult r)
+{
+    switch(r) {
+    case PLAY_DONE: return "FINISHED";
+    case PLAY_TOUCH: return "TOUCH STOP";
+    case PLAY_LIMIT: return "LIMIT STOP";
+    case PLAY_LEASE: return "LEASE STOP";
+    case PLAY_TIMING: return "TIMING STOP";
+    case PLAY_ADC: return "ADC READ FAILED";
+    case PLAY_CLIPPED: return "ADC CLIPPED";
+    case PLAY_CURRENT: return "3A CURRENT STOP";
+    default: return "START BLOCKED";
+    }
 }
 static void message(const char *line1, const char *line2)
 {
@@ -216,22 +301,23 @@ static void draw(void)
     char b[24];
     ILI9341_FillScreen(BLACK);
     ILI9341_DrawStringNoDMA(3,0,status,WHITE,BLACK);
-    for(unsigned i=0;i<24;i++){
-        snprintf(b,sizeof b,"%u",hz[i]);
-        tile((i%4U)*80U+1U,24U+(i/4U)*28U,78,27,b,
-             bipolar && hz[i]>3000U ? 0x7BEF : WHITE);
+    for(unsigned i=0;i<TONE_COUNT+MELODY_COUNT;i++){
+        const char *label=b;
+        if(i<TONE_COUNT) snprintf(b,sizeof b,"%u",hz[i]);
+        else label=melodies[i-TONE_COUNT].name;
+        tile((i%4U)*80U+1U,24U+(i/4U)*28U,78,27,label,
+             i<TONE_COUNT ? WHITE : GREEN);
     }
     snprintf(b,sizeof b,"DUTY %u%%",duty);
-    tile(1,195,118,40,b,WHITE);
-    tile(120,195,119,40,bipolar?"BIPOLAR":"UNIPOLAR",WHITE);
-    tile(240,195,79,40,"STOP",RED);
+    tile(1,195,158,40,b,WHITE);
+    tile(161,195,158,40,"STOP",RED);
 }
 static int hit(uint16_t x,uint16_t y)
 {
     if(x>=320 || y>=240) return -1;
     if(y>=24 && y<192 && x%80U>0 && x%80U<79 && (y-24U)%28U<27)
         return (int)((y-24U)/28U*4U+x/80U);
-    if(y>=195 && y<235) return x<120?24:x<240?25:26;
+    if(y>=195 && y<235) return x<159?DUTY_TILE:x>=161?STOP_TILE:-1;
     return -1;
 }
 static void duty_menu(void)
@@ -241,7 +327,7 @@ static void duty_menu(void)
         ILI9341_FillScreen(BLACK);
         snprintf(b,sizeof b,"DUTY %u%%",duty);
         ILI9341_DrawStringNoDMA(10,5,b,WHITE,BLACK);
-        if(bipolar) ILI9341_DrawStringNoDMA(10,27,"EACH POLARITY",WHITE,BLACK);
+        ILI9341_DrawStringNoDMA(10,27,"EACH POLARITY",WHITE,BLACK);
         tile(5,50,150,40,"- 1%",WHITE);tile(165,50,150,40,"+ 1%",WHITE);
         tile(5,100,150,40,"- 10%",WHITE);tile(165,100,150,40,"+ 10%",WHITE);
         tile(5,160,310,50,"DONE",GREEN);
@@ -275,27 +361,26 @@ void hmi_main(void)
         if(!Touch_GetPoint(&x,&y)){ HAL_Delay(10);continue; }
         int i=hit(x,y);
         if(!wait_release(10000)) continue;
-        if(i==24){ duty_menu();status="READY";draw(); }
-        else if(i==25){ bipolar=!bipolar;status=bipolar?"BIPOLAR MAX 3 KHZ":"READY";draw(); }
-        else if(i==26){ Beep_Stop();status="STOPPED";draw(); }
-        else if(i>=0 && i<24){
+        if(i==DUTY_TILE){ duty_menu();status="READY";draw(); }
+        else if(i==STOP_TILE){ Beep_Stop();status="STOPPED";draw(); }
+        else if(i>=0 && i<TONE_COUNT+MELODY_COUNT){
             char playing[24];
-            snprintf(playing,sizeof playing,"TEST %u HZ",hz[i]);
-            status=playing; draw();
-            if(!start_tone(hz[i])){ status="START BLOCKED";draw();continue; }
-            /* No drawing or flash while energized. Touch anywhere stops.
-               Current sensing is averaged and cannot guarantee peak protection. */
-            const char *result="STOPPED";
-            while(running){
-                uint16_t raw;bool clipped;
-                if(Touch_IsPressed()) { Beep_Stop(); break; }
-                if(!MotorIO_ReadCurrent(&raw,&clipped)) { result="ADC READ FAILED"; Beep_Stop(); break; }
-                if(clipped) { result="ADC CLIPPED"; Beep_Stop(); break; }
-                if(raw>1982U) { result="3A CURRENT STOP"; Beep_Stop(); break; }
-                lease=HAL_GetTick();
+            const Note *notes;
+            unsigned count;
+            Note single;
+            if(i<TONE_COUNT) {
+                single=(Note){hz[i],1000};
+                notes=&single; count=1;
+                snprintf(playing,sizeof playing,"TEST %u HZ",hz[i]);
+            } else {
+                const Melody *m=&melodies[i-TONE_COUNT];
+                notes=m->notes; count=m->count;
+                snprintf(playing,sizeof playing,"PLAY %s",m->name);
             }
+            status=playing; draw();
+            PlayResult result=play_sequence(notes,count);
             Beep_Stop();
-            status=result;
+            status=result_text(result);
             draw();
             while(!wait_release(10000)) {}
         }
