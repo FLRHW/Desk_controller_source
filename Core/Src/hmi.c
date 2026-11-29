@@ -358,8 +358,10 @@ static void draw(void)
 static int hit(uint16_t x,uint16_t y)
 {
     if(x>=320 || y>=240) return -1;
-    if(y>=24 && y<192 && x%80U>0 && x%80U<79 && (y-24U)%28U<27)
-        return (int)((y-24U)/28U*4U+x/80U);
+    if(y>=24 && y<192 && x%80U>0 && x%80U<79 && (y-24U)%28U<27) {
+        unsigned slot=(y-24U)/28U*4U+x/80U;
+        return slot<TONE_COUNT+MELODY_COUNT?(int)slot:-1;
+    }
     if(y>=195 && y<235) {
         if(x>=1 && x<119) return DUTY_TILE;
         if(x>=120 && x<239) return DURATION_TILE;
