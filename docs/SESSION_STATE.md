@@ -6,6 +6,17 @@ A following documentation commit records this source; `git log -1` gives branch
 tip. Parent475f739 added visible sound outcomes. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
+## Hardware feedback: production sounds audible (2026-11-29)
+
+After delivery e617451 (source557a98cb), user reports: "sounds work".
+Record production audible playback as hardware-confirmed on the user's setup.
+Exact flashed SHA, individual events exercised and endpoint positions were not
+specified; do not infer that every melody or Min/Max case was separately tested.
+Current/ADC safety, physical switches, cancellation/motion priority, timer handoff,
+encoder/reference persistence and USB/load interactions still need explicit bench
+validation. Existing latched faults remain intentionally silent. No firmware change
+or test/build rerun for this documentation-only hardware-result update.
+
 ## Latest delivery: operating height limits do not mute sound (2026-11-29)
 
 User explicitly rejected the earlier conservative software-height audio gate:

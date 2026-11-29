@@ -682,3 +682,16 @@ Next bench: pull/build/flash; with physical end-stop inputs clear, retry invalid
 M1 entry while at Min and automatic arrival at M1=Min. Check sound and UI/Sounds
 Event/Result/Notes, regular travel limits, live height and normal current protection.
 Record exact flashed SHA and actual results in both handover documents.
+
+
+## Hardware feedback: production sounds audible (2026-11-29)
+
+After delivery e617451 (source557a98cb), user reports: "sounds work".
+Record production audible playback as hardware-confirmed on the user's setup.
+Exact flashed SHA, individual events exercised and endpoint positions were not
+specified; do not infer that every melody or Min/Max case was separately tested.
+Current/ADC safety, physical switches, cancellation/motion priority, timer handoff,
+encoder/reference persistence and USB/load interactions still need explicit bench
+validation. Existing latched faults remain intentionally silent. No firmware change
+or test/build rerun for this documentation-only hardware-result update.
+
