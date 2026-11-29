@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `5ba36ce6adab0336ca1f1f5c048c2e296f93a69c` (2026-11-29).
+Implementation source: `557a98cb2f914ecc3af3b2124c8e09e6770e6747` (2026-11-29).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -83,6 +83,11 @@ is NO or NC, both grounding-based contacts; default NO matches the fitted board.
 Current envelope now shows Lower left / Raise right, preserving directional data.
 Encoder
 scale/sign change invalidates absolute height; cosmetic edits preserve it.
+
+Configured Min/Max constrain ordinary desk travel, not the accepted audible
+notifications. User explicitly approved sound at operating limits; physical switch,
+electrical/current, encoder/reference and fault gates still apply. See the latest
+policy below; earlier strict software-height audio suppression is superseded.
 
 ## Motion, ramps and protection
 
@@ -317,8 +322,8 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH57804/63488 bytes:5684 free (91.05% used); text57372 + data432.
-  Sound outcome visibility adds880 vs56924-byte initial sound checkpoint.
+- FLASH57736/63488 bytes:5752 free (90.94% used); text57304 + data432.
+  Removing software-height audio gating saves68 vs57804-byte diagnostic build.
   Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
 - Linker RAM21872/32768 bytes:10896 free; data432+bss21440, including linker
   heap/stack reserve. Delta8 vs initial sound allocation21864.
@@ -600,7 +605,7 @@ symbols checked. ISR latency, CPU load and nested peak stack remain bench work.
 No CI run or board programming here; no claim of production hardware validation.
 
 
-## Sound hardware feedback and diagnostic visibility: explain silent boundary notifications (2026-11-29)
+## Superseded boundary policy / diagnostic visibility: explain silent boundary notifications (2026-11-29)
 
 User reported no tone for invalid M1 entry or arrival at M1, and no fault/Reset.
 User then confirmed **M1 equals configured Min height**. This explains both tests:
@@ -640,3 +645,40 @@ move to a preset strictly between Min/Max. After flashing this update, repeat th
 event and read Settings -> UI -> Sounds. HEIGHT LIMIT is intentional; if an
 interior test is silent, report Event/Result/Notes. DONE confirms commanded
 playback completed, not measured audibility/current waveform or ADC-pin safety.
+
+
+## Current sound eligibility policy: operating height limits do not mute sound (2026-11-29)
+
+User explicitly rejected the earlier conservative software-height audio gate:
+accepted notification waveforms do not cause observable motor movement on their
+bench, and configured Min is deliberately above the mechanical bottom. Decision:
+**Min/Max are operating limits for translation, not notification eligibility. Do
+not reintroduce this sound gate merely because the desk is at a configured limit.**
+
+Implemented: remove the audio-only known-position Min/Max test. Invalid, Save and
+Target notifications may play at Min and Max (and are not suppressed solely by
+configured height). Normal held/preset travel, deceleration and outward software
+limit stopping are unchanged. True physical limit switches still suppress/stop
+bipolar sound; current/ADC clipping/timeouts, encoder readiness/reference epoch,
+latched-fault, teaching, touch/emergency and timer/ownership gates remain. Encoder
+counts/reference/checkpoint tracking continues if any edges occur; no count is
+zeroed or ignored. Waveform, duty/timing, ADC IRQ and NVM layout are unchanged.
+
+Removed the now-unused HEIGHT LIMIT diagnostic outcome. UI/Sounds continues to
+show DONE or the remaining actual suppression/abort reason; reason IDs are not
+persisted. All existing latched motor faults remain ineligible for excitation.
+
+All33 host suites pass. HMI tests now assert invalid notification at Min=M1 plays
+its two notes and arrival there plays the three target notes, both DONE/no fault.
+Scheduler tests play Save at both Min and Max then verify ordinary outward travel
+still cannot energise. Existing physical switch/current/ADC/encoder/lease/emergency/
+NVM/normal-motion tests pass. Real ARM build/link passes: FLASH57736/63488B (5752
+free), RAM21872/32768B (10896 free),68 fewer FLASH bytes than the diagnostic build.
+No CI run or board programming. New production behaviour at operating endpoints
+remains hardware-pending; the user's no-movement statement is bench evidence for
+the accepted motifs/setup, not a blanket assertion for all motors/loads.
+
+Next bench: pull/build/flash; with physical end-stop inputs clear, retry invalid
+M1 entry while at Min and automatic arrival at M1=Min. Check sound and UI/Sounds
+Event/Result/Notes, regular travel limits, live height and normal current protection.
+Record exact flashed SHA and actual results in both handover documents.

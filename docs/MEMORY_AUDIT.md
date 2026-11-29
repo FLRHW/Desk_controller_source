@@ -12,8 +12,9 @@ hardware pending. USB explicitly retained. The tables and variants below remain
 historical audit measurements for ad4d07f1, not a new attribution of the ASCII image.
 Direct-tile checkpoint used53476 FLASH (10012 free); unit/value-layout checkpoint
 used53700 FLASH (9788 free); editor/Results/wake checkpoint used53728 FLASH
-(9760 free). Initial production sound integration used56924 FLASH/21864 RAM. Current sound
-status update uses57804 FLASH (5684 free),21872 linker RAM (10896 free); these
+(9760 free). Initial production sound integration used56924 FLASH/21864 RAM. Sound status
+checkpoint used57804 FLASH. Current endpoint policy uses57736 FLASH (5752 free),
+21872 linker RAM (10896 free); these
 historical audit tables remain unchanged.
 See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 

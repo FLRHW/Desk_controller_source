@@ -1,12 +1,48 @@
 # Current session state
 
 Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `5ba36ce6adab0336ca1f1f5c048c2e296f93a69c`.
+Implementation source commit: `557a98cb2f914ecc3af3b2124c8e09e6770e6747`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent a9e2851 is the initial production sound integration. Draft PR #3 targets
+tip. Parent475f739 added visible sound outcomes. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: explain silent boundary notifications (2026-11-29)
+## Latest delivery: operating height limits do not mute sound (2026-11-29)
+
+User explicitly rejected the earlier conservative software-height audio gate:
+accepted notification waveforms do not cause observable motor movement on their
+bench, and configured Min is deliberately above the mechanical bottom. Decision:
+**Min/Max are operating limits for translation, not notification eligibility. Do
+not reintroduce this sound gate merely because the desk is at a configured limit.**
+
+Implemented: remove the audio-only known-position Min/Max test. Invalid, Save and
+Target notifications may play at Min and Max (and are not suppressed solely by
+configured height). Normal held/preset travel, deceleration and outward software
+limit stopping are unchanged. True physical limit switches still suppress/stop
+bipolar sound; current/ADC clipping/timeouts, encoder readiness/reference epoch,
+latched-fault, teaching, touch/emergency and timer/ownership gates remain. Encoder
+counts/reference/checkpoint tracking continues if any edges occur; no count is
+zeroed or ignored. Waveform, duty/timing, ADC IRQ and NVM layout are unchanged.
+
+Removed the now-unused HEIGHT LIMIT diagnostic outcome. UI/Sounds continues to
+show DONE or the remaining actual suppression/abort reason; reason IDs are not
+persisted. All existing latched motor faults remain ineligible for excitation.
+
+All33 host suites pass. HMI tests now assert invalid notification at Min=M1 plays
+its two notes and arrival there plays the three target notes, both DONE/no fault.
+Scheduler tests play Save at both Min and Max then verify ordinary outward travel
+still cannot energise. Existing physical switch/current/ADC/encoder/lease/emergency/
+NVM/normal-motion tests pass. Real ARM build/link passes: FLASH57736/63488B (5752
+free), RAM21872/32768B (10896 free),68 fewer FLASH bytes than the diagnostic build.
+No CI run or board programming. New production behaviour at operating endpoints
+remains hardware-pending; the user's no-movement statement is bench evidence for
+the accepted motifs/setup, not a blanket assertion for all motors/loads.
+
+Next bench: pull/build/flash; with physical end-stop inputs clear, retry invalid
+M1 entry while at Min and automatic arrival at M1=Min. Check sound and UI/Sounds
+Event/Result/Notes, regular travel limits, live height and normal current protection.
+Record exact flashed SHA and actual results in both handover documents.
+
+## Superseded: boundary suppression and diagnostics (5ba36ce6)
 
 User reported no tone for invalid M1 entry or arrival at M1, and no fault/Reset.
 User then confirmed **M1 equals configured Min height**. This explains both tests:
@@ -376,19 +412,19 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is5684B in measured build; check
+  requires height confirmation. Code headroom is5752B in measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 
 ## Next bench steps
 
-First retry sound with the desk strictly between Min/Max and both physical end
-switches released. M1 equals Min in the user's configuration, so arrival there
-and invalid-entry sounds there remain deliberately suppressed. New firmware:
-reproduce once, open UI -> Sounds, record Event/Result/Notes (and flashed SHA).
-If silent inside the range, use that result to identify the remaining gate/fault;
-do not disable protection merely to force a tone. Confirm actual audible playback
-on hardware; the silent-boundary observation did not validate it.
+First validate the updated endpoint policy: at M1=Min, invalid-value notification
+and successful target arrival should play if remaining gates permit. Software
+height boundaries no longer suppress sound. Physical contacts/current/ADC/faults
+still do. Reproduce the event then open UI -> Sounds for Event/Result/Notes if it
+is silent. Verify ordinary outward travel remains blocked at Min/Max and record
+exact flashed SHA and hardware observations. This policy supersedes earlier
+instructions to move inward merely to hear a notification.
 
 Earlier checks remain applicable:
 

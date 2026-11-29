@@ -1,7 +1,7 @@
 # Production motor notifications
 
 Date: 2026-11-29. Branch: `driver`. Implementation source:
-`5ba36ce6adab0336ca1f1f5c048c2e296f93a69c`. Initial integration was b0641214 (delivered a9e2851).
+`557a98cb2f914ecc3af3b2124c8e09e6770e6747`. Initial integration was b0641214 (delivered a9e2851).
 Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
@@ -83,11 +83,13 @@ The existing synchronous dirty-marker flash occurs before ownership/excitation.
 
 All notifications require stopped ordinary motion, healthy initialized encoder
 and current backend, saved valid settings, no teaching, no active/filtered limit
-switch in either direction and (if referenced) position strictly inside configured
-height limits. Raw limit contact also stops directly in the waveform IRQ. Encoder
-epoch/health, bounds and limit state continue to be supervised during sound.
+switch in either direction. User-approved operating Min/Max do not gate the
+notifications, including at their endpoints; ordinary translation limits remain.
+Raw limit contact also stops directly in the waveform IRQ. Encoder
+epoch/health and physical limit state continue to be supervised during sound.
 Unknown height remains unknown; no audio path zeros encoder counts or invents a
-reference. Targets at a boundary can therefore complete silently.
+reference. A target at a software boundary may play its reached motif; an active
+physical end stop or another safety gate can still legitimately suppress it.
 
 **Every existing latched motor fault is conservatively ineligible for excitation.**
 Current/sense, encoder, stall, wrong direction, runtime, lease, clock and emergency
@@ -170,8 +172,9 @@ All33 Python/GCC host suites pass. New tests:
   weak sound seams are excluded from production source folders/build.
 
 Initial integration ARM13.2.1 -Os/hard-float/nano link used56924 FLASH/21864 RAM.
-Current diagnostic update uses57804/63488 FLASH (5684 free),21872/32768 linker RAM
-(10896 free): +880 FLASH/+8 RAM versus that integration.
+Diagnostic checkpoint used57804 FLASH/21872 RAM. Current endpoint-policy update
+uses57736/63488 FLASH (5752 free),21872/32768 linker RAM (10896 free):68 FLASH bytes
+less than that checkpoint.
 Latest ARM_BUILD_REPORT.json records source hashes/compiler/linker/header/ioc data.
 Linked ADC/TIM2 IRQ and real backend symbols were checked. Whole-program peak
 stack/IRQ latency/CPU load still require hardware measurement; per-function .su
@@ -195,7 +198,7 @@ Bench next (record exact flashed SHA in mandatory handover/state documents):
    drawing/USB load, lease cutoff/reset behavior and complete melody termination.
    Acoustic acceptance on beep does not validate these production interactions.
 
-## Boundary-silence report and status readout (2026-11-29)
+## Original boundary-silence report / status readout (superseded policy)
 
 User observed silence for invalid M1 entry and M1 arrival, no fault/Reset, then
 confirmed M1 equals Min. The strict gate explains arrival silence and would also
@@ -206,11 +209,47 @@ silent/no-fault/HEIGHT LIMIT, and an interior target with completed three-note
 playback. These do not weaken the gate or validate acoustic/voltage behavior.
 
 After reproducing an event, UI -> Sounds reports Event, Result, Done, Clips, Notes.
-Result distinguishes intentional HEIGHT LIMIT / LIMIT SWITCH / other suppression
+The original Result distinguished HEIGHT LIMIT / LIMIT SWITCH / other suppression
 from ADC/current/encoder/timer/lease failures and touch/Stop cancellation. Counters
 are cumulative since boot; Done means completed selections and Notes means notes
 started, not completed. Clips are off-state clips, not an assurance about4-V input
 safety. The page does not play a test tone and restores correctly after saver wake.
-At a known height boundary, moving inward before retrying is required; a target
-strictly inside configured bounds is the appropriate playback test. If that test
-is still silent, record Event/Result/Notes and exact flashed SHA.
+Those moving-inward instructions are superseded by the explicit user policy below.
+If sound is silent after this update, record Event/Result/Notes and flashed SHA.
+
+
+## Current policy: operating height limits do not mute sound (2026-11-29)
+
+User explicitly rejected the earlier conservative software-height audio gate:
+accepted notification waveforms do not cause observable motor movement on their
+bench, and configured Min is deliberately above the mechanical bottom. Decision:
+**Min/Max are operating limits for translation, not notification eligibility. Do
+not reintroduce this sound gate merely because the desk is at a configured limit.**
+
+Implemented: remove the audio-only known-position Min/Max test. Invalid, Save and
+Target notifications may play at Min and Max (and are not suppressed solely by
+configured height). Normal held/preset travel, deceleration and outward software
+limit stopping are unchanged. True physical limit switches still suppress/stop
+bipolar sound; current/ADC clipping/timeouts, encoder readiness/reference epoch,
+latched-fault, teaching, touch/emergency and timer/ownership gates remain. Encoder
+counts/reference/checkpoint tracking continues if any edges occur; no count is
+zeroed or ignored. Waveform, duty/timing, ADC IRQ and NVM layout are unchanged.
+
+Removed the now-unused HEIGHT LIMIT diagnostic outcome. UI/Sounds continues to
+show DONE or the remaining actual suppression/abort reason; reason IDs are not
+persisted. All existing latched motor faults remain ineligible for excitation.
+
+All33 host suites pass. HMI tests now assert invalid notification at Min=M1 plays
+its two notes and arrival there plays the three target notes, both DONE/no fault.
+Scheduler tests play Save at both Min and Max then verify ordinary outward travel
+still cannot energise. Existing physical switch/current/ADC/encoder/lease/emergency/
+NVM/normal-motion tests pass. Real ARM build/link passes: FLASH57736/63488B (5752
+free), RAM21872/32768B (10896 free),68 fewer FLASH bytes than the diagnostic build.
+No CI run or board programming. New production behaviour at operating endpoints
+remains hardware-pending; the user's no-movement statement is bench evidence for
+the accepted motifs/setup, not a blanket assertion for all motors/loads.
+
+Next bench: pull/build/flash; with physical end-stop inputs clear, retry invalid
+M1 entry while at Min and automatic arrival at M1=Min. Check sound and UI/Sounds
+Event/Result/Notes, regular travel limits, live height and normal current protection.
+Record exact flashed SHA and actual results in both handover documents.
