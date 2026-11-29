@@ -477,3 +477,7 @@ User observed 900 Hz working and lower bipolar frequencies producing a click wit
 
 ### Frequency range extension (758adec9, 2026-11-29)
 User requested removal of all frequencies below 50 Hz and accepted extending experimental bipolar operation to 3 kHz. The 24 tiles now select 50, 65, 80, 100, 130, 160, 200, 250, 320, 400, 500, 650, 800, 900, 1200, 1600, 2200, 3000, 4000, 5500, 7500, 10000, 15000, 20000 Hz. Unipolar enables all; bipolar enables first 18 through 3000 Hz and greys/blocks higher values. This supersedes earlier range/ceiling statements. No change to duty, PWM2 blank, current threshold, limit or burst protections. Above 900 Hz actual polarity reversal is experimental; VNH7070AS cross-conduction delay can consume most or all of a half-period. Verify output on scope; commanded frequency does not guarantee actual terminal waveform. Arithmetic range checks passed 1800 bipolar frequency/duty combinations; target build and bench validation pending.
+
+
+### Bench observation (2026-11-29)
+User reports bipolar operation remains audible at 3 kHz after frequency extension. Duty, actual waveform, measured current and exact flashed SHA were not supplied. Audible excitation is confirmed by user report, not full polarity reversal or voltage symmetry. No firmware change in this checkpoint.
