@@ -3,6 +3,9 @@
 #include "motor_control.h"
 bool MotorIO_Init(void);
 bool MotorIO_CurrentInit(void);
+/* Beep-only single conversion path; do not mix with continuous reads. */
+bool MotorIO_CurrentInitSingle(void);
+bool MotorIO_ReadCurrentSample(bool (*is_active)(void), uint16_t *raw, bool *active);
 bool MotorIO_ReadCurrent(uint16_t *raw, bool *clipped);
 /* Grounded physical BOT/TOP pins: bit0 BOT, bit1 TOP; controller decodes NO/NC. */
 uint8_t MotorIO_Limits(void);
