@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `1d6e1a1e4842f5a3b8d168671ed50c3a2b6d50f7` (2026-11-29).
+Implementation source: `bb57ba05c41188a634c6a025c8b1a3a98311eb76` (2026-11-29).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -39,7 +39,9 @@ parent draft/page, root Cancel discards, Save validates/persists/applies and exi
 Single-page menus omit 1/1; * means unsaved settings. Numeric keypad rejects
 invalid extra digits. M1/M2/M3 hints use current draft Min/Max, inclusive; editor
 OK enforces them and blocks appended above-Max digits. Physical endpoint teaching
-still uses0..180 independently. Values right-align at x 232, units start at x 243.
+still uses0..180 independently. Values right-align at x232, separate units start at x243. Screensaver time is
+a combined value+unit in Values colour, right edge x232; Height-limit units use
+Values colour. Preset-height editor units follow the input with one space.
 
 UI: Colours/Theme/Screensaver/Sounds. Theme directly toggles Dark/Light with draft
 preview. Screensaver Type directly cycles the four saved types; no child selector.
@@ -52,14 +54,14 @@ Light/Dark preserves chosen colours except a foreground equal to the background
 uses the opposite neutral. Screensavers: Time travel/Bounce/Rain/Stars. Time 0=OFF (UI stays on);
 otherwise 10–300 s, default 60 s. Former saved Blank ID 0 selects Time travel.
 
-Calibration: Height top-left/Touch screen top-right/Results bottom-right;
-bottom-left is empty. Set current height is bottom-left on the single-page Calibration overrides.
+Calibration: Height top-left/Touch screen top-right/Results bottom-left;
+bottom-right is empty. Set current height is bottom-left on the single-page Calibration overrides.
 Motion page 1:
 Speed profile, Directions, Current envelope, Mode. Page 2: Height limits,
 Max run time, Calibration overrides, Diagnostics. Speed profile: Lower/Raise
 speed, Ramp up time, Deceleration; Deceleration: Distance/Minimum PWM.
-Diagnostics is one four-tile page: Motor test top-left, top-right empty,
-Limit switches bottom-left, Fault / Reset bottom-right. The combined Motor test
+Diagnostics is one four-tile page: Motor test top-left, Fault / Reset top-right,
+Limit switches bottom-left, bottom-right empty. The combined Motor test
 provides held Lower left/Raise right and Back only,
 with left-justified COUNT/CURRENT/HEIGHT/PWM, live A/B/x4/status. Motor test
 uses saved motion settings; an unsaved settings draft does not drive hardware.
@@ -308,8 +310,8 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH53476/63488 bytes:10012 free (84.23% used); text53048 + data428.
-  Direct-tile/UI fixes save316 vs53792-byte ASCII checkpoint.
+- FLASH53700/63488 bytes:9788 free (84.58% used); text53272 + data428.
+  Unit/value styling adds224 vs53476-byte direct-tile checkpoint.
   Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
 - Linker RAM 21728/32768 bytes:11040 free, including alignment and linker reserved
   heap/stack in its allocation. size data+bss 21724 differs by 4 bytes of alignment.
@@ -441,27 +443,44 @@ Mode preview is deliberately not a stored operating mode; never infer timed driv
 support from its TIMED PLANNED tile. See FW-06 for real timed-operation backlog.
 No pin/clock/USB/settings-layout/NVM-version/motor behavior changes in this delivery.
 
-## Collected next-update UI refinements (2026-11-29; not implemented)
 
-User reported the following display/layout issues and requested them for the next
-update. Record as UI-22..UI-30 in BACKLOG.md; firmware source remains
-1d6e1a1e4842f5a3b8d168671ed50c3a2b6d50f7, delivered at46c28c7. The exact flashed
-commit for these observations was not supplied; do not infer hardware validation
-of every earlier feature. This checkpoint changes documentation only, with no
-build/regression/CI run or hardware programming.
 
-- UI-22: M1/M2/M3 height editors: place cm close to the entered number with a readable single-space gap (e.g. 105 cm), rather than a fixed distant unit column; accommodate changing digit counts.
-- UI-23: Remove the persistent top-right 123 sample from every UI colour-selection screen, regardless of which object/role is selected.
-- UI-24: Draw the entire time value plus unit (e.g. 60 s) in Values colour; right-align the complete string at the current numeric-only right edge (x232), matching the Type value above. Preserve 0/OFF semantics.
-- UI-25: In Height limits, draw cm in Values colour alongside the numeric Min/Max values; preserve label Text colour and existing geometry unless required for legibility.
-- UI-26: Move HEIGHT cm close to its number and use Values colour for the unit. Keep PWM in Text colour; draw the rest of that status line (e.g. OFF 0% ENC IDLE) in Values colour. Preserve live updates and prevent overlap/stale trailing glyphs.
-- UI-27: Use Values colour for the contact-behaviour description (e.g. NO . GND=STOP) and mapping value (e.g. NORMAL), including their alternative states; labels remain Text colour. No switch logic change.
-- UI-28: Move Fault / Reset to top-right. Keep Motor test top-left and Limit switches bottom-left; bottom-right becomes blank/non-interactive. Preserve held reset behaviour.
-- UI-29: Move Results to bottom-left. Keep Height top-left and Touch screen top-right; bottom-right becomes blank/non-interactive.
-- UI-30: Draw CALIBRATED in Values colour within Results (the ACTIVE label remains Text colour); preserve provenance semantics.
+## Implemented refinement: unit/value styling and tile positions (2026-11-29)
 
-Await implementation go-ahead for this collected set. Preserve current font/USB,
-draft Save/Cancel, preset limits, direct toggles, no-redraw-on-invalid-touch, motor
-protection and reset semantics. After implementation verify actual draw positions,
-colours, variable-width value refresh and blank-tile hit testing, then record offline
-and hardware evidence separately.
+User authorized all nine collected refinements UI-22..UI-30. Implemented:
+
+- M1/M2/M3 editor cm follows the current number (or empty underscore) with one
+  character-space gap. Same shared-editor spacing applies to current-height and
+  endpoint-height entry; other editor units keep their existing positions/colours.
+- Removed the top-right123 sample from every colour picker, including Values.
+- Screensaver TIME now draws the full number+space+s in Values colour, with its
+  right edge at x232 (same edge as Type). OFF remains unitless and right-aligned.
+- Height limits cm uses Values colour, retaining numeric/unit column alignment.
+- Motor test HEIGHT draws number+space+cm together in Values colour at x110.
+  Cached updates paint backgrounds and clear the unused198-pixel tail through
+  x308; unit moves with digit count and old cm cannot remain. Unknown SET HEIGHT
+  stays red without a dangling unit. PWM prefix stays Text; healthy status/encoder
+  details use Values. Fault details retain red. Touch/lease polling is preserved
+  between the extra status draw calls, including slow-display/release tests.
+- Limit-switch CONTACT and MAPPING labels stay Text; NO/NC contact behaviour and
+  NORMAL/SWAPPED values use Values colour. No switch logic change.
+- Diagnostics: Motor test top-left, Fault / Reset top-right, Limit switches
+  bottom-left, blank/non-interactive bottom-right. Held reset behavior unchanged.
+- Calibration: Height top-left, Touch screen top-right, Results bottom-left,
+  blank/non-interactive bottom-right.
+- Results ACTIVE label stays Text; CALIBRATED / MANUAL OVERRIDE uses Values.
+
+All29 host suites pass. New test_ui_value_layout.py executes real HMI drawing in
+both themes with distinct Text/Values colours: dynamic preset unit positions,
+all four colour pickers without123, complete saver value right edge, limit units,
+Motor test74.00 ->9.00 ->105.00 cm refresh/tail, split PWM status, NO/NC and both
+mapping states, both provenance states, relocated actions and inert old slots.
+Existing fault/menu/switch/teach/motor tests updated for the new positions or
+split glyph calls; motion/current/lease/release/reset regressions pass.
+Real Cortex-M4 ARM build/link passes: FLASH53700/63488B,9788B free (84.58% used),
+224B larger than prior53476 image. Linker RAM21728/32768B unchanged (11040 free).
+Build report references this source. No pin/clock/settings-layout/NVM/USB/motor
+logic changes. No CI run, board programming or new hardware validation here.
+Reported visual issues came from user hardware observations; exact flashed SHA
+was not supplied, so they do not validate all earlier changes. Pending bench checks
+are to pull/build/flash this source and verify these nine refinements on the LCD.

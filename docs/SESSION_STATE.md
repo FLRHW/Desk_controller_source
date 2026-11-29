@@ -1,12 +1,52 @@
 # Current session state
 
 Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `1d6e1a1e4842f5a3b8d168671ed50c3a2b6d50f7`.
+Implementation source commit: `bb57ba05c41188a634c6a025c8b1a3a98311eb76`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent b4f740bc is the printable-ASCII delivery. Draft PR #3 targets
+tip. Parent d6172517 recorded these nine refinements without firmware changes. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: direct tiles and requested UI fixes (2026-11-29)
+## Latest delivery: unit/value styling and tile positions (2026-11-29)
+
+User authorized all nine collected refinements UI-22..UI-30. Implemented:
+
+- M1/M2/M3 editor cm follows the current number (or empty underscore) with one
+  character-space gap. Same shared-editor spacing applies to current-height and
+  endpoint-height entry; other editor units keep their existing positions/colours.
+- Removed the top-right123 sample from every colour picker, including Values.
+- Screensaver TIME now draws the full number+space+s in Values colour, with its
+  right edge at x232 (same edge as Type). OFF remains unitless and right-aligned.
+- Height limits cm uses Values colour, retaining numeric/unit column alignment.
+- Motor test HEIGHT draws number+space+cm together in Values colour at x110.
+  Cached updates paint backgrounds and clear the unused198-pixel tail through
+  x308; unit moves with digit count and old cm cannot remain. Unknown SET HEIGHT
+  stays red without a dangling unit. PWM prefix stays Text; healthy status/encoder
+  details use Values. Fault details retain red. Touch/lease polling is preserved
+  between the extra status draw calls, including slow-display/release tests.
+- Limit-switch CONTACT and MAPPING labels stay Text; NO/NC contact behaviour and
+  NORMAL/SWAPPED values use Values colour. No switch logic change.
+- Diagnostics: Motor test top-left, Fault / Reset top-right, Limit switches
+  bottom-left, blank/non-interactive bottom-right. Held reset behavior unchanged.
+- Calibration: Height top-left, Touch screen top-right, Results bottom-left,
+  blank/non-interactive bottom-right.
+- Results ACTIVE label stays Text; CALIBRATED / MANUAL OVERRIDE uses Values.
+
+All29 host suites pass. New test_ui_value_layout.py executes real HMI drawing in
+both themes with distinct Text/Values colours: dynamic preset unit positions,
+all four colour pickers without123, complete saver value right edge, limit units,
+Motor test74.00 ->9.00 ->105.00 cm refresh/tail, split PWM status, NO/NC and both
+mapping states, both provenance states, relocated actions and inert old slots.
+Existing fault/menu/switch/teach/motor tests updated for the new positions or
+split glyph calls; motion/current/lease/release/reset regressions pass.
+Real Cortex-M4 ARM build/link passes: FLASH53700/63488B,9788B free (84.58% used),
+224B larger than prior53476 image. Linker RAM21728/32768B unchanged (11040 free).
+Build report references this source. No pin/clock/settings-layout/NVM/USB/motor
+logic changes. No CI run, board programming or new hardware validation here.
+Reported visual issues came from user hardware observations; exact flashed SHA
+was not supplied, so they do not validate all earlier changes. Pending bench checks
+are to pull/build/flash this source and verify these nine refinements on the LCD.
+
+## Previous delivery: direct tiles and requested UI fixes (1d6e1a1e)
 
 Implemented UI-17/18/19 and UI-21:
 
@@ -176,7 +216,7 @@ scope/feature decisions and validation; the audit itself changed no firmware.
 
 ## Remaining project backlog and limitations
 
-UI-17/18/19 and direct tile UI-21 are implemented/offline-tested, hardware pending.
+UI-17/18/19, direct tile UI-21 and UI-22..30 are implemented/offline-tested, hardware pending.
 UI-20 is a Restore cal explanation/review. See BACKLOG.md for exact scope. Long-term unimplemented work: envelope Points 1/2 timing/interpolation
 (await user current-shape measurements), timed/no-encoder mode/calibration, motor
 sounds, additional current-limit-specific UI policy, TVS/relay/diode hardware work.
@@ -192,11 +232,19 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is10012B in measured build; check
+  requires height confirmation. Code headroom is9788B in measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 
 ## Next bench steps
+
+First verify UI-22..30: close units in all three preset editors, no123 in any colour
+picker, complete saver time aligned with Type, unit/status colours with distinct
+Text and Values in both themes, live motor height shrinking/growing, contact/
+mapping/provenance colours, and both relocated tiles/blank bottom-right slots.
+Recheck held fault reset at its new entry and record exact flashed SHA/results.
+
+Earlier checks still applicable:
 
 1. Pull driver, refresh/Clean/Build CubeIDE. Check its own62-KB fit and flash the
    new source; compiler version can change size. Preserve intentional local edits.
@@ -214,28 +262,3 @@ Do not treat these as part of the completed recent-refinement list.
    current cutoff/reset health gates, taught calibration/reboot, software-limit
    deceleration/ramp/proportional timeout, live text and saver animations. Record
    exact flashed SHA and actual observations in both handover documents.
-
-## Collected next-update UI refinements (2026-11-29; not implemented)
-
-User reported the following display/layout issues and requested them for the next
-update. Record as UI-22..UI-30 in BACKLOG.md; firmware source remains
-1d6e1a1e4842f5a3b8d168671ed50c3a2b6d50f7, delivered at46c28c7. The exact flashed
-commit for these observations was not supplied; do not infer hardware validation
-of every earlier feature. This checkpoint changes documentation only, with no
-build/regression/CI run or hardware programming.
-
-- UI-22: M1/M2/M3 height editors: place cm close to the entered number with a readable single-space gap (e.g. 105 cm), rather than a fixed distant unit column; accommodate changing digit counts.
-- UI-23: Remove the persistent top-right 123 sample from every UI colour-selection screen, regardless of which object/role is selected.
-- UI-24: Draw the entire time value plus unit (e.g. 60 s) in Values colour; right-align the complete string at the current numeric-only right edge (x232), matching the Type value above. Preserve 0/OFF semantics.
-- UI-25: In Height limits, draw cm in Values colour alongside the numeric Min/Max values; preserve label Text colour and existing geometry unless required for legibility.
-- UI-26: Move HEIGHT cm close to its number and use Values colour for the unit. Keep PWM in Text colour; draw the rest of that status line (e.g. OFF 0% ENC IDLE) in Values colour. Preserve live updates and prevent overlap/stale trailing glyphs.
-- UI-27: Use Values colour for the contact-behaviour description (e.g. NO . GND=STOP) and mapping value (e.g. NORMAL), including their alternative states; labels remain Text colour. No switch logic change.
-- UI-28: Move Fault / Reset to top-right. Keep Motor test top-left and Limit switches bottom-left; bottom-right becomes blank/non-interactive. Preserve held reset behaviour.
-- UI-29: Move Results to bottom-left. Keep Height top-left and Touch screen top-right; bottom-right becomes blank/non-interactive.
-- UI-30: Draw CALIBRATED in Values colour within Results (the ACTIVE label remains Text colour); preserve provenance semantics.
-
-Await implementation go-ahead for this collected set. Preserve current font/USB,
-draft Save/Cancel, preset limits, direct toggles, no-redraw-on-invalid-touch, motor
-protection and reset semantics. After implementation verify actual draw positions,
-colours, variable-width value refresh and blank-tile hit testing, then record offline
-and hardware evidence separately.
