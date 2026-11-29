@@ -1,6 +1,6 @@
 # Project backlog
 
-Updated: 2026-11-28. Firmware: FLRHW/Touch (`driver`). Hardware:
+Updated: 2026-11-29. Firmware: FLRHW/Touch (`driver`). Hardware:
 FLRHW/Desk_controller. Statuses distinguish implemented/offline-tested work from pending requests;
 new features are not hardware-validated unless explicitly recorded. IDs are references, not priorities; no implementation order
 has been agreed. Keep this list and the handover documents current as work advances.
@@ -35,6 +35,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | UI-15 | Firmware / fault acknowledgement | Reset inside Fault / Reset diagnostic | Continuous3-s valid held button, same health gates as Home, immediate hide on success, consume release and require fresh command. Failed reset stays available with RESET BLOCKED. No fault shows status/Back only. | Implemented / offline-tested; hardware pending |
 | UI-16 | Firmware / home layout | Raise TOUCH TO STOP hint 5 pixels | Preset home hint y130->125; manual stop and preset touch-cancel behavior unchanged. | Implemented / offline-tested; hardware pending |
 
+| MEM-01 | Firmware / font | Keep printable ASCII only | 95 original glyphs32..126 plus safe question-mark fallback in all renderers. Saves7388 FLASH, USB explicitly retained. ARM image53792/63488; RAM unchanged. | Implemented /27 host suites + ARM-linked; hardware pending |
 | UI-17 | Firmware / preset editor | Display configured height limits for M1/M2/M3 | Replace fixed displayed 0–180 cm with actual configured Min/Max height, inclusive; verify all three editors after changing limits and keep displayed range consistent with validation. | Planned — next revision |
 | UI-18 | Firmware / encoder override | Correct warning navigation | Keep EDIT WILL CLEAR HEIGHT. BACK returns exactly one menu level without entering editor or changing calibration/height; separate PROCEED enters override editor. Preserve existing draft/save semantics and consume touch release. | Planned — next revision |
 | UI-19 | Firmware / touch UI | Eliminate blink on touches outside tiles | Investigate background and near-edge touches, hit-testing and unnecessary redraws. Touch outside actionable tile must not cause visible blink, navigation or tile feedback; retain valid tile feedback and safety-critical touch-to-stop/wake behavior. | Planned — next revision |

@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `ad4d07f1a019a601c62b2791ba13108a0f691559` (2026-11-28).
+Implementation source: `d05b2ec9bc7cdd657fb66c16300cfa8fe035abb9` (2026-11-29).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -301,7 +301,8 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH 61180/63488 bytes: 2308 free (96.36% used); text60752 + data428.
+- FLASH53792/63488 bytes:9696 free (84.73% used); text53364 + data428.
+  Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
 - Linker RAM 21728/32768 bytes:11040 free, including alignment and linker reserved
   heap/stack in its allocation. size data+bss 21724 differs by 4 bytes of alignment.
 - Time travel read-only table 32 bytes/function stack frame 48 bytes; no new per-star
@@ -384,3 +385,25 @@ USB is live enumeration/IRQ code with no desk command/telemetry consumer; remova
 needs a deliberate functionality decision. Big text buffer is active; shrinking
 requires renderer work, not just a smaller array. Read attribution caveats in the
 audit, especially merged strings/shared code and non-additive variant savings.
+
+
+## Printable ASCII font (2026-11-29)
+
+User selected this optimization and explicitly retained USB. Store only95 original
+11x23 glyphs, ASCII32..126 (space through tilde),4370 bytes. Font_Glyph(uint8_t)
+returns the correct offset or '?' for every unsupported byte; all three polling,
+DMA and scaled text paths use it. No direct byte-as-table-index lookup remains.
+NUL still terminates strings. No extended/accented or Unicode text support; if
+future UI text needs that repertoire, extend the font/encoding deliberately.
+Existing ASCII bitmaps are identical (digest test), including punctuation/numbers.
+The alternate16x24 font was commented out already and contributed no linked bytes;
+its source was removed together with the replaced table. This is not extra savings.
+
+All27 host suites pass; actual renderer pixel tests cover all non-NUL bytes in all
+three paths; font tests cover0..255 and table size/original bitmap digest. Real ARM
+build verifies53792 FLASH/21728 linker RAM; latest ARM_BUILD_REPORT.json references
+this implementation, ARM_BUILD_REPORT_before_ascii.json preserves audit baseline.
+The earlier MEMORY_AUDIT.md/JSON is historical to ad4d07f1: its ASCII candidate is now
+implemented, USB/row/render-buffer candidates remain unapplied. No hardware test
+or CI run here; check text after flashing. UI-17/18/19 remain planned and UI-20 is
+explanation/review only. No unrelated UI, motion, NVM, USB or safety changes.

@@ -1,15 +1,35 @@
 # Current session state
 
-Date: 2026-11-28. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `ad4d07f1a019a601c62b2791ba13108a0f691559`.
+Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
+Implementation source commit: `d05b2ec9bc7cdd657fb66c16300cfa8fe035abb9`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent 34c7572c; previous source 7878d680. Draft PR #3 targets
+tip. Parent 329c0785 includes the latest recorded UI backlog. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
-User explicitly authorized implementing all remaining recent refinements together
-and bringing handover/state up to date. Nothing from that collected list remains
-planned-only. Long-term backlog remains separate; see BACKLOG.md.
 
-## Implemented in this delivery
+## Latest delivery: printable ASCII only (2026-11-29)
+
+User authorized the font reduction and explicitly retained USB. Font contains the
+95 original glyphs from space (32) through tilde (126), 4370 bytes instead of11776.
+Polling, DMA and scaled text share an unsigned-byte lookup with '?' fallback for
+control/extended bytes. No NVM, settings, USB, motion or pin changes. Removed the
+already-commented alternate font source while replacing the bitmap table.
+
+All27 host suites pass. A new font suite checks the retained original bitmap digest,
+exact table size and every lookup input0..255. Actual driver SPI pixel tests check
+all non-NUL bytes through each of the three rendering paths and retain bus/timing
+checks. Real ARM build/link passes with the same toolchain/flags: FLASH53792/63488,
+9696 free; saving7388 vs61180. Linker RAM21728/32768 unchanged. Build report updated;
+ARM_BUILD_REPORT_before_ascii.json preserves the original memory audit baseline.
+Hardware validation pending: check ordinary labels/numbers/punctuation and scaled
+home height after flashing this source. No CI or board programming performed here.
+Unsupported bytes render one '?' per byte; this is an ASCII font, not Unicode.
+
+UI-17/18/19 remain pending; UI-20 is explanation/review only. This delivery implements
+only the selected memory optimization, not those UI requests or long-term features.
+USB remains enabled. Large live text-buffer rework and obsolete-row cleanup are
+optional future optimizations, not implemented.
+
+## Previous delivery: collected UI/runtime refinements (ad4d07f1)
 
 | Request | Current behaviour |
 | --- | --- |
@@ -61,7 +81,7 @@ including independent constructed16 record and17 OFF round-trip. Downgrading can
 ignore newer records; do not assume rollback preserves newer configuration.
 No .ioc/pin/clock/PWM-frequency/new compiled source unit changes. No flash in motion.
 
-## Validation and measured memory
+## Previous-delivery validation and measured memory (before ASCII)
 
 All 26 Python/GCC host suites pass. New test_remaining_ui.py covers actual tile/
 editor/title/OFF/unit geometry and save behavior. Runtime tests updated for exact
@@ -105,20 +125,22 @@ Time travel 192 FLASH bytes/0.30%, no per-star static RAM,48-byte function stack
 32-byte const table included in 192. Disjoint FLASH blocks>10% of 63488B: HMI 17399,
 font 11776, USB 9993, motor/PWM/current 6588. Shared pooled literals kept separate.
 RAM blocks>10% of 32768B: active TFT text buffer 14720, USB state/buffers 4924.
-Current total 61180 FLASH/linker RAM 21728 unchanged. Threshold is capacity, not
+Audit baseline total61180 FLASH/linker RAM21728; latest ASCII totals above supersede FLASH. Threshold is capacity, not
 percentage of used bytes; per-screen deletion costs are not inferred from inlining.
 
 Actual isolated comparisons: printable ASCII font+fallback saves 7388 FLASH; USB
 initialization/IRQ removed saves 10116 FLASH/4936 data+bss; obsolete row-render paths
-save 144 FLASH. Not applied and not hardware/regression-validated; do not add savings
-blindly. Generic display helpers/CDC transmit already GC-discarded, alternate font
+save 144 FLASH. ASCII is now applied and regression/ARM-tested as recorded above; the other variants
+remain unapplied and not hardware/regression-validated. Do not add savings blindly. Generic display helpers/CDC transmit already GC-discarded, alternate font
 commented out. USB enumerates but has no desk command/telemetry consumer. Renderer
-buffer is live and requires a code change to shrink safely. Any optimization is
-future work requiring scope/feature decisions and validation, not part of this audit.
+buffer is live and requires a code change to shrink safely. USB is explicitly retained. Renderer/row optimizations remain future work requiring
+scope/feature decisions and validation; the audit itself changed no firmware.
 
 ## Remaining project backlog and limitations
 
-Only long-term unimplemented work remains: envelope Points 1/2 timing/interpolation
+Pending UI refinements UI-17/18/19: actual configured range in preset editors,
+encoder-warning Back/Proceed, and blink on outside-tile touches. UI-20 is a Restore
+cal explanation/review. See BACKLOG.md for exact scope. Long-term unimplemented work: envelope Points 1/2 timing/interpolation
 (await user current-shape measurements), timed/no-encoder mode/calibration, motor
 sounds, additional current-limit-specific UI policy, TVS/relay/diode hardware work.
 Do not treat these as part of the completed recent-refinement list.
@@ -133,13 +155,14 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is 2308B in measured build; check
+  requires height confirmation. Code headroom is9696B in measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 
 ## Next bench steps
 
-1. Pull `driver`, refresh/Clean/Build CubeIDE; check its62-KB image fit. Build
+1. Pull `driver`, refresh/Clean/Build CubeIDE; verify unchanged ASCII text/labels,
+   numbers/punctuation and scaled home height. Then check its62-KB image fit. Build
    products are generated; preserve any intentional local source edits.
 2. Verify single Overrides page/empty tile, CAL/MAN badge, numeric editor/unit,
    Restore and immediate current-height NVM save. Check Motor test HEIGHT/value/cm

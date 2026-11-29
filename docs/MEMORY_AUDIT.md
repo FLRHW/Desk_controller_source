@@ -2,9 +2,15 @@
 
 Date: 2026-11-28. Branch: `driver`. Audited implementation:
 `ad4d07f1a019a601c62b2791ba13108a0f691559` (delivered tip fb27ac19).
-Compiler/build matches ARM_BUILD_REPORT.json: Arm GNU13.2.1, Cortex-M4 hard-float,
+Original compiler/build matches ARM_BUILD_REPORT_before_ascii.json: Arm GNU13.2.1, Cortex-M4 hard-float,
 -Os, per-function/data sections and linker garbage collection. This is an audit;
 no production firmware, pins, settings, NVM or hardware were changed.
+
+Update2026-11-29: printable ASCII is now implemented in d05b2ec9; latest image53792
+FLASH (9696 free), saving7388; RAM unchanged. All27 host suites and ARM link pass,
+hardware pending. USB explicitly retained. The tables and variants below remain
+historical audit measurements for ad4d07f1, not a new attribution of the ASCII image.
+See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 
 ## Time travel
 
