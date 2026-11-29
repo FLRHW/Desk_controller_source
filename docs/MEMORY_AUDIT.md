@@ -6,10 +6,11 @@ Original compiler/build matches ARM_BUILD_REPORT_before_ascii.json: Arm GNU13.2.
 -Os, per-function/data sections and linker garbage collection. This is an audit;
 no production firmware, pins, settings, NVM or hardware were changed.
 
-Update2026-11-29: printable ASCII is now implemented in d05b2ec9; latest image53792
+Update2026-11-29: printable ASCII is now implemented in d05b2ec9; ASCII-checkpoint image53792
 FLASH (9696 free), saving7388; RAM unchanged. All27 host suites and ARM link pass,
 hardware pending. USB explicitly retained. The tables and variants below remain
 historical audit measurements for ad4d07f1, not a new attribution of the ASCII image.
+Subsequent direct-tile/UI delivery uses53476 FLASH (10012 free), RAM unchanged.
 See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 
 ## Time travel

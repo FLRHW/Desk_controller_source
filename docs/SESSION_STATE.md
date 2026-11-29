@@ -1,12 +1,49 @@
 # Current session state
 
 Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `d05b2ec9bc7cdd657fb66c16300cfa8fe035abb9`.
+Implementation source commit: `1d6e1a1e4842f5a3b8d168671ed50c3a2b6d50f7`.
 A following documentation commit records this source; `git log -1` gives branch
-tip. Parent 329c0785 includes the latest recorded UI backlog. Draft PR #3 targets
+tip. Parent b4f740bc is the printable-ASCII delivery. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: printable ASCII only (2026-11-29)
+## Latest delivery: direct tiles and requested UI fixes (2026-11-29)
+
+Implemented UI-17/18/19 and UI-21:
+
+- M1/M2/M3 editors show inclusive current-draft Min/Max hints, not fixed0..180.
+  OK rejects values below Min/above Max; appending a digit above Max is blocked.
+  Below-Min prefixes remain typeable so multi-digit valid values can be entered.
+  Current-height entry uses configured bounds; physical endpoint teaching retains
+  its independent0..180 range even with narrower operating limits.
+- Encoder warning retains EDIT WILL CLEAR HEIGHT. BACK returns to Overrides,
+  without entering the editor or changing scale/height. PROCEED enters the editor.
+  Its BACK cancels locally; changed scale still invalidates height only on Save.
+- Layered menus, palette, numeric editors, Directions, notices and calibration
+  adjustment no longer clear/redraw for rejected touches, gutters, empty tiles
+  or an absent Next button. Repaint only for accepted actions/state changes or
+  saver wake. Wake contact is still consumed; safety touch-stop behavior retained.
+- THEME toggles DARK/LIGHT directly on its UI tile, previewing the draft immediately.
+  SCREENSAVER/TYPE cycles Time travel -> Bounce -> Rain -> Stars -> Time travel.
+  Both use existing persisted fields; Save applies, root Cancel discards.
+- MODE alternates ENCODER / TIMED PLANNED directly on the Motion control page.
+  User explicitly chose a preview while timed control remains unimplemented.
+  It is local to the open Settings session, resets to ENCODER on reopening, does
+  not mark unsaved settings, does not persist, and never changes motor operation.
+  Deleted the obsolete Theme, Type and Mode child-screen handlers.
+
+All28 host suites pass, including new test_direct_tiles.py executing real HMI
+navigation, all three preset hints/bounds, current-draft limits, warning Back versus
+Proceed/cancel/save, gap/empty/key/palette/Direction touches without screen clears,
+Theme cancel/save, full saver-type wrap, Mode preview/no NVM/no dirty marker and
+modal saver wake. Existing persistence/teach/menu tests updated for explicit
+Proceed and in-place toggles; teach regression verifies endpoint0 accepted when
+configured limits are20..150. Existing motion/protection/persistence tests pass.
+Real ARM build/link passes: FLASH53476/63488 bytes,10012 free (84.23% used),316
+smaller than ASCII baseline; linker RAM21728/32768 unchanged. Current build report
+references this source. No NVM version/layout, clocks, pins, USB or motor changes.
+No board programming/hardware validation or CI run here.
+
+## Previous delivery: printable ASCII only (d05b2ec9, 2026-11-29)
 
 User authorized the font reduction and explicitly retained USB. Font contains the
 95 original glyphs from space (32) through tilde (126), 4370 bytes instead of11776.
@@ -24,8 +61,9 @@ Hardware validation pending: check ordinary labels/numbers/punctuation and scale
 home height after flashing this source. No CI or board programming performed here.
 Unsupported bytes render one '?' per byte; this is an ASCII font, not Unicode.
 
-UI-17/18/19 remain pending; UI-20 is explanation/review only. This delivery implements
-only the selected memory optimization, not those UI requests or long-term features.
+At this earlier font checkpoint UI-17/18/19 remained pending; they are now
+implemented above. UI-20 remains explanation/review only. The font checkpoint
+implemented only the selected memory optimization.
 USB remains enabled. Large live text-buffer rework and obsolete-row cleanup are
 optional future optimizations, not implemented.
 
@@ -138,9 +176,8 @@ scope/feature decisions and validation; the audit itself changed no firmware.
 
 ## Remaining project backlog and limitations
 
-Pending UI refinements UI-17/18/19: actual configured range in preset editors,
-encoder-warning Back/Proceed, and blink on outside-tile touches. UI-20 is a Restore
-cal explanation/review. See BACKLOG.md for exact scope. Long-term unimplemented work: envelope Points 1/2 timing/interpolation
+UI-17/18/19 and direct tile UI-21 are implemented/offline-tested, hardware pending.
+UI-20 is a Restore cal explanation/review. See BACKLOG.md for exact scope. Long-term unimplemented work: envelope Points 1/2 timing/interpolation
 (await user current-shape measurements), timed/no-encoder mode/calibration, motor
 sounds, additional current-limit-specific UI policy, TVS/relay/diode hardware work.
 Do not treat these as part of the completed recent-refinement list.
@@ -155,24 +192,25 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is9696B in measured build; check
+  requires height confirmation. Code headroom is10012B in measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 
 ## Next bench steps
 
-1. Pull `driver`, refresh/Clean/Build CubeIDE; verify unchanged ASCII text/labels,
-   numbers/punctuation and scaled home height. Then check its62-KB image fit. Build
-   products are generated; preserve any intentional local source edits.
-2. Verify single Overrides page/empty tile, CAL/MAN badge, numeric editor/unit,
-   Restore and immediate current-height NVM save. Check Motor test HEIGHT/value/cm
-   separation while values change. Check concise menu titles and home hint y125.
-3. Save screensaver time 0: UI must remain on past old timeout. Save10s, select
-   Time travel: verify radial motion across panel, no artifacts, touch wakes once
-   without activating controls. Verify saver disable/type after reboot and themes.
-4. Set full-travel time from configured Min/Max span. With suitable safe motion,
-   check nearby and longer presets, ramp/reversal overhead, target stop and timeout
-   fault. Tune from actual duty/load/decel timing; separate progress guard remains.
-5. Recheck NO/NC/role mapping stationary and directional cutoff/retreat, current
-   sensing/cutoff, reset hold/refusal/release gates and calibration/reboot. Record
-   exact flashed SHA and actual outcomes in both handover documents.
+1. Pull driver, refresh/Clean/Build CubeIDE. Check its own62-KB fit and flash the
+   new source; compiler version can change size. Preserve intentional local edits.
+2. Change Min/Max in the draft, open each M editor: verify inclusive hints, blocked
+   above-Max digits and below-Min rejection on OK. Cancel must preserve settings.
+3. Encoder warning BACK returns to Overrides; PROCEED opens editor. Editor Back
+   preserves height, saving a changed scale requests measured height as before.
+4. Touch just outside tiles, borders/gutters, empty slots, palette/keypad gaps and
+   missing Next: no blink/navigation. Valid actions still work. Let a menu sleep;
+   wake returns to that menu, consuming wake contact without activating a tile.
+5. Theme toggles and previews in place; Type cycles all four and wraps. Check
+   root Cancel, Save and reboot persistence. Mode shows TIMED PLANNED in place,
+   resets on reopening, and leaves encoder motor control unchanged.
+6. Retain outstanding bench checks: switch NO/NC/roles and directional stop/retreat,
+   current cutoff/reset health gates, taught calibration/reboot, software-limit
+   deceleration/ramp/proportional timeout, live text and saver animations. Record
+   exact flashed SHA and actual observations in both handover documents.

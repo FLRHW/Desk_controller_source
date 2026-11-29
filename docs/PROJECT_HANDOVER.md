@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `d05b2ec9bc7cdd657fb66c16300cfa8fe035abb9` (2026-11-29).
+Implementation source: `1d6e1a1e4842f5a3b8d168671ed50c3a2b6d50f7` (2026-11-29).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
@@ -37,9 +37,16 @@ Root four tiles: Height presets/UI across top; Motion control/Calibration below.
 Submenus retain a common four-tile geometry (150x64, x4/166, y34/110); Back keeps
 parent draft/page, root Cancel discards, Save validates/persists/applies and exits.
 Single-page menus omit 1/1; * means unsaved settings. Numeric keypad rejects
-invalid extra digits. Values right-align at x 232, units start at x 243.
+invalid extra digits. M1/M2/M3 hints use current draft Min/Max, inclusive; editor
+OK enforces them and blocks appended above-Max digits. Physical endpoint teaching
+still uses0..180 independently. Values right-align at x 232, units start at x 243.
 
-UI: Colours/Theme/Screensaver/Sounds. Colours: Boxes/Text/Highlights/Values,
+UI: Colours/Theme/Screensaver/Sounds. Theme directly toggles Dark/Light with draft
+preview. Screensaver Type directly cycles the four saved types; no child selector.
+Both persist only on Save and are discarded by root Cancel. Mode directly toggles
+Encoder/Timed planned as a session-only preview; actual motor control stays encoder
+based, no NVM field/dirty marker, reopening Settings resets to Encoder. User agreed
+this explicit preview while timed operation remains planned. Colours: Boxes/Text/Highlights/Values,
 12 swatches in 3 rows x 4 columns; user-tuned F816 magenta/C81B violet retained.
 Light/Dark preserves chosen colours except a foreground equal to the background
 uses the opposite neutral. Screensavers: Time travel/Bounce/Rain/Stars. Time 0=OFF (UI stays on);
@@ -301,7 +308,8 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH53792/63488 bytes:9696 free (84.73% used); text53364 + data428.
+- FLASH53476/63488 bytes:10012 free (84.23% used); text53048 + data428.
+  Direct-tile/UI fixes save316 vs53792-byte ASCII checkpoint.
   Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
 - Linker RAM 21728/32768 bytes:11040 free, including alignment and linker reserved
   heap/stack in its allocation. size data+bss 21724 differs by 4 bytes of alignment.
@@ -354,7 +362,7 @@ Violet near-full-red sometimes looked blue; pure F81F appeared magenta. RGBSET
 startup LUT programming was added; its hardware effect remains inconclusive.
 Preserve the user's tuned palette unless asked to change it.
 
-Current delivery has 26 passing host suites and an actual ARM build/link with memory
+The earlier UI/runtime delivery had26 passing host suites and an actual ARM build/link with memory
 report above. Tests exercise actual controllers/UI/storage with mocks; they do not
 validate current accuracy, motion smoothness or stopping distance on the board.
 Tracked source/pins and user palette remain; CubeIDE build-size check and bench
@@ -399,11 +407,36 @@ Existing ASCII bitmaps are identical (digest test), including punctuation/number
 The alternate16x24 font was commented out already and contributed no linked bytes;
 its source was removed together with the replaced table. This is not extra savings.
 
-All27 host suites pass; actual renderer pixel tests cover all non-NUL bytes in all
+At the ASCII checkpoint all27 host suites passed; actual renderer pixel tests cover all non-NUL bytes in all
 three paths; font tests cover0..255 and table size/original bitmap digest. Real ARM
-build verifies53792 FLASH/21728 linker RAM; latest ARM_BUILD_REPORT.json references
-this implementation, ARM_BUILD_REPORT_before_ascii.json preserves audit baseline.
+build verified53792 FLASH/21728 linker RAM. Current ARM_BUILD_REPORT.json now
+references the direct-tile delivery; ARM_BUILD_REPORT_before_ascii.json preserves
+the original audit baseline.
 The earlier MEMORY_AUDIT.md/JSON is historical to ad4d07f1: its ASCII candidate is now
 implemented, USB/row/render-buffer candidates remain unapplied. No hardware test
-or CI run here; check text after flashing. UI-17/18/19 remain planned and UI-20 is
-explanation/review only. No unrelated UI, motion, NVM, USB or safety changes.
+or CI run here; check text after flashing. UI-17/18/19 were subsequently implemented
+as recorded below; UI-20 is explanation/review only. No unrelated UI, motion, NVM, USB or safety changes.
+
+
+## Direct tiles, bounds and non-blinking menus (2026-11-29)
+
+UI-17/18/19 and UI-21 implemented; all28 host suites pass and actual ARM link
+passes (53476 FLASH,21728 linker RAM). New test_direct_tiles.py covers configured
+and unsaved-draft preset hints, inclusive validation, above-Max digit rejection,
+warning navigation/invalidation, invalid-hit no-clear behavior, direct toggles and
+modal saver wake. Height-teach test also enters0 with operating limits20..150 to
+protect independent physical-endpoint entry. No hardware validation or CI run here.
+
+Encoder override warning now has BACK and PROCEED. BACK returns one menu level to
+Overrides without editing/invalidation; PROCEED enters the normal numeric editor.
+Editor Back cancels; saving a changed scale retains existing height invalidation.
+
+Rejected touch/gutter/empty-tile/absent-Next actions no longer clear the display.
+Layered menus, palette, numeric editors, Directions, notices/confirmation and
+calibration adjustments track whether repaint is needed. A saver wake explicitly
+invalidates modal contents; it is not treated as a valid settings tap. Existing
+motion-cancel, fresh-touch authorization and wake-release consumption are unchanged.
+Direct Theme/Type settings use the existing draft/Save/Cancel/NVM semantics.
+Mode preview is deliberately not a stored operating mode; never infer timed drive
+support from its TIMED PLANNED tile. See FW-06 for real timed-operation backlog.
+No pin/clock/USB/settings-layout/NVM-version/motor behavior changes in this delivery.
