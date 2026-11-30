@@ -6,6 +6,19 @@ A following documentation commit records this source; `git log -1` gives branch
 tip. Earlier04d5cab recorded hardware-confirmed production sounds. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
+## Queued for next firmware update (not implemented)
+
+- Raise configurable current ceilings from5.0 to8.0 A, retaining0.1-A steps,
+  for both Raise/Lower envelope points and steady-state limits. User explicitly
+  requested deferral; current committed firmware still accepts a maximum5.0 A.
+- Hardware/UI report: Diagnostics -> Fault / Reset shows no visual feedback
+  while holding RESET - HOLD 3s. Source confirms fault_menu tracks holding but
+  never draws a pressed highlight. Add the configured Highlights colour while
+  validly held; restore normal appearance on early release/drag-off or invalid
+  contact. Preserve the3-second continuous hold and immediate disappearance on
+  successful reset, without requiring release. Preserve blocked-reset feedback
+  and all fault-reset health gates. Planned refinement only; no firmware changed.
+
 ## Latest delivery: persistent Sounds toggle (2026-11-30)
 
 Implementation source `f21dc66090190054a99dd3c0d137ea6d6110998a`; a following documentation commit records it.
