@@ -18,6 +18,7 @@ static DeviceSettings config;
 static volatile uint32_t service_at, current_at;
 static uint32_t reference_epoch, teaching_epoch;
 static volatile MotorCurrent motion_current;
+static MotorFaultDetail fault_detail;
 static uint32_t excitation_at,cutoff_at;
 static unsigned cutoff_ms;
 static volatile bool user_stopping;
@@ -119,7 +120,7 @@ void Motor_Init(void)
 {
     uint32_t key = MotorIO_Lock();
     initialized = false; motion_current=(MotorCurrent){0};excitation_started=motion_sample_valid=false;
-    sound_reset();target_reached=false;user_stopping=ramp_target=false;
+    sound_reset();fault_detail=(MotorFaultDetail){0};target_reached=false;user_stopping=ramp_target=false;
     direction_reversed = false; current_ready = false;
     supervised = height_valid = moving_to = teaching = false;
     requested = active = previous = MOTOR_STOP;
@@ -374,6 +375,7 @@ static void trip(MotorFault reason, uint32_t now)
     bool was_target=moving_to;
     requested = MOTOR_STOP; moving_to = false;user_stopping=false;
     bool fresh=fault==MOTOR_FAULT_NONE;
+    if(fresh || reason!=fault)fault_detail=(MotorFaultDetail){0};
     unsigned duration=reason==MOTOR_FAULT_CURRENT?1:reason==MOTOR_FAULT_RUN_TIME?50:0;
     bool ramp=fresh && duration && !MotorSound_Driving() && applied_duty &&
               (duration==1?MotorIO_CurrentRampStart():MotorIO_StopRampStart(duration));
@@ -386,6 +388,22 @@ static void trip(MotorFault reason, uint32_t now)
     } else stop_at(now);
     fault = reason; state = MOTOR_FAULT;
     if(fresh)MotorSound_Notify(MOTOR_SOUND_FAULT);
+}
+
+void Motor_ReadFaultDetail(MotorFaultDetail *out)
+{
+    if(!out)return;
+    uint32_t key=MotorIO_Lock();*out=fault_detail;MotorIO_Unlock(key);
+}
+static void current_trip(MotorFault reason,uint32_t now,unsigned d,unsigned stage,
+                         uint32_t elapsed,unsigned limit,bool clipped)
+{
+    bool fresh=fault==MOTOR_FAULT_NONE;
+    MotorFaultDetail detail={.reason=reason,.direction=d?MOTOR_LOWER:MOTOR_RAISE,
+        .elapsed_ms=elapsed,.milliamps=clipped?0:motion_current.milliamps,
+        .limit_milliamps=limit,.point=stage+1,.clipped=clipped};
+    trip(reason,now);
+    if(fresh)fault_detail=detail; /* Capture before taper samples can change it. */
 }
 
 void Motor_CurrentError(void)
@@ -413,10 +431,14 @@ void Motor_CurrentSample(uint16_t raw,bool energized)
     const CurrentEnvelope *e=&config.envelope[d];
     uint32_t elapsed=now-excitation_at;
     unsigned stage=elapsed<e->time_ms[0]?0:elapsed<e->time_ms[1]?1:2;
+    unsigned limit=stage<2?e->current_da[stage]*100U:
+                   (d?config.lower_current_da:config.raise_current_da)*100U;
     bool bypass=!user_stopping && !runtime_taper && stage==0 && (config.startup_clip_flags&(1U<<d));
     if(stage!=last_stage){ring_count=ring_at=current_sum=0;last_stage=stage;}
     if(raw>4095 || (raw>=4090 && !bypass)) {
-        motion_current.state=MOTOR_CURRENT_CLIPPED;trip(MOTOR_FAULT_SENSE,now);
+        motion_current.state=MOTOR_CURRENT_CLIPPED;
+        if(raw<=4095)current_trip(MOTOR_FAULT_SENSE,now,d,stage,elapsed,limit,true);
+        else trip(MOTOR_FAULT_SENSE,now);
         MotorIO_Unlock(key);return;
     }
     if(raw>=4090)motion_current.startup_clipped=true;
@@ -426,15 +448,16 @@ void Motor_CurrentSample(uint16_t raw,bool energized)
     const uint32_t divisor=4095U*MOTOR_CURRENT_SENSE_OHMS;
     motion_current.milliamps=((uint64_t)motion_current.adc_raw*MOTOR_CURRENT_VDDA_MV*MOTOR_CURRENT_RATIO+divisor/2)/divisor;
     motion_current.state=MOTOR_CURRENT_VALID;
-    unsigned limit=stage<2?e->current_da[stage]*100U:
-                   (d?config.lower_current_da:config.raise_current_da)*100U;
     /* Four freshly acquired samples (~1ms), no old40ms overload delay.
        Unlimited is legal only during timed Point1; clipping is independent. */
     if(supervised && ring_count==4 && limit && motion_current.milliamps>limit) {
         if(runtime_taper) {
             if(MotorIO_CurrentRampStart()){cutoff_at=now;cutoff_ms=1;}
             else MotorIO_Off(); /* Retain original runtime fault. */
-        } else trip(MOTOR_FAULT_CURRENT,now);
+        } else {
+            bool clipped=false;for(unsigned i=0;i<4;++i)if(current_ring[i]>=4090)clipped=true;
+            current_trip(MOTOR_FAULT_CURRENT,now,d,stage,elapsed,limit,clipped);
+        }
     }
     MotorIO_Unlock(key);
 }

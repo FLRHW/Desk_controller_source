@@ -36,7 +36,7 @@ int main(void){
     assert(Settings_Parse(SET_RAISE_CURRENT,"0.1",&value) && value==1);
     assert(Settings_Parse(SET_RAISE_CURRENT,"5.0",&value) && value==50);
     assert(!Settings_Parse(SET_RAISE_CURRENT,"0",&value));
-    assert(!Settings_Parse(SET_RAISE_CURRENT,"5.1",&value));
+    assert(!Settings_Parse(SET_RAISE_CURRENT,"8.1",&value));
     assert(!Settings_Parse(SET_RAISE_CURRENT,"0.09",&value));
     assert(!Settings_Parse(SET_RAISE_CURRENT,"5.00",&value));
     assert(!Settings_Parse(SET_RAISE_CURRENT,".",&value));
@@ -53,7 +53,7 @@ int main(void){
     assert(!Settings_InputAllowed(SET_RAISE,"1000"));
     assert(Settings_InputAllowed(SET_RAISE_CURRENT,"0."));
     assert(Settings_InputAllowed(SET_RAISE_CURRENT,"5."));
-    assert(!Settings_InputAllowed(SET_RAISE_CURRENT,"5.1"));
+    assert(!Settings_InputAllowed(SET_RAISE_CURRENT,"8.1"));
     assert(!Settings_InputAllowed(SET_RAISE_CURRENT,"0.0"));
     assert(!Settings_InputAllowed(SET_RAISE_CURRENT,"0.11"));
     s.min_cm=s.max_cm;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
@@ -333,6 +333,10 @@ int main(void){
     for(unsigned i=0;i<40;++i){s.raise_pct=(uint8_t)i;assert(TouchCal_SaveSettings(&cal,&s));}
     assert(erases>old_erases && TouchCal_LoadSettings(&loaded) && loaded.raise_pct==39);
     assert(TouchCal_Load(&check) && memcmp(&cal,&check,sizeof cal)==0);
+    SettingField currents[]={SET_RAISE_CURRENT,SET_LOWER_CURRENT,SET_RAISE_I1,SET_RAISE_I2,SET_LOWER_I1,SET_LOWER_I2};
+    for(unsigned i=0;i<6;++i)assert(Settings_Set(&loaded,currents[i],80));
+    assert(TouchCal_SaveSettings(&cal,&loaded)&&TouchCal_LoadSettings(&s));
+    for(unsigned i=0;i<6;++i)assert(Settings_Get(&s,currents[i])==80);
     puts("PASS: settings ranges, legacy migration, calibration preservation, interrupted appends and journal rollover");
 }
 '''

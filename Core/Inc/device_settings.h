@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define SETTINGS_CURRENT_MAX_DA 80U /* 8.0 A, in0.1-A steps. */
 #define SETTINGS_COLOUR_COUNT 12U
 #define SETTINGS_SAVER_TYPES 4U
 #define SETTINGS_TEXT_CAPACITY 11U /* 1000000.00 plus terminator. */
@@ -10,12 +11,12 @@
 #define SETTINGS_SCALE_MAX_CENTI 100000000U
 
 typedef struct {
-    uint16_t current_da[2]; /* Point 1:0=Unlimited; otherwise0.1..5 A. Point2:0.1..5 A. */
+    uint16_t current_da[2]; /* Point 1:0=Unlimited; otherwise0.1..8 A. Point2:0.1..8 A. */
     uint16_t time_ms[2]; /* Absolute elapsed excitation times,0..5000 ms,T1<=T2. */
 } CurrentEnvelope;
 typedef struct {
     uint32_t counts_per_cm_centi; /* Hundredths of decoded encoder counts/cm. */
-    uint16_t raise_current_da, lower_current_da; /* Tenths of an amp; 1..50 means 0.1..5.0 A. */
+    uint16_t raise_current_da, lower_current_da; /* Tenths of an amp; 1..80 means 0.1..8.0 A. */
     uint16_t min_cm, max_cm, memory_cm[3];
     uint8_t lower_pct, raise_pct;
     uint32_t colour_index; /* Swatch index: left to right, top to bottom. */

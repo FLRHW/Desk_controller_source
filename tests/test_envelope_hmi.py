@@ -28,6 +28,12 @@ int main(void){
  assert(loaded.envelope[0].time_ms[0]==10&&loaded.envelope[0].time_ms[1]==50&&loaded.raise_current_da==10);
  assert(loaded.lower_current_da==17&&!loaded.envelope[1].time_ms[0]);
  assert(!memcmp(flash+128,legacy,128)); /* Append never overwrites old record. */
+ /* Every current editor, both directions/all points, accepts and persists8.0 A. */
+ for(unsigned lower=0;lower<2;++lower)for(unsigned point=0;point<3;++point){
+  reset();open_point(lower,point);tap(60,64);number("8.0");tap(260,217);run();
+  assert(TouchCal_LoadSettings(&loaded));
+  assert((point==2?(lower?loaded.lower_current_da:loaded.raise_current_da):loaded.envelope[lower].current_da[point])==80);
+ }
  DeviceSettings before=loaded;unsigned writes=programs;
  /* Cancel a lower draft; upper/lower settings remain independent. */
  reset();open_point(1,0);tap(60,64);number("2.5");for(unsigned i=0;i<5;++i){tap(40,217);}

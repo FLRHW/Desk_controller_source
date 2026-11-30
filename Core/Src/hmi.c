@@ -660,10 +660,10 @@ static void draw_editor(const DeviceSettings *draft, SettingField field, const c
     const char *unit = field_unit(field);
     unsigned unit_x = 8 + ((value[0] ? strlen(value) : 1) + 1) * CHARWIDTH;
     ILI9341_DrawStringNoDMA(unit_x, 27, unit, ui_value, ui_background);
-    const char *hint = field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-5.0 A / STEP 0.1" :
+    const char *hint = field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-8.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "0-100 PERCENT" : "0-180 cm";
     if(Settings_EnvelopeField(field))hint=Settings_EnvelopeTime(field)?"0-5000 ms / FROM START":
-        Settings_EnvelopeUnlimited(field)?"0=UNLIMITED / 0.1-5 A":"0.1-5.0 A / STEP 0.1";
+        Settings_EnvelopeUnlimited(field)?"0=UNLIMITED / 0.1-8 A":"0.1-8.0 A / STEP 0.1";
     char range[24];
     if (field >= SET_M1 && field <= SET_M3) {
         char low[SETTINGS_TEXT_CAPACITY], high[SETTINGS_TEXT_CAPACITY];
@@ -1569,12 +1569,34 @@ static void switch_test(void)
     ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
 }
 
+static void fault_reset_button(bool held)
+{
+    text_button(4,134,312,56,"RESET - HOLD 3s",held?ui_highlight:ui_box);
+}
 static void draw_fault_page(bool blocked)
 {
     ILI9341_FillScreen(ui_background);menu_header("FAULT / RESET",0,1,false);
-    ILI9341_DrawStringNoDMA(8,52,Motor_GetFault()?Motor_FaultText():"NO MOTOR FAULT",ui_text,ui_background);
-    if(blocked)ILI9341_DrawStringNoDMA(8,82,"RESET BLOCKED",ui_text,ui_background);
-    if(Motor_GetFault())text_button(4,110,312,64,"RESET - HOLD 3s",ui_box);
+    ILI9341_DrawStringNoDMA(8,28,blocked?"RESET BLOCKED":Motor_GetFault()?Motor_FaultText():"NO MOTOR FAULT",ui_text,ui_background);
+    MotorFaultDetail detail;Motor_ReadFaultDetail(&detail);
+    if(detail.reason) {
+        char value[32],number[SETTINGS_TEXT_CAPACITY];
+        for(unsigned row=0;row<3;++row) {
+            const char *label;
+            if(row==0){label=Motor_GetFault()?"Stage:":"Last:";
+                strcpy(value,detail.direction==MOTOR_RAISE?"RAISE P":"LOWER P");
+                unsigned n=strlen(value);value[n]='0'+detail.point;value[n+1]=0;}
+            else if(row==1){label="Elapsed:";format_signed(detail.elapsed_ms,value);strcat(value," ms");}
+            else {label="I/LIM:";
+                if(detail.clipped)strcpy(value,"ADC CLIP");
+                else Settings_Format(SET_ENCODER_SCALE,(detail.milliamps+5)/10,value);
+                strcat(value," / ");
+                if(!detail.limit_milliamps)strcat(value,"UNLIMITED");
+                else {Settings_Format(SET_ENCODER_SCALE,(detail.limit_milliamps+5)/10,number);strcat(value,number);strcat(value," A");}}
+            ILI9341_DrawStringNoDMA(8,54+row*26,label,ui_text,ui_background);
+            ILI9341_DrawStringNoDMA(row==2?85:107,54+row*26,value,ui_value,ui_background);
+        }
+    }
+    if(Motor_GetFault())fault_reset_button(false);
     text_button(4,194,100,46,"BACK",ui_box);
 }
 
@@ -1589,7 +1611,7 @@ static void fault_menu(void)
         Motor_Service();uint16_t x,y;
         bool valid=Touch_GetPoint(&x,&y),pressed=Touch_IsPressed();
         int hit=valid&&x>=4&&x<104&&y>=194&&y<240?0:
-            valid&&Motor_GetFault()&&x>=4&&x<316&&y>=110&&y<174?1:-1;
+            pressed&&valid&&Motor_GetFault()&&x>=4&&x<316&&y>=134&&y<190?1:-1;
         if(valid) {
             if(!contact){contact=true;origin=hit;tap_valid=hit==0;back_samples=0;}
             if(hit!=origin)tap_valid=false;
@@ -1600,8 +1622,8 @@ static void fault_menu(void)
             if(contact&&origin==0&&tap_valid&&back_samples>=3)break;
             contact=tap_valid=false;origin=-1;back_samples=released=0;
         }
-        if(hit!=1)holding=false;
-        else if(!holding){holding=true;hold_at=HAL_GetTick();}
+        if(hit!=1){if(holding)fault_reset_button(false);holding=false;}
+        else if(!holding){holding=true;hold_at=HAL_GetTick();fault_reset_button(true);}
         else if((uint32_t)(HAL_GetTick()-hold_at)>=3000U) {
             bool reset=Motor_ResetFault();
             /* Use exactly the home reset health gates; hide immediately on

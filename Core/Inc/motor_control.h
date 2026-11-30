@@ -41,6 +41,17 @@ typedef struct {
     uint16_t adc_raw;
     bool startup_clipped; /* Sticky until next motion; development exception was exercised. */
 } MotorCurrent;
+/* Last normal-motion current/ADC-clip trip. Volatile RAM only; Reset retains it,
+   next newly latched fault replaces/clears it, reboot clears it. Point is1..3.
+   milliamps is the triggering four-sample mean; invalid when clipped is true. */
+typedef struct {
+    MotorFault reason;
+    MotorDirection direction;
+    uint32_t elapsed_ms, milliamps, limit_milliamps;
+    unsigned point;
+    bool clipped;
+} MotorFaultDetail;
+void Motor_ReadFaultDetail(MotorFaultDetail *detail);
 /* Nominal estimate used by the display and software cutoff: 620-ohm fitted sense resistor, nominal VNH7070 K=1540 and VDDA=3300 mV. */
 #define MOTOR_CURRENT_SENSE_OHMS 620U
 #define MOTOR_CURRENT_RATIO 1540U

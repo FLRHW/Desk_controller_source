@@ -85,7 +85,7 @@ const char *Settings_Error(const DeviceSettings *s)
     if (s->max_run_seconds < 1 || s->max_run_seconds > 3600 || s->startup_clip_flags>3) return "RUN TIME: 1-3600 s";
     for(unsigned d=0;d<2;++d){
         const CurrentEnvelope *e=&s->envelope[d];
-        if(e->current_da[0]>50 || e->current_da[1]<1 || e->current_da[1]>50 ||
+        if(e->current_da[0]>SETTINGS_CURRENT_MAX_DA || e->current_da[1]<1 || e->current_da[1]>SETTINGS_CURRENT_MAX_DA ||
            e->time_ms[0]>e->time_ms[1] || e->time_ms[1]>5000 ||
            ((!e->current_da[0] || (s->startup_clip_flags&(1U<<d))) && !e->time_ms[0]))
             return "INVALID ENVELOPE";
@@ -104,8 +104,8 @@ const char *Settings_Error(const DeviceSettings *s)
         s->saved_height_centi_cm < -18000 || s->saved_height_centi_cm > 36000) return "INVALID SAVED HEIGHT";
     if (s->motor_reversed > 1 || s->encoder_reversed > 1 ||
         s->limits_swapped > 1 || s->limits_nc > 1) return "INVALID DIRECTIONS";
-    if (s->raise_current_da < 1 || s->raise_current_da > 50 ||
-        s->lower_current_da < 1 || s->lower_current_da > 50) return "CURRENT: 0.1-5 A";
+    if (s->raise_current_da < 1 || s->raise_current_da > SETTINGS_CURRENT_MAX_DA ||
+        s->lower_current_da < 1 || s->lower_current_da > SETTINGS_CURRENT_MAX_DA) return "CURRENT: 0.1-8 A";
     if (s->counts_configured > 1 || s->counts_per_cm_centi < SETTINGS_SCALE_MIN_CENTI ||
         s->counts_per_cm_centi > SETTINGS_SCALE_MAX_CENTI) return "INVALID ENCODER SCALE";
     if (s->min_cm > 180 || s->max_cm > 180 || s->max_cm <= s->min_cm)
@@ -146,13 +146,13 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
     if (f >= SET_COUNT || f < 0) return false;
     if(Settings_EnvelopeField(f)) {
         bool time=Settings_EnvelopeTime(f);
-        if(v>(time?5000U:50U) || (!time&&!v&&!Settings_EnvelopeUnlimited(f)))return false;
+        if(v>(time?5000U:SETTINGS_CURRENT_MAX_DA) || (!time&&!v&&!Settings_EnvelopeUnlimited(f)))return false;
         unsigned n=f-SET_RAISE_I1;CurrentEnvelope *e=&s->envelope[n/4];
         if(time)e->time_ms[(n%4)/2]=v;else e->current_da[(n%4)/2]=v;
         return true;
     }
     bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
-    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:50U): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? 50 :
+    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:SETTINGS_CURRENT_MAX_DA): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? SETTINGS_CURRENT_MAX_DA :
                    f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     if (v > max || (f == SET_MAX_RUN_TIME && v < 1) || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v && v < 10)) return false;
     switch (f) {
@@ -186,8 +186,8 @@ static bool read_number(SettingField f, const char *text, uint32_t *value,
     if (text == NULL || f < 0 || f >= SET_COUNT) return false;
     unsigned precision = Settings_Decimals(f), count = 0;
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
-    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:50U): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
-                   (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 50 :
+    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:SETTINGS_CURRENT_MAX_DA): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
+                   (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? SETTINGS_CURRENT_MAX_DA :
                    f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     uint32_t whole = 0, fraction = 0;
     bool dot = false;
