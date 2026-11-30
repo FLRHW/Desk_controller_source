@@ -6,6 +6,47 @@ A following documentation commit records this source; `git log -1` gives branch
 tip. Parent04d5cab records hardware-confirmed production sounds. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
+## Repeated brick shutdown: two-channel capture (2026-11-30)
+
+User power-cycled and reproduced the sequence. Uploaded capture
+image(20261130-184544).png: CH1 MOT_CS at ADC input,1V/div; CH2 supply,5V/div;
+timebase2ms/div,sampling250kSa/s. User explicitly reports the Dell180W/19.5V
+brick shut down after this capture; first firmware fault is OVERCURRENT, not
+CURRENT SENSE. Nameplate power/voltage implies ~9.2A rated output (actual label
+current/model not yet supplied). This is a reproducible reported supply shutdown;
+its protection mode/cause remains unconfirmed.
+
+By-eye image readings: blue rail near20V, small dip under startup load, then about
+1V rise when the main yellow signal drops. Yellow startup rises to roughly
+2.5V (~4.7A nominal K1540/R820 conversion), then falls; a separate short ~4V
+rectangular pulse follows. Do not count that pulse as7.5A actual motor current:
+CS is multiplexed diagnostics and it resembles earlier off-state signalling.
+PWM/INA/INB were not captured, so drive-state classification of that pulse cannot
+be established from this image alone. First OVERCURRENT fault supports a finite
+current-ceiling trip, rather than initial ADC clipping, on this run.
+
+The blue trace does not show a fall to zero within the displayed ~24ms window.
+Thus screenshot alone does not establish shutdown timing, OCP/OVP or returned
+energy. Lower inferred running current versus9.2A rating makes sustained overload
+less compelling but cannot exclude unobserved fast peaks, sense-ratio error,
+other loads or supply current limiting. Abrupt load removal/control-loop overshoot
+and motor/winding energy returned to the rail are candidates, not confirmed causes.
+Firmware currently forces PWM low and both INA/INB low (all bridge switches off),
+not an intentional sustained electrical-braking state. No stop delays, protection
+bypasses, braking sequence or driver-reset pulses added on this evidence.
+
+Next: capture CH2 falling at about80% nominal (roughly15-16V),20-50ms/div with
+substantial pretrigger (70-80%) so the actual brick collapse and preceding events
+are visible; expand timebase if startup lies outside the record. Retain CH1 and,
+if practical, add PWM. Identify probe point (driver rail versus brick output),
+brick model/current label, configured current envelope and ramp/speed. If needed,
+separately capture stop-time voltage peak at faster timebase. Confirm recovery
+restores motion. Keep hardware rail-transient/ADC protection work open; finite
+software overcurrent stopping worked in this reported run but the supply/stop
+interaction is not hardware-validated as safe. Production source remains c01e7fc5;
+documentation-only update, no firmware/test/build/CI rerun.
+
+
 ## Follow-up: power brick protection suspected (2026-11-30)
 
 User reports: "looks like it was the power brick. the abrupt stop may have
