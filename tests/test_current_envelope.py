@@ -19,12 +19,12 @@ static void sample_ms(unsigned n,uint16_t raw){
 }
 int main(void){
  setup();start(MOTOR_RAISE);
- sample_ms(9,2000);assert(!Motor_GetFault()); /*3.03A below4A. */
- sample_ms(1,1000);assert(!Motor_GetFault()); /*T1 now2A. */
- sample_ms(39,1000);assert(!Motor_GetFault());
+ sample_ms(9,1800);assert(!Motor_GetFault()); /*3.60A below4A with620ohm. */
+ sample_ms(1,900);assert(!Motor_GetFault()); /*T1 now2A. */
+ sample_ms(39,900);assert(!Motor_GetFault());
  sample_ms(1,700);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output); /*T2 now1A. */
  setup();start(MOTOR_RAISE);sample_ms(10,2000);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT);
- setup();start(MOTOR_LOWER);sample_ms(4,1500);assert(!Motor_GetFault());sample_ms(1,1100);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT);
+ setup();start(MOTOR_LOWER);sample_ms(4,1300);assert(!Motor_GetFault());sample_ms(1,1100);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT);
  /* Unlimited does not implicitly ignore active clipping. */
  setup();cfg.envelope[0].current_da[0]=0;Motor_Configure(&cfg);start(MOTOR_RAISE);
  Motor_CurrentSample(4095,true);assert(Motor_GetFault()==MOTOR_FAULT_SENSE);

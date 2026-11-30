@@ -5,6 +5,9 @@ bool MotorIO_Init(void);
 bool MotorIO_CurrentInit(void);
 bool MotorIO_ReadCurrent(uint16_t *raw, bool *clipped);
 void MotorIO_MotionCurrentStart(void);
+/* Ordinary overcurrent only: four250us linear PWM decrements; hard stops win. */
+bool MotorIO_CurrentRampStart(void);
+bool MotorIO_CurrentRampActive(void);
 void MotorIO_CurrentTimerIRQ(void);
 /* Grounded physical BOT/TOP pins: bit0 BOT, bit1 TOP; controller decodes NO/NC. */
 uint8_t MotorIO_Limits(void);

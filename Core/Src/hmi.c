@@ -362,7 +362,10 @@ static bool height_prepare_motion(void)
 static bool height_prepare_manual(MotorDirection direction, unsigned percent)
 {
     if (teaching_view) { Motor_Service(); return percent && !Motor_GetFault(); }
-    if (!percent || Motor_GetFault()) { Motor_Stop(); return false; }
+    if (!percent) { Motor_Stop(); return false; }
+    /* The latched fault already owns its stop. Do not truncate its1ms current
+       taper merely by polling a still-held button; release/Stop still wins. */
+    if (Motor_GetFault()) return false;
     if (Motor_GetState() == MOTOR_STOPPED) {
         int32_t height;
         if (Motor_GetHeight(&height) &&

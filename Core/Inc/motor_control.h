@@ -41,8 +41,8 @@ typedef struct {
     uint16_t adc_raw;
     bool startup_clipped; /* Sticky until next motion; development exception was exercised. */
 } MotorCurrent;
-/* Nominal estimate used by the display and software cutoff: 820-ohm R11, nominal VNH7070 K=1540 and VDDA=3300 mV. */
-#define MOTOR_CURRENT_SENSE_OHMS 820U
+/* Nominal estimate used by the display and software cutoff: 620-ohm fitted sense resistor, nominal VNH7070 K=1540 and VDDA=3300 mV. */
+#define MOTOR_CURRENT_SENSE_OHMS 620U
 #define MOTOR_CURRENT_RATIO 1540U
 #define MOTOR_CURRENT_VDDA_MV 3300U
 /* Foreground supervision must run at least every 50 ms during any movement.

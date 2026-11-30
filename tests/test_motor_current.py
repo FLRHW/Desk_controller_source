@@ -6,7 +6,7 @@ int main(void){
  Motor_Init();MotorCurrent c;Motor_ReadCurrent(NULL);Motor_ReadCurrent(&c);assert(c.state==MOTOR_CURRENT_UNAVAILABLE);
  Motor_CurrentInit();Motor_ReadCurrent(&c);assert(c.state==MOTOR_CURRENT_OFF);
  current_adc_raw=1000;hold(4);Motor_ReadCurrent(&c);
- assert(c.state==MOTOR_CURRENT_VALID&&c.milliamps==1513&&c.adc_raw==1000);
+ assert(c.state==MOTOR_CURRENT_VALID&&c.milliamps==2002&&c.adc_raw==1000);
  /* Cached reads do not initiate or replace acquisition. */
  current_adc_raw=0;Motor_ReadCurrent(&c);assert(c.adc_raw==1000);
  host_adc_tick();Motor_ReadCurrent(&c);assert(c.state==MOTOR_CURRENT_VALID&&!c.milliamps);

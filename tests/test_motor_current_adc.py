@@ -19,6 +19,15 @@ static unsigned last_duty=50,lock;
 #define ADC1_2_IRQn 3U
 #define TIM6_DAC_IRQn 6U
 #define MOTOR_CURRENT_SAMPLE_US 250U
+#define MOTOR_PWM_COUNTS 10000U
+static volatile unsigned cutoff_steps;
+static unsigned cutoff_counts;
+#define TIM2 TIM6
+#define LL_TIM_CHANNEL_CH1 1
+static void LL_TIM_OC_DisablePreload(void*t,unsigned c){}
+static void LL_TIM_OC_SetCompareCH1(void*t,unsigned c){}
+static unsigned Motor_Limits(void){return 0;}
+static void MotorIO_Off(void);
 #define LL_APB1_GRP1_PERIPH_TIM6 6U
 typedef struct{unsigned PSC,ARR,CNT;bool enabled,update,it;} TIM_TypeDef;
 static TIM_TypeDef timer;
@@ -107,6 +116,7 @@ static bool LL_ADC_IsActiveFlag_EOC(ADC_TypeDef *a){if(fail==3){++tick;return fa
 static uint16_t LL_ADC_REG_ReadConversionData12(ADC_TypeDef *a){assert(sample_at<32);a->started=false;return samples[sample_at++];}
 '''
 test=r'''
+static void MotorIO_Off(void){motion_timer_stop();cutoff_steps=0;}
 int main(void){
  uint16_t raw;bool clipped;
  assert(!MotorIO_ReadCurrent(&raw,&clipped));

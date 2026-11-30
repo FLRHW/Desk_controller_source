@@ -18,7 +18,7 @@ static DeviceSettings config;
 static volatile uint32_t service_at, current_at;
 static uint32_t reference_epoch, teaching_epoch;
 static volatile MotorCurrent motion_current;
-static uint32_t excitation_at;
+static uint32_t excitation_at,cutoff_at;
 static bool excitation_started, motion_sample_valid;
 static unsigned motion_direction;
 static uint16_t current_ring[4];
@@ -164,7 +164,7 @@ void Motor_Release(void)
     moving_to = false;
     requested = MOTOR_STOP;
     if (initialized) {
-        if(active!=MOTOR_STOP)stop_at(MotorIO_Millis());
+        if(active!=MOTOR_STOP || MotorIO_CurrentRampActive())stop_at(MotorIO_Millis());
         if (fault == MOTOR_FAULT_TIMEOUT) { fault = MOTOR_FAULT_NONE; state = MOTOR_STOPPED; }
     }
     MotorIO_Unlock(key);
@@ -231,6 +231,13 @@ void Motor_Request(MotorDirection direction, unsigned percent)
 static void motor_tick(uint32_t now)
 {
     uint32_t sound_key=MotorIO_Lock();sound_tick(now);MotorIO_Unlock(sound_key);
+    if(MotorIO_CurrentRampActive()) {
+        /* Independent backstop if the250us IRQ stops arriving. Physical
+           switches abort the ramp; no brake can override an emergency stop. */
+        if(Motor_Limits() || (uint32_t)(now-cutoff_at)>=2U)MotorIO_Off();
+        if(!MotorIO_CurrentRampActive())stopped_at=now;
+    }
+    if(fault!=MOTOR_FAULT_NONE && active!=MOTOR_STOP && !MotorIO_CurrentRampActive())stop_at(now);
     if (!initialized || fault != MOTOR_FAULT_NONE || MotorSound_Driving()) return;
     uint8_t limits=held_limits(now);
     if(requested!=MOTOR_STOP && (limits & direction_limit(requested))) {
@@ -334,20 +341,35 @@ static void trip(MotorFault reason, uint32_t now)
 {
     requested = MOTOR_STOP; moving_to = false;
     bool fresh=fault==MOTOR_FAULT_NONE;
-    stop_at(now); fault = reason; state = MOTOR_FAULT;
+    bool ramp=fresh && reason==MOTOR_FAULT_CURRENT && !MotorSound_Driving() &&
+              applied_duty && MotorIO_CurrentRampStart();
+    if(ramp) {
+        /* Latch first and reject every new command. Keep acquisition running
+           during the1ms taper; internal preset cleanup waits for its end. */
+        MotorSound_Cancel();cutoff_at=now;stopped_at=now;
+        /* Keep applied direction visible until physical OFF, so checkpoints
+           cannot treat the taper as already stopped. */
+    } else stop_at(now);
+    fault = reason; state = MOTOR_FAULT;
     if(fresh)MotorSound_Notify(MOTOR_SOUND_FAULT);
 }
 
 void Motor_CurrentError(void)
 {
     uint32_t key=MotorIO_Lock();
-    if(supervised && excitation_started && !MotorSound_Driving())
+    if(MotorIO_CurrentRampActive())MotorIO_Off(); /* Preserve original latch. */
+    else if(!fault && supervised && excitation_started && !MotorSound_Driving())
         trip(MOTOR_FAULT_SENSE,MotorIO_Millis());
     MotorIO_Unlock(key);
 }
 void Motor_CurrentSample(uint16_t raw,bool energized)
 {
     uint32_t key=MotorIO_Lock(),now=MotorIO_Millis();
+    if(fault && MotorIO_CurrentRampActive() && energized) {
+        current_at=now;
+        /* Startup permissions do not excuse clipping during a fault taper. */
+        if(raw>=4090U){motion_current.state=MOTOR_CURRENT_CLIPPED;MotorIO_Off();}
+    }
     if(!energized || !motion_sample_valid || fault || MotorSound_Driving()) {
         MotorIO_Unlock(key);return;
     }
@@ -547,7 +569,7 @@ bool Motor_MoveTo(unsigned cm)
     MotorIO_Unlock(key); return valid;
 }
 
-bool Motor_MovingTo(void) { return moving_to; }
+bool Motor_MovingTo(void) { return moving_to || MotorIO_CurrentRampActive(); }
 bool Motor_TakeTargetReached(void)
 {
     uint32_t key=MotorIO_Lock();bool reached=target_reached;target_reached=false;

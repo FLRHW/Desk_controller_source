@@ -35,7 +35,7 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
     if(y==2 && strcmp(s,"DIAGNOSTICS")==0 && view){view=false;first_exit=tick;assert(!motor_output);}
     if(!view)return;
     if(!strcmp(s,"CURRENT SENSE: RESET"))saw_sense_fault=true;
-    if(y==53 && !strcmp(s,"1.51 A"))saw_current=true;
+    if(y==53 && !strcmp(s,"2.00 A"))saw_current=true;
     if(y==53 && !strcmp(s,"CS LIMIT"))saw_clipped=true;
     if(y==53 && !strcmp(s,"NO DATA"))saw_unavailable=true;
     if(strncmp(s,"RAISE ",6)==0)saw_raise=true;

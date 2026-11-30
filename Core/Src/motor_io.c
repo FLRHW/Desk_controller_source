@@ -8,6 +8,8 @@ static volatile unsigned sound_result=3;
 static uint32_t sound_blank, sound_cycles;
 static bool current_adc_ready;
 static volatile bool motion_adc;
+static volatile unsigned cutoff_steps;
+static unsigned cutoff_counts;
 static void motion_timer_stop(void);
 
 uint32_t MotorIO_Millis(void) { return HAL_GetTick(); }
@@ -52,7 +54,7 @@ uint8_t MotorIO_Limits(void)
 void MotorIO_Off(void)
 {
     if (!ready) return;
-    sound_running=false;
+    sound_running=false;cutoff_steps=0;
     if(current_adc_ready)motion_timer_stop();
     if(sound_result==0)sound_result=3;
     LL_TIM_DisableIT_UPDATE(TIM2);
@@ -85,6 +87,7 @@ void MotorIO_PWM(unsigned percent)
     if (pwm_enabled && percent == last_duty) return;
     LL_TIM_OC_SetCompareCH1(TIM2, percent * (MOTOR_PWM_COUNTS / 100));
     if (!pwm_enabled) {
+        LL_TIM_OC_EnablePreload(TIM2,LL_TIM_CHANNEL_CH1);
         LL_TIM_SetCounter(TIM2, 0);
         LL_TIM_GenerateEvent_UPDATE(TIM2);
         /* Start counting while the GPIO still forces low. An interrupt
@@ -184,6 +187,18 @@ void MotorIO_MotionCurrentStart(void)
     LL_TIM_SetCounter(TIM6,0);LL_TIM_ClearFlag_UPDATE(TIM6);
     LL_TIM_EnableIT_UPDATE(TIM6);LL_TIM_EnableCounter(TIM6);
 }
+bool MotorIO_CurrentRampActive(void){return cutoff_steps!=0;}
+bool MotorIO_CurrentRampStart(void)
+{
+    if(!motion_adc || !pwm_enabled || !last_duty || sound_running || audio_adc)return false;
+    cutoff_counts=last_duty*(MOTOR_PWM_COUNTS/100U);cutoff_steps=4;
+    /* Retain PWM preload: each reduced compare takes effect at the next
+      15kHz boundary (<=67us), avoiding malformed mid-cycle pulses. Direction
+       stays fixed; final OFF still forces the pin low at the1ms deadline. */
+    LL_TIM_SetCounter(TIM6,0);LL_TIM_ClearFlag_UPDATE(TIM6);
+    NVIC_ClearPendingIRQ(TIM6_DAC_IRQn);
+    return true;
+}
 void MotorIO_CurrentTimerIRQ(void)
 {
     if(!LL_TIM_IsActiveFlag_UPDATE(TIM6))return;
@@ -193,7 +208,13 @@ void MotorIO_CurrentTimerIRQ(void)
     /* A previous conversion must finish before the next scheduled trigger.
        Do not bunch catch-up readings after a delayed ISR. */
     if(adc_pending || LL_TIM_GetCounter(TIM6)>=50U)Motor_CurrentError();
-    else {uint16_t raw;bool active;(void)MotorIO_CurrentPoll(&raw,&active,true);}
+    else {
+        if(cutoff_steps) {
+            if(Motor_Limits() || --cutoff_steps==0)MotorIO_Off();
+            else LL_TIM_OC_SetCompareCH1(TIM2,cutoff_counts*cutoff_steps/4U);
+        }
+        if(motion_adc){uint16_t raw;bool active;(void)MotorIO_CurrentPoll(&raw,&active,true);}
+    }
     MotorIO_Unlock(key);
 }
 bool MotorIO_ReadCurrent(uint16_t *raw,bool *clipped)

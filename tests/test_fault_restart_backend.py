@@ -13,6 +13,7 @@ mock=mock.replace('tim=(TIM_TypeDef){0};','if(v==6)tim6=(TIM_TypeDef){0};else ti
 mock=mock.replace('assert(pin==PWM_Pin);if(mode==LL_GPIO_MODE_ALTERNATE)assert(tim.enabled);p->mode=mode;','if(pin==PWM_Pin){if(mode==LL_GPIO_MODE_ALTERNATE)assert(tim.enabled);p->mode=mode;}')
 mock=mock.replace('assert(gb.latch&(INa_Pin|INb_Pin));assert(ga.af==1 && t->CCR1<=10000);t->enabled=true;','if(t==TIM2){assert(gb.latch&(INa_Pin|INb_Pin));assert(ga.af==1 && t->CCR1<=t->ARR+1);}t->enabled=true;')
 mock=mock.replace('++updates;}','++updates;t->update=true;}')
+mock+='\nstatic void LL_TIM_OC_DisablePreload(TIM_TypeDef*t,unsigned c){t->preload=false;}\n'
 adc=literal('test_motor_current_adc.py','mock')
 struct=adc[adc.index('typedef struct {unsigned clock'):adc.index('static unsigned tick')]
 functions=adc[adc.index('#define LL_GPIO_MODE_ANALOG'):]
@@ -69,7 +70,10 @@ int main(void){
  puts("PASS: repeated clipping/overcurrent/reset/fresh preset retry, actual PWM/direction and TIM6/ADC restart, target completion");
 }
 '''
-with tempfile.TemporaryDirectory() as tmp:
- p=Path(tmp);(p/'restart.c').write_text(mock+body+test)
- subprocess.run(['gcc','-std=gnu11','-O2','-Wno-unused-parameter','-I'+str(root/'Core/Inc'),str(p/'restart.c'),str(root/'Core/Src/motor_control.c'),str(root/'Core/Src/device_settings.c'),'-o',str(p/'restart')],check=True)
- subprocess.run([str(p/'restart')],check=True)
+def run_backend(test):
+    with tempfile.TemporaryDirectory() as tmp:
+     p=Path(tmp);(p/'restart.c').write_text(mock+body+test)
+     subprocess.run(['gcc','-std=gnu11','-O2','-Wno-unused-parameter','-I'+str(root/'Core/Inc'),str(p/'restart.c'),str(root/'Core/Src/motor_control.c'),str(root/'Core/Src/device_settings.c'),'-o',str(p/'restart')],check=True)
+     subprocess.run([str(p/'restart')],check=True)
+
+if __name__=="__main__":run_backend(test)

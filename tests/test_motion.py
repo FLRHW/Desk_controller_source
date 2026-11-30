@@ -42,10 +42,10 @@ int main(void){
  setup();assert(Motor_SetHeight(90));Motor_SetReversed(true);moving(100);advance(1100,4,true);
  assert(!Motor_MovingTo()&&!Motor_GetFault());
  /* Raise/lower use independent current limits, even with physical flip. */
- setup();current_adc_raw=1000;held(MOTOR_RAISE,120);assert(motor_output&&!Motor_GetFault());
+ setup();current_adc_raw=750;held(MOTOR_RAISE,120);assert(motor_output&&!Motor_GetFault());
  Motor_Stop();held(MOTOR_LOWER,400);assert(!motor_output&&Motor_GetFault()==MOTOR_FAULT_CURRENT);
  Motor_Release();held(MOTOR_RAISE,200);assert(!motor_output); /* Latched. */
- setup();Motor_SetReversed(true);current_adc_raw=1000;held(MOTOR_RAISE,120);assert(motor_output);
+ setup();Motor_SetReversed(true);current_adc_raw=750;held(MOTOR_RAISE,120);assert(motor_output);
  Motor_Stop();held(MOTOR_LOWER,400);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT);
  /* Four-sample envelope average replaces the old40ms excess delay. */
  setup();current_adc_raw=1400;held(MOTOR_RAISE,6);assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);
