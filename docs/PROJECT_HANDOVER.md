@@ -895,3 +895,29 @@ energy remain the stronger investigative candidates; neither mechanism is proven
 Capture the complete slow decay/recovery and the stop-time voltage rise separately
 if needed. Preserve immediate protection stops; no firmware stop delay or diagnostic
 clipping bypass was introduced. Documentation-only update; no test/build/CI rerun.
+
+## Same-event long/zoom captures confirm slow supply decay (2026-11-30)
+
+User confirms image(20261130-185557).png and image(20261130-185633).png are
+views of the SAME event, not separate tests. CH1 CS1V/div; CH2 supply5V/div;
+wide50ms/div and zoom2ms/div. Both acquisitions show10kSa/s (100us between
+samples),6kpts; zoom does not acquire additional high-frequency information.
+
+Wide frame shows rail initially~20V, a small rise near cutoff to~21V, then
+continuous decline to roughly7V by~0.55s after the event (by-eye estimates, not
+calibrated extrema). This visibly supports the user's reported brick shutdown;
+residual capacitance feeding remaining loads is consistent with the slow decay.
+It cannot identify brick OVP/OCP/internal protection from voltage alone. The zoom
+shows the main CS rise toward~2.4-2.5V followed by a short separate~4V pulse.
+With fitted620ohm that main signal is~6.0-6.2A nominal; do not convert the later
+potential diagnostic pulse into motor current. First firmware fault previously
+confirmed OVERCURRENT. Fast peak heights/durations and exact order relative to
+PWM off remain unresolved at100us sampling without a PWM trace.
+
+The supply bump preceding slow decay favours investigating stop/load-removal
+transients (control-loop overshoot and/or returned winding/motor energy), not a
+conclusive mechanism. Next discriminating capture: rail, CS and PWM together at
+higher ACTUAL sample rate, with sufficient pretrigger and a short stop-time window;
+zooming this10kSa/s record is insufficient. Keep immediate current protection.
+No firmware changes, test/build/CI rerun or new hardware fix claimed. FW-12's
+820-to620ohm shared conversion correction remains required/not implemented.
