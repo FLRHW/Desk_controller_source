@@ -6,6 +6,26 @@ A following documentation commit records this source; `git log -1` gives branch
 tip. Parent04d5cab records hardware-confirmed production sounds. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
+## Follow-up: power brick protection suspected (2026-11-30)
+
+User reports: "looks like it was the power brick. the abrupt stop may have
+triggered some protection in it". This supersedes treating FW-11 as an established
+firmware reset defect. Suspected external supply protection plausibly explains
+both manual and preset no-motion after a successful software Reset, followed by
+NO PROGRESS when encoder counts do not advance. The abrupt-stop trigger and supply
+protection mechanism are hypotheses; no supply-voltage capture, exact brick model,
+recovery procedure or explicit successful retry result was supplied. Do not claim
+motor braking/regeneration or brick damage as established causes.
+
+No firmware workaround or driver-reset pulse was added. Keep existing current,
+clipping and no-progress protections. Confirm movement returns after recovering
+the supply, then measure driver supply voltage during shutdown/retry if recurring.
+Record actual recovery/capture results before closing FW-11 conclusively. Earlier
+register-seam reset/retry tests remain passing evidence for software sequencing,
+not a physical supply model. Production source remains c01e7fc5; this is a
+hardware-feedback documentation update, with no test/build/CI rerun.
+
+
 ## Open hardware report: no movement after inrush fault Reset (2026-11-30)
 
 On the latest delivery, user reports initial inrush was stopped; after clearing

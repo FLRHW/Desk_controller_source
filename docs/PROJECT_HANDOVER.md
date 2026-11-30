@@ -804,3 +804,22 @@ Reset holds PWM/INA/INB low; a low-side-latch hypothesis requires hardware evide
 not an unverified claim or an automatic excitation/recovery bypass. Datasheet:
 https://www.st.com/resource/en/datasheet/vnh7070as.pdf . No recovery pulse sequence
 has been added. Preserve current/clipping/stop/encoder protections while diagnosing.
+
+## Follow-up: power brick protection suspected (2026-11-30)
+
+User reports: "looks like it was the power brick. the abrupt stop may have
+triggered some protection in it". This supersedes treating FW-11 as an established
+firmware reset defect. Suspected external supply protection plausibly explains
+both manual and preset no-motion after a successful software Reset, followed by
+NO PROGRESS when encoder counts do not advance. The abrupt-stop trigger and supply
+protection mechanism are hypotheses; no supply-voltage capture, exact brick model,
+recovery procedure or explicit successful retry result was supplied. Do not claim
+motor braking/regeneration or brick damage as established causes.
+
+No firmware workaround or driver-reset pulse was added. Keep existing current,
+clipping and no-progress protections. Confirm movement returns after recovering
+the supply, then measure driver supply voltage during shutdown/retry if recurring.
+Record actual recovery/capture results before closing FW-11 conclusively. Earlier
+register-seam reset/retry tests remain passing evidence for software sequencing,
+not a physical supply model. Production source remains c01e7fc5; this is a
+hardware-feedback documentation update, with no test/build/CI rerun.
