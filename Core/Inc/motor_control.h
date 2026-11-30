@@ -18,7 +18,7 @@
 typedef enum { MOTOR_STOP, MOTOR_RAISE, MOTOR_LOWER } MotorDirection;
 typedef enum {
     MOTOR_STOPPED, MOTOR_STARTING, MOTOR_RAISING, MOTOR_LOWERING,
-    MOTOR_REVERSING, MOTOR_FAULT
+    MOTOR_REVERSING, MOTOR_FAULT, MOTOR_STOPPING
 } MotorState;
 typedef enum {
     MOTOR_FAULT_NONE, MOTOR_FAULT_TIMEOUT, MOTOR_FAULT_CLOCK, MOTOR_FAULT_EMERGENCY,
@@ -62,7 +62,7 @@ bool Motor_RestoreHeightAt(int32_t centi_cm, int64_t count, uint32_t epoch);
 const char *Motor_MoveError(unsigned cm); /* NULL if start conditions are met. */
 bool Motor_GetHeight(int32_t *centi_cm);
 bool Motor_MoveTo(unsigned cm);
-bool Motor_MovingTo(void);
+bool Motor_MovingTo(void); /* Preset or stop taper still owns ordinary drive. */
 const char *Motor_FaultText(void);
 void Motor_CurrentInit(void);
 /* Acquisition-start-tagged samples from the ADC IRQ. */
@@ -73,11 +73,12 @@ void Motor_ReadStatus(MotorStatus *status);
 /* Initialize only after MX_GPIO_Init. No output is enabled by initialization. */
 void Motor_Init(void);
 /* Manual renewals need fresh validated held-button readings. Presets renew only
-   through Motor_Service. Zero percent means stop. */
+   through Motor_Service. Zero percent requests the bounded user stop. */
 void Motor_Request(MotorDirection direction, unsigned percent);
 /* Stop before changing physical polarity; logical speeds/directions stay the same. */
 void Motor_SetReversed(bool reversed);
-void Motor_Stop(void);
+void Motor_Stop(void); /* Immediate internal/safety stop. */
+void Motor_UserStop(void); /* Idempotent50ms user release/touch cancellation. */
 /* A real release acknowledges a timeout; a fresh press is then required. */
 void Motor_Release(void);
 void Motor_EmergencyStop(void);

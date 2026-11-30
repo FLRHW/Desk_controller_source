@@ -72,6 +72,14 @@ static void ui_delay(uint32_t ms)
     MotorSound_Service(Touch_IsPressed());
     while(ms--){HAL_Delay(1);MotorSound_Service(Touch_IsPressed());}
 }
+/* Menu/flash transitions wait cooperatively for a requested user stop.
+   Polling paths below request it without waiting, preserving fresh touch input. */
+static void ui_stop_motion(void)
+{
+    Motor_UserStop();
+    while(Motor_MovingTo() || MotorSound_Driving()){Motor_Service();ui_delay(1);}
+    Motor_Stop(); /* Finalise status if timer OFF preceded the next SysTick. */
+}
 static void draw_fault_reset(void)
 {
     const char *reason = Motor_GetFault()==MOTOR_FAULT_CURRENT ? "OVERCURRENT" :
@@ -362,7 +370,7 @@ static bool height_prepare_motion(void)
 static bool height_prepare_manual(MotorDirection direction, unsigned percent)
 {
     if (teaching_view) { Motor_Service(); return percent && !Motor_GetFault(); }
-    if (!percent) { Motor_Stop(); return false; }
+    if (!percent) { Motor_UserStop(); return false; }
     /* The latched fault already owns its stop. Do not truncate its1ms current
        taper merely by polling a still-held button; release/Stop still wins. */
     if (Motor_GetFault()) return false;
@@ -405,7 +413,7 @@ static void height_checkpoint_poll(void)
 
 static bool calibrate_touch(void)
 {
-    Motor_Stop();
+    ui_stop_motion();
     static const uint16_t targets[5][2] = {
         {24, 24}, {295, 24}, {24, 215}, {295, 215}, {159, 119}
     };
@@ -510,7 +518,7 @@ static void time_travel(unsigned frame,uint16_t colour)
    floating point, flash writes or motor activity is needed while idle. */
 static void run_screensaver(void)
 {
-    Motor_Stop();
+    ui_stop_motion();
     ILI9341_FillScreen(BLACK);
     uint16_t saver_colour = Settings_Colour(ui_settings.colour_index);
     if (!saver_colour) saver_colour = WHITE;
@@ -762,7 +770,7 @@ static void draw_height(void)
 
 static void set_current_height(void)
 {
-    Motor_Stop();
+    ui_stop_motion();
     if (!ui_settings.counts_configured) {
         MotorSound_Notify(MOTOR_SOUND_INVALID);message("SET ENC SCALE FIRST", "IN SETTINGS"); ui_delay(1500); return;
     }
@@ -786,7 +794,7 @@ static void set_current_height(void)
 
 static void run_preset(unsigned index)
 {
-    Motor_Stop();
+    ui_stop_motion();
     const char *error = Motor_MoveError(ui_settings.memory_cm[index]);
     if (error) { MotorSound_Notify(MOTOR_SOUND_INVALID);message("PRESET NOT STARTED", error); ui_delay(1500); return; }
     int32_t current_height;
@@ -807,15 +815,15 @@ static void run_preset(unsigned index)
         message("PRESET NOT STARTED", error ? error : "MOTOR NOT READY"); ui_delay(1500); return;
     }
     while (Motor_MovingTo()) {
-        if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) ui_delay(10); break; }
+        if (Touch_IsPressed()) { ui_stop_motion(); while (Touch_IsPressed()) ui_delay(10); break; }
         Motor_Service();
         draw_height(); /* Cached digits; the home controls remain visible. */
-        if (Touch_IsPressed()) { Motor_Stop(); while (Touch_IsPressed()) ui_delay(10); break; }
+        if (Touch_IsPressed()) { ui_stop_motion(); while (Touch_IsPressed()) ui_delay(10); break; }
         Motor_Service();
         ui_delay(10);
     }
     bool reached=Motor_TakeTargetReached();
-    Motor_Stop();
+    ui_stop_motion();
     if(reached && !Motor_GetFault())MotorSound_Notify(MOTOR_SOUND_TARGET);
     if (Motor_GetFault()) { message(Motor_FaultText(), "CHECK BEFORE RESET"); ui_delay(2000); }
     ui_last_touch = HAL_GetTick();
@@ -925,13 +933,13 @@ static void motor_test_poll(MotorTestTouch *touch)
 {
     Motor_Service();
     height_checkpoint_poll();
-    if (touch->action != TEST_NONE) { Motor_Stop(); return; }
+    if (touch->action != TEST_NONE) { Motor_UserStop(); return; }
     uint16_t x, y;
     bool valid = Touch_GetPoint(&x, &y);
     uint32_t now = HAL_GetTick();
     int hit = valid ? motor_test_button(x, y) : TEST_NONE;
     bool movement = hit == TEST_RAISE || hit == TEST_LOWER;
-    if (!valid || !movement || hit != touch->candidate) Motor_Stop();
+    if (!valid || !movement || hit != touch->candidate) Motor_UserStop();
     if (valid) {
         if (!touch->contact) {
             touch->contact = true; touch->origin = hit; touch->tap_ready = false;
@@ -953,7 +961,7 @@ static void motor_test_poll(MotorTestTouch *touch)
             if (Touch_GetPoint(&fresh_x, &fresh_y) && motor_test_button(fresh_x, fresh_y) == hit)
                 Motor_Request(hit == TEST_RAISE ? MOTOR_RAISE : MOTOR_LOWER,
                               hit == TEST_RAISE ? ui_settings.raise_pct : ui_settings.lower_pct);
-            else Motor_Stop();
+            else Motor_UserStop();
         }
     } else {
         touch->candidate = TEST_NONE; touch->stable = 0;
@@ -982,6 +990,9 @@ static void motor_test_status(const MotorStatus *motor, const EncoderSnapshot *e
     if (motor->state == MOTOR_STARTING || motor->state == MOTOR_REVERSING) {
         strcpy(text, motor->state == MOTOR_STARTING ? "START " : "WAIT ");
         strcat(text, motor->command == MOTOR_RAISE ? "RAISE 0%" : "LOWER 0%");
+    } else if (motor->state == MOTOR_STOPPING) {
+        char duty[SETTINGS_TEXT_CAPACITY];Settings_Format(SET_RAISE,motor->duty_percent,duty);
+        strcpy(text,"PWM STOPPING ");strcat(text,duty);strcat(text,"%");
     } else if (motor->state == MOTOR_RAISING || motor->state == MOTOR_LOWERING) {
         char duty[SETTINGS_TEXT_CAPACITY]; Settings_Format(SET_RAISE, motor->duty_percent, duty);
         strcpy(text, motor->state == MOTOR_RAISING ? "PWM RAISE " : "PWM LOWER ");
@@ -995,7 +1006,7 @@ static void motor_test_status(const MotorStatus *motor, const EncoderSnapshot *e
    external encoder observation; both former menu entries used this same mode. */
 static void motor_test(void)
 {
-    Motor_Stop();
+    ui_stop_motion();
     bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
     ILI9341_FillScreen(ui_background);
     ILI9341_DrawStringNoDMA(8,2,"MOTOR TEST",ui_text,ui_background);
@@ -1013,7 +1024,7 @@ static void motor_test(void)
     while(1) {
         motor_test_poll(&touch);
         if(touch.action==TEST_BACK) {
-            Motor_Stop();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();return;
+            ui_stop_motion();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();return;
         }
         if((uint32_t)(HAL_GetTick()-refreshed_at)<100U){ui_delay(10);continue;}
         refreshed_at=HAL_GetTick();
@@ -1076,7 +1087,7 @@ static void motor_test(void)
 
 static void edit_directions(DeviceSettings *draft)
 {
-    Motor_Stop();
+    ui_stop_motion();
     DeviceSettings local=*draft;
     bool redraw=true;
     while(1) {
@@ -1265,7 +1276,7 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
 
 static bool menu_prompt(const char *title, const char *line, bool proceed, bool prohibited)
 {
-    Motor_Stop();
+    ui_stop_motion();
     if(prohibited)MotorSound_Notify(MOTOR_SOUND_INVALID);
     bool redraw = true;
     while (1) {
@@ -1291,7 +1302,7 @@ static void menu_notice(const char *title, const char *line)
 
 static bool save_settings_draft(DeviceSettings *draft)
 {
-    Motor_Stop();
+    ui_stop_motion();
     draft->saved_height_centi_cm = ui_settings.saved_height_centi_cm;
     draft->height_saved = ui_settings.height_saved; draft->height_dirty = ui_settings.height_dirty;
     if (draft->counts_per_cm_centi != ui_settings.counts_per_cm_centi ||
@@ -1313,7 +1324,7 @@ static bool save_settings_draft(DeviceSettings *draft)
    motor to the height typed after its release. No PWM or flash while editing. */
 static bool teach_still(EncoderSnapshot *point)
 {
-    Motor_Stop();
+    ui_stop_motion();
     EncoderSnapshot previous; Encoder_Read(&previous);
     uint32_t start=HAL_GetTick(), quiet=start;
     while ((uint32_t)(HAL_GetTick()-start)<1500U) {
@@ -1393,7 +1404,7 @@ static void calibration_results(const DeviceSettings *draft)
 
 static void teach_height(DeviceSettings *draft)
 {
-    Motor_Stop();
+    ui_stop_motion();
     if(settings_dirty(draft)) { menu_notice("HEIGHT CALIBRATION","SAVE SETTINGS FIRST"); return; }
     bool intro_redraw=true;
     while(1) {
@@ -1423,7 +1434,7 @@ static void teach_height(DeviceSettings *draft)
     while(!finished) {
         if(Motor_GetFault()) { menu_notice("CAL STOPPED",Motor_FaultText()); break; }
         if(redraw) {
-            Motor_Stop(); ILI9341_FillScreen(ui_background);
+            ui_stop_motion(); ILI9341_FillScreen(ui_background);
             menu_header(stage?"HIGH POSITION":"LOW POSITION",0,1,false);
             ILI9341_DrawStringNoDMA(14,28,"COUNT",ui_text,ui_background);
             ILI9341_DrawStringNoDMA(14,53,"cm",ui_text,ui_background);
@@ -1445,7 +1456,7 @@ static void teach_height(DeviceSettings *draft)
         }
         if(touch.action!=TEST_NONE) {
             int action=touch.action; touch=(MotorTestTouch){.candidate=TEST_NONE,.origin=TEST_NONE,.action=TEST_NONE};
-            Motor_Stop();
+            ui_stop_motion();
             if(action==TEST_BACK)break;
             if(action==TEST_HEIGHT) {
                 EncoderSnapshot at;
@@ -1527,7 +1538,7 @@ static void teach_height(DeviceSettings *draft)
     /* A successful save just installed a new reference; only cancelled teaching
        invalidates it here. All exits stop outputs and restore normal protection. */
     if(teaching_view) {
-        Motor_Stop();
+        ui_stop_motion();
         if(!installed)Motor_EndTeach();
     }
     *draft=ui_settings; teaching_view=false;ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
@@ -1536,7 +1547,7 @@ static void teach_height(DeviceSettings *draft)
 
 static void switch_test(void)
 {
-    Motor_Stop();bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
+    ui_stop_motion();bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
     ILI9341_FillScreen(ui_background);menu_header("LIMIT SWITCHES",0,1,false);
     ILI9341_DrawStringNoDMA(8,30,"CONTACT:",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(107,30,ui_settings.limits_nc?"NC / OPEN=STOP":"NO / GND=STOP",ui_value,ui_background);
@@ -1569,8 +1580,8 @@ static void draw_fault_page(bool blocked)
 
 static void fault_menu(void)
 {
-    Motor_Stop();bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
-    while(!wait_release(10000))Motor_Stop();
+    ui_stop_motion();bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
+    while(!wait_release(10000))ui_stop_motion();
     draw_fault_page(false);
     bool holding=false,contact=false,tap_valid=false;
     uint32_t hold_at=0;unsigned back_samples=0,released=0;int origin=-1;
@@ -1596,12 +1607,12 @@ static void fault_menu(void)
             /* Use exactly the home reset health gates; hide immediately on
                success, then consume every remaining part of this contact. */
             draw_fault_page(!reset);
-            while(!wait_release(10000))Motor_Stop();
+            while(!wait_release(10000))ui_stop_motion();
             holding=contact=tap_valid=false;origin=-1;back_samples=released=0;
         }
         ui_delay(10);
     }
-    Motor_Stop();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
+    ui_stop_motion();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
 }
 
 /* Keep the last outcome visible: a safety suppression must not look like
@@ -1613,7 +1624,7 @@ static void sound_status(void)
         "STOPPED","NOT READY","FAULT LATCHED","MOTOR BUSY","TEACHING",
         "LIMIT SWITCH","ENCODER","HEIGHT SAVE","ADC ERROR",
         "ACTIVE CLIP","CURRENT LIMIT","TIMER LATE","UI LEASE","SOUND BUSY"};
-    Motor_Stop();
+    ui_stop_motion();
     bool redraw=true;
     while(1) {
         if(redraw || ui_menu_invalidated) {
@@ -1639,7 +1650,7 @@ static void sound_status(void)
 
 static void settings_menu(void)
 {
-    Motor_Stop();
+    ui_stop_motion();
     DeviceSettings draft = ui_settings;
     MenuPage stack[6] = {PAGE_ROOT}; unsigned pages[6] = {0}, depth=0;
     bool redraw=true, timed_preview=false; /* Preview only; never persisted/applied. */
@@ -1711,7 +1722,7 @@ void hmi_main(void)
     height_store_failed = height_observed = height_drawn = false;
     ui_menu_invalidated = false;
     height_attempt_at = HAL_GetTick() - 1000U;
-    Motor_Stop();
+    ui_stop_motion();
     ui_idle_enabled = false;
     ILI9341_Init();
     Motor_CurrentInit();
@@ -1751,7 +1762,7 @@ void hmi_main(void)
     while (1) {
         Motor_Service();
         if (idle_poll()) {
-            Motor_Stop();
+            ui_stop_motion();
             highlighted = candidate = -1; stable = released = 0;
             draw_ready_screen();
             motor_fault_shown = false;
@@ -1763,12 +1774,12 @@ void hmi_main(void)
         if (hit != 7 || !touching || Motor_GetFault() == MOTOR_FAULT_NONE) reset_holding = false;
         else if (!reset_holding) { reset_at = HAL_GetTick(); reset_holding = true; }
         else if ((uint32_t)(HAL_GetTick()-reset_at) >= 3000U) {
-            Motor_Stop();
+            ui_stop_motion();
             bool reset = Motor_ResetFault();
             /* Hide Reset as soon as acknowledgement succeeds, before release.
                Consume the remaining contact so it cannot command movement. */
             if (reset) draw_ready_screen();
-            while (!wait_release(10000)) Motor_Stop();
+            while (!wait_release(10000)) ui_stop_motion();
             if (!reset) { message("RESET BLOCKED","CHECK SENSORS / FAULT"); ui_delay(1200); }
             highlighted = candidate = -1; stable = released = 0;
             contact_active = tap_cancelled = false; tap_origin = tap_action = -1;
@@ -1777,7 +1788,7 @@ void hmi_main(void)
         }
         /* Stop before any potentially blocking drawing. Invalid coordinates,
            leaving a movement button or releasing contact all cancel motion. */
-        if ((!touching || (hit != 4 && hit != 5) || hit != candidate) && !MotorSound_Busy()) Motor_Stop();
+        if ((!touching || (hit != 4 && hit != 5) || hit != candidate) && !MotorSound_Busy()) Motor_UserStop();
         if (touching) {
             if (!contact_active) { contact_active = true; tap_origin = hit; tap_cancelled = false; }
             if (hit != tap_origin) { tap_cancelled = true; tap_action = -1; }
@@ -1792,7 +1803,7 @@ void hmi_main(void)
                 if (Touch_GetPoint(&fresh_x, &fresh_y) && button_at(fresh_x, fresh_y) == hit)
                     Motor_Request(hit == 4 ? MOTOR_RAISE : MOTOR_LOWER,
                                   hit == 4 ? ui_settings.raise_pct : ui_settings.lower_pct);
-                else Motor_Stop();
+                else Motor_UserStop();
             }
             if (stable >= 3 && hit != highlighted) {
                 highlight_button(highlighted, ui_box);
@@ -1822,7 +1833,7 @@ void hmi_main(void)
            above required fresh touch. The independent lease covers a slow LCD. */
         if ((uint32_t)(HAL_GetTick() - height_at) >= 200U) {
             Motor_Service(); draw_height(); height_at = HAL_GetTick();
-            if (!Touch_IsPressed() && !MotorSound_Busy()) Motor_Stop();
+            if (!Touch_IsPressed() && !MotorSound_Busy()) Motor_UserStop();
             Motor_Service();
         }
         bool has_fault = Motor_GetFault() != MOTOR_FAULT_NONE || height_store_failed;

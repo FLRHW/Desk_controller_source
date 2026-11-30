@@ -4,6 +4,8 @@
 #define WEAK __attribute__((weak))
 WEAK void MotorIO_MotionCurrentStart(void){}
 WEAK bool MotorIO_CurrentRampStart(void){return false;}
+WEAK bool MotorIO_StopRampStart(unsigned ms){return false;}
+WEAK unsigned MotorIO_StopRampDuty(void){return 0;}
 WEAK bool MotorIO_CurrentRampActive(void){return false;}
 WEAK bool MotorIO_SoundAvailable(void){return false;}
 WEAK void MotorIO_SoundDirection(void){}

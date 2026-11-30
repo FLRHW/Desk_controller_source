@@ -37,12 +37,12 @@ int main(void){
  assert(Motor_MoveTo(100));advance(3,true);assert(output()&&tim.preload&&tim.CCR1==9500);
  MotorCurrent current;Motor_ReadCurrent(&current);assert(current.state==MOTOR_CURRENT_VALID&&!current.milliamps);
  Motor_Stop();
- /* Each path is immediate, including release during the fault taper. */
+ /* Each path is immediate, except release preserves the existing shorter fault taper. */
  for(unsigned why=0;why<9;++why){
   setup(why==8);fault();quarter();assert(output());
   switch(why){
   case 0:Motor_Stop();break;
-  case 1:Motor_Release();break;
+  case 1:Motor_Release();assert(MotorIO_CurrentRampActive());quarter();quarter();quarter();break;
   case 2:Motor_EmergencyStop();break;
   case 3:ga.input&=~TOP_filt_Pin;quarter();break;
   case 4:tim6.CNT=60;tim6.update=true;MotorIO_CurrentTimerIRQ();break;
@@ -65,7 +65,7 @@ int main(void){
  setup(false);cfg.raise_current_da=cfg.lower_current_da=50;Motor_Configure(&cfg);
  injected_raw=1000;assert(Motor_MoveTo(100));advance(3,false);Motor_ReadCurrent(&current);
  assert(current.state==MOTOR_CURRENT_VALID&&current.adc_raw==1000&&current.milliamps==2002);
- puts("PASS:620ohm current scaling, exact95->71.25->47.5->23.75->0% four-step taper, ADC during taper, fault latch/no resurrection, preset wait, reset/preload restoration and immediate stop/release/emergency/limit/clip/acquisition/watchdog overrides");
+ puts("PASS:620ohm current scaling, exact95->71.25->47.5->23.75->0% four-step taper, ADC during taper, fault latch/no resurrection, preset wait, reset/preload restoration and immediate hard-stop/emergency/limit/clip/acquisition/watchdog overrides and release preserves the shorter fault taper");
 }
 '''
 if __name__=='__main__':run_backend(helpers+extra)

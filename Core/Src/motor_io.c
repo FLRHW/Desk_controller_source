@@ -9,7 +9,7 @@ static uint32_t sound_blank, sound_cycles;
 static bool current_adc_ready;
 static volatile bool motion_adc;
 static volatile unsigned cutoff_steps;
-static unsigned cutoff_counts;
+static unsigned cutoff_counts,cutoff_total;
 static void motion_timer_stop(void);
 
 uint32_t MotorIO_Millis(void) { return HAL_GetTick(); }
@@ -188,13 +188,21 @@ void MotorIO_MotionCurrentStart(void)
     LL_TIM_EnableIT_UPDATE(TIM6);LL_TIM_EnableCounter(TIM6);
 }
 bool MotorIO_CurrentRampActive(void){return cutoff_steps!=0;}
-bool MotorIO_CurrentRampStart(void)
+unsigned MotorIO_StopRampDuty(void)
 {
-    if(!motion_adc || !pwm_enabled || !last_duty || sound_running || audio_adc)return false;
-    cutoff_counts=last_duty*(MOTOR_PWM_COUNTS/100U);cutoff_steps=4;
+    return cutoff_steps ? (cutoff_counts*cutoff_steps/cutoff_total+99U)/100U : 0;
+}
+bool MotorIO_CurrentRampStart(void){return MotorIO_StopRampStart(1);}
+bool MotorIO_StopRampStart(unsigned milliseconds)
+{
+    if((milliseconds!=1 && milliseconds!=50) || !motion_adc || !pwm_enabled || !last_duty || sound_running || audio_adc)return false;
+    /* A faster fault ramp starts from the existing reduced compare, never
+       jumps back to the pre-stop duty. Repeated user stops are filtered above. */
+    cutoff_counts=cutoff_steps ? cutoff_counts*cutoff_steps/cutoff_total : last_duty*(MOTOR_PWM_COUNTS/100U);
+    cutoff_total=cutoff_steps=milliseconds*4U;
     /* Retain PWM preload: each reduced compare takes effect at the next
       15kHz boundary (<=67us), avoiding malformed mid-cycle pulses. Direction
-       stays fixed; final OFF still forces the pin low at the1ms deadline. */
+       stays fixed; final OFF still forces the pin low at the selected deadline. */
     LL_TIM_SetCounter(TIM6,0);LL_TIM_ClearFlag_UPDATE(TIM6);
     NVIC_ClearPendingIRQ(TIM6_DAC_IRQn);
     return true;
@@ -211,7 +219,7 @@ void MotorIO_CurrentTimerIRQ(void)
     else {
         if(cutoff_steps) {
             if(Motor_Limits() || --cutoff_steps==0)MotorIO_Off();
-            else LL_TIM_OC_SetCompareCH1(TIM2,cutoff_counts*cutoff_steps/4U);
+            else LL_TIM_OC_SetCompareCH1(TIM2,cutoff_counts*cutoff_steps/cutoff_total);
         }
         if(motion_adc){uint16_t raw;bool active;(void)MotorIO_CurrentPoll(&raw,&active,true);}
     }

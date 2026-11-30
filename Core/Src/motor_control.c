@@ -19,6 +19,9 @@ static volatile uint32_t service_at, current_at;
 static uint32_t reference_epoch, teaching_epoch;
 static volatile MotorCurrent motion_current;
 static uint32_t excitation_at,cutoff_at;
+static unsigned cutoff_ms;
+static volatile bool user_stopping;
+static bool ramp_target;
 static bool excitation_started, motion_sample_valid;
 static unsigned motion_direction;
 static uint16_t current_ring[4];
@@ -106,7 +109,7 @@ static void stop_at(uint32_t now)
 {
     MotorSound_Cancel();
     MotorIO_Off();
-    applied_duty = 0; excitation_started=false;
+    applied_duty = 0; excitation_started=user_stopping=ramp_target=false;
     if (active != MOTOR_STOP) stopped_at = now;
     active = MOTOR_STOP;
     if (fault == MOTOR_FAULT_NONE) state = MOTOR_STOPPED;
@@ -116,7 +119,7 @@ void Motor_Init(void)
 {
     uint32_t key = MotorIO_Lock();
     initialized = false; motion_current=(MotorCurrent){0};excitation_started=motion_sample_valid=false;
-    sound_reset();target_reached=false;
+    sound_reset();target_reached=false;user_stopping=ramp_target=false;
     direction_reversed = false; current_ready = false;
     supervised = height_valid = moving_to = teaching = false;
     requested = active = previous = MOTOR_STOP;
@@ -157,14 +160,34 @@ void Motor_Stop(void)
     MotorIO_Unlock(key);
 }
 
+void Motor_UserStop(void)
+{
+    uint32_t key=MotorIO_Lock();
+    bool was_target=moving_to;
+    moving_to=target_reached=false;requested=MOTOR_STOP;
+    MotorSound_Cancel();
+    if(initialized) {
+        if(fault) {if(!MotorIO_CurrentRampActive())stop_at(MotorIO_Millis());}
+        else if(MotorSound_Driving())stop_at(MotorIO_Millis());
+        else if(user_stopping) {if(!MotorIO_CurrentRampActive())stop_at(MotorIO_Millis());}
+        else {
+            if(active!=MOTOR_STOP && applied_duty && MotorIO_StopRampStart(50)) {
+                user_stopping=true;ramp_target=was_target;cutoff_at=MotorIO_Millis();cutoff_ms=50;
+                state=MOTOR_STOPPING;
+            } else stop_at(MotorIO_Millis());
+        }
+    }
+    MotorIO_Unlock(key);
+}
+
 void Motor_Release(void)
 {
     uint32_t key = MotorIO_Lock();
     limit_blocked=0;
-    moving_to = false;
-    requested = MOTOR_STOP;
     if (initialized) {
-        if(active!=MOTOR_STOP || MotorIO_CurrentRampActive())stop_at(MotorIO_Millis());
+        /* Keep the preset's target guard when release cancels it; idle
+           release polling must not cancel queued/playing notifications. */
+        if(moving_to || requested!=MOTOR_STOP || active!=MOTOR_STOP || user_stopping || MotorIO_CurrentRampActive() || fault)Motor_UserStop();
         if (fault == MOTOR_FAULT_TIMEOUT) { fault = MOTOR_FAULT_NONE; state = MOTOR_STOPPED; }
     }
     MotorIO_Unlock(key);
@@ -210,13 +233,12 @@ void Motor_Request(MotorDirection direction, unsigned percent)
 {
     MotorSound_Cancel();
     uint32_t key = MotorIO_Lock();
-    if (initialized && fault == MOTOR_FAULT_NONE) {
+    if (initialized && fault == MOTOR_FAULT_NONE && !user_stopping) {
         if (direction < MOTOR_STOP || direction > MOTOR_LOWER || percent > 100) {
             stop_at(MotorIO_Millis());
             trip(MOTOR_FAULT_EMERGENCY,MotorIO_Millis());
         } else if (direction == MOTOR_STOP || percent == 0) {
-            requested = MOTOR_STOP;
-            stop_at(MotorIO_Millis());
+            Motor_UserStop();
         } else {
             uint32_t now=MotorIO_Millis();
             uint8_t bit=direction_limit(direction);
@@ -232,17 +254,27 @@ static void motor_tick(uint32_t now)
 {
     uint32_t sound_key=MotorIO_Lock();sound_tick(now);MotorIO_Unlock(sound_key);
     if(MotorIO_CurrentRampActive()) {
-        /* Independent backstop if the250us IRQ stops arriving. Physical
-           switches abort the ramp; no brake can override an emergency stop. */
-        if(Motor_Limits() || (uint32_t)(now-cutoff_at)>=2U)MotorIO_Off();
-        if(!MotorIO_CurrentRampActive())stopped_at=now;
+        EncoderSnapshot e;
+        bool had_height=height_valid;
+        bool valid=!had_height || position_sample(&e);
+        bool bound=had_height && valid &&
+            ((active==MOTOR_RAISE && e.counts>=high_count) || (active==MOTOR_LOWER && e.counts<=low_count));
+        bool target=ramp_target && had_height && valid &&
+            ((target_direction==MOTOR_RAISE && e.counts>=target_count) ||
+             (target_direction==MOTOR_LOWER && e.counts<=target_count));
+        bool stale=(uint32_t)(now-current_at)>=MOTOR_CURRENT_STALE_MS;
+        bool deadline=(uint32_t)(now-cutoff_at)>=cutoff_ms+1U;
+        if(!valid && !fault)trip(MOTOR_FAULT_ENCODER,now);
+        else if((stale || deadline) && !fault)trip(MOTOR_FAULT_SENSE,now);
+        else if(Motor_Limits() || !valid || bound || target || stale || deadline)MotorIO_Off();
     }
-    if(fault!=MOTOR_FAULT_NONE && active!=MOTOR_STOP && !MotorIO_CurrentRampActive())stop_at(now);
+    if((user_stopping || fault!=MOTOR_FAULT_NONE) && active!=MOTOR_STOP && !MotorIO_CurrentRampActive())stop_at(now);
     if (!initialized || fault != MOTOR_FAULT_NONE || MotorSound_Driving()) return;
     uint8_t limits=held_limits(now);
     if(requested!=MOTOR_STOP && (limits & direction_limit(requested))) {
         limit_blocked|=direction_limit(requested);requested=MOTOR_STOP;moving_to=false;stop_at(now);return;
     }
+    if(user_stopping){if(supervised)supervise_tick(now);return;}
     if (requested == MOTOR_STOP) { if (active != MOTOR_STOP) stop_at(now); return; }
     if (supervised) {
         supervise_tick(now);
@@ -307,7 +339,7 @@ void Motor_ReadStatus(MotorStatus *status)
     if (status == NULL) return;
     uint32_t key = MotorIO_Lock();
     *status = (MotorStatus){.state = state, .fault = fault, .command = requested,
-                           .direction = active, .duty_percent = applied_duty};
+                           .direction = active, .duty_percent = MotorIO_CurrentRampActive()?MotorIO_StopRampDuty():applied_duty};
     MotorIO_Unlock(key);
 }
 
@@ -324,7 +356,7 @@ void Motor_ReadCurrent(MotorCurrent *current)
     if (!current_ready || MotorSound_Driving()) return;
     MotorStatus before, after;
     Motor_ReadStatus(&before);
-    if ((before.state != MOTOR_RAISING && before.state != MOTOR_LOWERING) || !before.duty_percent) {
+    if ((before.state != MOTOR_RAISING && before.state != MOTOR_LOWERING && before.state != MOTOR_STOPPING) || !before.duty_percent) {
         current->state = MOTOR_CURRENT_OFF; return;
     }
     uint32_t key=MotorIO_Lock();*current=motion_current;MotorIO_Unlock(key);
@@ -339,14 +371,16 @@ void Motor_ReadCurrent(MotorCurrent *current)
    target/limit stopping, progress and run time even during LCD/foreground stalls. */
 static void trip(MotorFault reason, uint32_t now)
 {
-    requested = MOTOR_STOP; moving_to = false;
+    bool was_target=moving_to;
+    requested = MOTOR_STOP; moving_to = false;user_stopping=false;
     bool fresh=fault==MOTOR_FAULT_NONE;
-    bool ramp=fresh && reason==MOTOR_FAULT_CURRENT && !MotorSound_Driving() &&
-              applied_duty && MotorIO_CurrentRampStart();
+    unsigned duration=reason==MOTOR_FAULT_CURRENT?1:reason==MOTOR_FAULT_RUN_TIME?50:0;
+    bool ramp=fresh && duration && !MotorSound_Driving() && applied_duty &&
+              (duration==1?MotorIO_CurrentRampStart():MotorIO_StopRampStart(duration));
     if(ramp) {
         /* Latch first and reject every new command. Keep acquisition running
-           during the1ms taper; internal preset cleanup waits for its end. */
-        MotorSound_Cancel();cutoff_at=now;stopped_at=now;
+           during the bounded taper; internal preset cleanup waits for its end. */
+        MotorSound_Cancel();cutoff_at=now;cutoff_ms=duration;stopped_at=now;ramp_target=was_target;
         /* Keep applied direction visible until physical OFF, so checkpoints
            cannot treat the taper as already stopped. */
     } else stop_at(now);
@@ -357,7 +391,7 @@ static void trip(MotorFault reason, uint32_t now)
 void Motor_CurrentError(void)
 {
     uint32_t key=MotorIO_Lock();
-    if(MotorIO_CurrentRampActive())MotorIO_Off(); /* Preserve original latch. */
+    if(fault && MotorIO_CurrentRampActive())MotorIO_Off(); /* Preserve original latch. */
     else if(!fault && supervised && excitation_started && !MotorSound_Driving())
         trip(MOTOR_FAULT_SENSE,MotorIO_Millis());
     MotorIO_Unlock(key);
@@ -370,7 +404,8 @@ void Motor_CurrentSample(uint16_t raw,bool energized)
         /* Startup permissions do not excuse clipping during a fault taper. */
         if(raw>=4090U){motion_current.state=MOTOR_CURRENT_CLIPPED;MotorIO_Off();}
     }
-    if(!energized || !motion_sample_valid || fault || MotorSound_Driving()) {
+    bool runtime_taper=fault==MOTOR_FAULT_RUN_TIME && MotorIO_CurrentRampActive() && cutoff_ms==50;
+    if(!energized || !motion_sample_valid || (fault && !runtime_taper) || MotorSound_Driving()) {
         MotorIO_Unlock(key);return;
     }
     current_at=now;
@@ -378,7 +413,7 @@ void Motor_CurrentSample(uint16_t raw,bool energized)
     const CurrentEnvelope *e=&config.envelope[d];
     uint32_t elapsed=now-excitation_at;
     unsigned stage=elapsed<e->time_ms[0]?0:elapsed<e->time_ms[1]?1:2;
-    bool bypass=stage==0 && (config.startup_clip_flags&(1U<<d));
+    bool bypass=!user_stopping && !runtime_taper && stage==0 && (config.startup_clip_flags&(1U<<d));
     if(stage!=last_stage){ring_count=ring_at=current_sum=0;last_stage=stage;}
     if(raw>4095 || (raw>=4090 && !bypass)) {
         motion_current.state=MOTOR_CURRENT_CLIPPED;trip(MOTOR_FAULT_SENSE,now);
@@ -395,8 +430,12 @@ void Motor_CurrentSample(uint16_t raw,bool energized)
                    (d?config.lower_current_da:config.raise_current_da)*100U;
     /* Four freshly acquired samples (~1ms), no old40ms overload delay.
        Unlimited is legal only during timed Point1; clipping is independent. */
-    if(supervised && ring_count==4 && limit && motion_current.milliamps>limit)
-        trip(MOTOR_FAULT_CURRENT,now);
+    if(supervised && ring_count==4 && limit && motion_current.milliamps>limit) {
+        if(runtime_taper) {
+            if(MotorIO_CurrentRampStart()){cutoff_at=now;cutoff_ms=1;}
+            else MotorIO_Off(); /* Retain original runtime fault. */
+        } else trip(MOTOR_FAULT_CURRENT,now);
+    }
     MotorIO_Unlock(key);
 }
 
@@ -581,7 +620,7 @@ static void supervise_tick(uint32_t now)
     if ((uint32_t)(now - service_at) >= MOTOR_COMMAND_LEASE_MS) {
         trip(MOTOR_FAULT_TIMEOUT, now); return;
     }
-    if ((state == MOTOR_RAISING || state == MOTOR_LOWERING) && applied_duty &&
+    if ((state == MOTOR_RAISING || state == MOTOR_LOWERING || state == MOTOR_STOPPING) && applied_duty &&
         (uint32_t)(now - current_at) >= MOTOR_CURRENT_STALE_MS) {
         trip(MOTOR_FAULT_SENSE, now); return;
     }

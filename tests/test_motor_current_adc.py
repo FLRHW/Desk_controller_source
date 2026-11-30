@@ -21,10 +21,10 @@ static unsigned last_duty=50,lock;
 #define MOTOR_CURRENT_SAMPLE_US 250U
 #define MOTOR_PWM_COUNTS 10000U
 static volatile unsigned cutoff_steps;
-static unsigned cutoff_counts;
+static unsigned cutoff_counts,cutoff_total;
+bool MotorIO_StopRampStart(unsigned ms);
 #define TIM2 TIM6
 #define LL_TIM_CHANNEL_CH1 1
-static void LL_TIM_OC_DisablePreload(void*t,unsigned c){}
 static void LL_TIM_OC_SetCompareCH1(void*t,unsigned c){}
 static unsigned Motor_Limits(void){return 0;}
 static void MotorIO_Off(void);
