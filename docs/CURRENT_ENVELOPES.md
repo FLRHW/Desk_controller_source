@@ -1,8 +1,9 @@
 # Stepped current envelopes and commissioning
 
-Implementation source: `e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`, branch `driver`.
-Implemented, all37 host suites pass, actual ARM build/link fits. New acquisition,
-envelopes and development exceptions have not yet been hardware-validated.
+Implementation source: `47862bd19cc8baba0315f6f6de82d7af2ca22b27`, branch `driver`.
+Implemented, all39 host suites pass, actual ARM build/link fits. Hardware validation
+is partial: the prior1ms overcurrent stop avoided brick shutdown in the reported
+trial; new50ms user/runtime paths and current accuracy need bench checks.
 
 ## Settings workflow
 
@@ -69,8 +70,8 @@ The commissioning goal is to use sufficient ramp-up and remove the exception.
 - UI current reads the cache and never initiates motion sampling. Acquisition and
   protection continue while LCD/USB/foreground work runs.50ms foreground/command
   lease remains independent.
-- Hard stops disable TIM6 immediately; ordinary overcurrent keeps it active until
-  its1ms taper ends. Any in-flight ADC sample retains its original
+- Hard stops disable TIM6 immediately; bounded stop ramps keep it active until
+  their1ms or50ms taper ends. Any in-flight ADC sample retains its original
   active/off tag. State transitions and protection callbacks are serialized so
   a fault cannot be followed by remaining tick writes that re-enable PWM.
 - Sound still exclusively owns TIM2/ADC during playback and uses its existing
@@ -100,10 +101,10 @@ sparse20ms bursts missed startup, and extend HW-03 beyond shutdown diagnostics.
 Host tests cover all phases/directions, exact boundaries, Unlimited versus clipping,
 expiry, continuing finite limits, tagged final sample, sample freshness/late IRQ/
 overrun, four-sample average, switches, malformed ADC, tick wrap, nested UI Save/
-Cancel/validation and v17/v18 migration. Existing37-suite regression covers motor/
+Cancel/validation and v17/v18 migration. Existing39-suite regression covers motor/
 sound/current/encoder/height/calibration/NVM/USB source configuration and UI.
-Actual ARM13.2.1 build uses59968/63488 FLASH (3520 free),21960/32768 linker RAM
-(10808 free). USB functionality code is retained; enumeration/load is bench work.
+Actual ARM13.2.1 build uses60924/63488 FLASH (2564 free),21968/32768 linker RAM
+(10800 free). USB functionality code is retained; enumeration/load is bench work.
 
 ## Next hardware checks
 
@@ -125,7 +126,7 @@ Actual ARM13.2.1 build uses59968/63488 FLASH (3520 free),21960/32768 linker RAM
 
 ## Latest delivery:620-ohm conversion and1ms overcurrent taper (2026-11-30)
 
-Implementation source `e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`; following documentation commit records it.
+Implementation source `47862bd19cc8baba0315f6f6de82d7af2ca22b27`; following documentation commit records it.
 All37 host regression suites pass; actual ARM13.2.1 -Os/hard-float/nano link:
 FLASH59968/63488 bytes (3520 free), linker RAM21960/32768 (10808 free),
 text59536/data432/bss21528. Delta versus59512/21944 envelope image:+456 FLASH,
@@ -186,3 +187,78 @@ OFF at~1ms, fault latch, Reset and fresh manual/preset retry. Recheck immediate
 hard stops and accepted sounds/current margin. Compare brick shutdown/rail bump
 with previous captures. Input diagnostic pulse protection (HW-03) and the brick's
 actual shutdown mechanism (FW-11) remain unresolved hardware concerns.
+
+
+## Latest delivery:50ms user and maximum-runtime stops (2026-11-30)
+
+Implementation source `47862bd19cc8baba0315f6f6de82d7af2ca22b27`; the following documentation commit records it.
+All39 host regression suites pass. Actual ARM13.2.1 -Os/hard-float/nano link:
+FLASH60924/63488 bytes (2564 free), linker RAM21968/32768 (10800 free),
+text60492/data432/bss21536. Delta versus59968/21960 image:+956 FLASH,+8 RAM.
+No hardware programmed/CI run. New50ms paths are **implemented/offline-tested/
+ARM-linked; hardware validation pending**. Earlier user's no-brick-trip result
+applies to the previous1ms overcurrent delivery, not new50ms release/runtime tests.
+
+Raise/Lower release, dragging off the control/losing valid coordinates, and preset
+raw "touch to stop" now request a fixed50ms linear PWM taper. Same jog controls in
+Motor Test and height teaching use it too.200 TIM6 updates at250us: compare follows
+D_start*(200-n)/200 then physical OFF at nominal50ms, subject to IRQ latency and
+hard overrides. PWM preload remains enabled, intermediate changes latch at next
+15kHz cycle (<=66.7us); direction held until OFF. Minimum-PWM floor does not apply.
+This is linear commanded PWM, not a guaranteed linear speed/current trajectory.
+User deliberately requested a controlled stop instead of instantaneous release;
+encoder counts during the tail remain in final height and stopped checkpoints.
+
+User additionally requested maximum-runtime expiry use50ms: RUN TIME latches at
+expiry and immediately blocks commands, but tapers output rather than instantly
+cutting it. Runtime still applies to automatic presets only, with the existing
+configured-span proportional budget/ramp/startup allowances. The50ms stop tail
+follows that budget; physical/height/target guards can end it earlier.
+
+MOTOR_STOPPING is a non-persisted state for normal user stops. Repeated release/
+stop polling cannot restart/extend the taper. Movement requests are ignored until
+it finishes; opposite direction retains250ms dead time measured from physical OFF.
+Any pre-existing1ms overcurrent taper stays shorter; user release does not replace
+or truncate it. Ordinary overcurrent remains1ms. Overcurrent detected during a
+50ms user/runtime taper switches to1ms from the CURRENT reduced compare, never
+jumps to pre-stop duty. Runtime-first fault remains latched if escalation occurs.
+
+ADC acquisition/active clipping, current-envelope decisions and encoder tracking
+continue during50ms. Referenced encoder epoch/health, physical switches, configured
+height bounds and original cancelled preset target remain guarded. Hard clipping,
+acquisition failure/staleness/overrun, late timer, bad encoder, emergency and
+command/service faults stop immediately. Startup clipping permission does not
+excuse clipping during any stop taper.2ms sample freshness applies to runtime
+fault tapers too; selected-duration+1tick is a separate completion backstop.
+Normal preset arrivals and height-limit stops retain existing immediate boundary
+stopping after approach deceleration; no travel beyond a target/limit is authorised
+by the new50ms tail. Internal Motor_Stop remains immediate; UI uses Motor_UserStop.
+
+HMI release/drag polling requests stop non-blockingly. Menu/calibration/edit/flash
+transitions wait cooperatively for physical OFF, servicing motor/audio, then
+finalise stopped status before flash can run. Touch cancellation consumes its
+contact even when released before50ms. Motor Test displays STOPPING and decreasing
+PWM. Idle release polling must NOT cancel queued/playing notifications; regression
+caught and corrected that interaction. Sound waveforms/current protection/fault
+shutdowns remain immediate as before. Shared620ohm conversion retained. Settings
+v18/layout/migration and saved values unchanged; no new duration setting.
+
+New test_user_stop_backend.py executes production controller and TIM2/TIM6/ADC
+backend register seams: both directions/all200 steps, repeated stops/new-command
+inhibition, height counts, boundary/target cap, actual-off reversal delay, runtime
+latch/taper,1ms escalation without duty jump, hard overrides, lost-ADC runtime
+abort and tick wrap. test_user_stop_hmi.py runs real HMI with a timed backend seam:
+manual release/drag/invalid contact, preset raw-touch consumption, menu transitions,
+no early hard cleanup and no flash while physical stop is pending. Earlier37
+suites retain coverage; total39 pass. Register seams do not validate rail energy,
+physical deceleration, real IRQ latency or the driver's diagnostic output.
+
+Bench next: pull/Clean/Build/flash exact source; verify CubeIDE image size. Capture
+PWM/CS/rail for manual Raise and Lower release, preset touch cancellation and a
+short configured-runtime expiry. Confirm~50ms PWM decline, zero at end, live/final
+height, new-command/reversal behaviour, latched runtime Reset/retry and no brick
+trip. Recheck1ms overcurrent and immediate hard-stop overrides. The~4V diagnostic
+pulse may remain because off-state diagnostics need not indicate a protection
+fault; a PWM taper is not ADC input protection. HW-03 remains open. Record actual
+results separately from host/ARM evidence; do not claim supply problem universally
+resolved from the prior single1ms trial.

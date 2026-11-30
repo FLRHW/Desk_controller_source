@@ -1,7 +1,7 @@
 # Production motor notifications
 
 Date: 2026-11-30. Branch: `driver`. Implementation source:
-`e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`. Initial integration was b0641214 (delivered a9e2851).
+`47862bd19cc8baba0315f6f6de82d7af2ca22b27`. Initial integration was b0641214 (delivered a9e2851).
 Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
@@ -279,3 +279,15 @@ ordinary-motion overcurrent taper is explicitly excluded from sound: sound fault
 still immediately disable excitation; no waveform alteration, new latched-fault
 bypass or ADC clipping exception. All37 host suites and actual ARM link pass;
 new conversion/stop integration hardware-pending. See SESSION_STATE.md.
+
+
+##50ms user/runtime stop integration (2026-11-30)
+
+Current source `47862bd19cc8baba0315f6f6de82d7af2ca22b27`. Normal user motion release/touch cancellation and
+maximum-runtime stops now taper50ms. Ordinary overcurrent remains1ms; sound faults
+and new-touch cancellation during sound remain immediate. Sound retains exclusive
+TIM2/ADC ownership, accepted two-polarity waveform/tables and620ohm current scaling.
+Idle release polling does not cancel queued/playing notifications. UI stopped
+transitions service/wait for audio cleanup and ordinary stop completion before
+flash. All39 suites (including real HMI sound routing) and ARM link pass; new50ms
+integration needs hardware checks. See SESSION_STATE.md for exact boundaries.
