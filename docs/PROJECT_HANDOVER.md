@@ -8,6 +8,33 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## Hardware validation:1ms taper avoids observed brick shutdown (2026-11-30)
+
+After delivery42c32d7 (source e3a0bade), user reports: "that seems to have resolved
+it, the psu is not shutting down anymore". New capture image(20261130-191321).png:
+500us/div,1MSa/s, CH1 CS1V/div and CH2 supply5V/div, following the same channel
+assignment. Main CS rises then visibly decreases before returning low; rail
+stays near~20V with switching ripple and a small final rise in the displayed
+~6ms window. User observation, rather than that short window alone, establishes
+that the brick remained operating in this trial. This is hardware evidence for
+the combined620ohm-conversion/1ms ordinary-overcurrent taper update on this setup.
+Exact flashed SHA, thresholds/load, repetition count and a PWM trace were not
+supplied; do not claim exact1ms duty timing from CS or separate the effects of
+the two firmware changes. PWM versus actual winding-current decay differ.
+
+Mark FW-13 as initial hardware-validated for the reported no-brick-trip outcome;
+retain37-suite/ARM evidence for implementation timing/safety. Underlying brick
+OCP/OVP/internal mechanism remains unidentified; result is consistent with the
+stop/load-removal-transient hypothesis, not proof of regeneration specifically.
+FW-11 is mitigated in the reported trial; repeat across Raise/Lower, loads/speeds
+and fault-reset/retry before calling it universally resolved. Resistor conversion
+now matches the fitted620ohm nominally; no independent current-accuracy calibration
+was provided. The separate~4V CS rectangular pulse remains present after the
+main waveform, consistent with earlier diagnostic signalling; ADC-pin protection
+HW-03 is still open. No more firmware changes or test/build/CI rerun for this
+hardware-result documentation update.
+
+
 ## Latest delivery:620-ohm conversion and1ms overcurrent taper (2026-11-30)
 
 Implementation source `e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`; following documentation commit records it.
