@@ -111,7 +111,8 @@ Ordinary motion uses independent TIM6-paced250us ADC sampling and4-sample rollin
 average current cutoff, independent of foreground/LCD service. Raise/Lower each
 have3 constant ceilings and user-defined absolute T1/T2 (0..5000ms); Point3 is the
 old steady current setting. Startup exclusions and20ms burst sampling are removed.
-No40ms ordinary overload delay: an over-limit four-sample average stops/latches.
+No40ms ordinary overload delay: an over-limit four-sample average latches a fault
+and starts a fixed1ms four-step PWM taper; other hard stops remain immediate.
 Per-sample clipping remains immediate unless Point1 STARTUP CLIP explicitly allows
 it. Point1 current0=Unlimited is separate from clipping permission; neither affects
 sound or other protections. Exceptions require T1>0 and end at T1. Missing conversion,
@@ -125,7 +126,7 @@ investigation. Healthy fresh ADC/encoder checks are required; clock/emergency an
 persistent sensor failures refuse reset. Reset leaves PWM off and consumes the
 contact through release; only a fresh movement press can run. Command timeout
 also recovers on real release/new press. No count/reference is silently zeroed.
-Current sensing still uses nominal K=1540, VDDA=3.3 V and 820-ohm R11; validate
+Current sensing still uses nominal K=1540, VDDA=3.3 V and fitted620-ohm R11; validate
 actual current first. The VNH7070AS sense ratio varies, particularly at low current,
 and the sense table covers 7–18 V whereas the board rail is labelled S19V5. A
 failed sensor stuck at a plausible zero is not detected by software freshness.
@@ -447,3 +448,68 @@ full-travel time for duty/load/decel and check shorter-preset budgets on bench.
 
 Latest envelope/acquisition build: source `c01e7fc5470ba708df5c58da044a66a104df549d`,35 host suites and real ARM
 link pass; hardware validation pending. See docs/SESSION_STATE.md.
+
+
+## Latest delivery:620-ohm conversion and1ms overcurrent taper (2026-11-30)
+
+Implementation source `e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`; following documentation commit records it.
+All37 host regression suites pass; actual ARM13.2.1 -Os/hard-float/nano link:
+FLASH59968/63488 bytes (3520 free), linker RAM21960/32768 (10808 free),
+text59536/data432/bss21528. Delta versus59512/21944 envelope image:+456 FLASH,
++16 RAM. Linker RAM includes heap/stack reservation; peak stack/IRQ latency still
+requires measurement. No hardware programmed or CI run. **Implemented/offline-
+tested/ARM-linked; new conversion and taper remain hardware-validation pending.**
+
+Shared MOTOR_CURRENT_SENSE_OHMS now620, matching the fitted burden resistor.
+Normal-motion/display and native-rate sound protection use the same correction;
+nominal mA=round(raw*3300*1540/(4095*620)),raw1000 ->2002mA. Current ceilings
+remain labelled amps, sound cap3A is now nominally3A on this board. Existing saved
+values/version18/layout are unchanged; limits now act at~75.6% of the physical
+current they permitted with the erroneous820-ohm conversion. Melody waveform,
+frequencies, durations and duty values are unchanged; recheck sound current margin.
+Sense-ratio accuracy and diagnostic-voltage input protection remain separate work.
+
+On the FIRST ordinary-motion OVERCURRENT trip, latch the fault immediately and
+reject new commands. Instead of immediate GPIO off, retain direction and use TIM6
+to write decreasing PWM compares at250us intervals:75%,50%,25%,0% of the applied
+starting duty. Example95% ->71.25% ->47.5% ->23.75% ->OFF. PWM compare preload
+remains enabled: intermediate steps latch at the next15kHz period boundary
+(<=66.7us after the scheduled write); no asynchronous mid-cycle compare glitch.
+Final OFF forces PWM/INA/INB low at nominal1ms after trip, subject to IRQ latency.
+This is a four-step linear PWM taper, not closed-loop linear motor-current decay,
+active electrical braking or an adjustable menu setting. Minimum-PWM floor does
+not apply; taper must reach zero. Do not claim it has fixed the brick shutdown.
+
+ADC acquisition continues during the taper. Any active clipping/malformed sample,
+ADC overrun/missing acquisition, timer IRQ>=50us late, asserted physical limit,
+explicit Stop/release or emergency cuts output immediately. Startup clipping
+permission does not excuse clipping while tapering a fault. SysTick forces OFF
+if the ramp IRQ does not finish within2 tick milliseconds (a failure backstop,
+not the normal duration). First OVERCURRENT latch remains for diagnostic/reset;
+hard abort of the taper does not silently clear it. Sound overcurrent/clipping
+and other fault types keep their immediate shutdown; no audio excitation through
+latched faults is introduced.
+
+Preset cleanup waits for the backend taper to finish rather than issuing its own
+immediate Stop early. Held-button fault polling likewise does not truncate it;
+actual release/Stop retains priority. Direction/applied-drive status stays visible
+until physical OFF, preventing a premature stopped checkpoint. Later movement
+requires healthy3s held Reset and a fresh command. TIM2 preload and TIM6/ADC restart
+are checked by full controller/backend tests after repeated clipping/current faults.
+
+New test_overcurrent_cutoff.py checks all four compare writes, retained direction,
+ADC samples during taper, no command resurrection, preset wait,620-ohm numerical
+scaling, post-reset restart, and immediate stop/release/emergency/limit/clip/error/
+watchdog/overrun overrides. Earlier37-suite regression includes sound ownership,
+clipping classification, calibration/height persistence, envelope boundaries,
+settings migration and UI. Register seams do not model physical rail regeneration
+or Dell brick protection.
+
+Bench next: pull/Clean/Build/flash exact source; verify own CubeIDE image fits.
+Recheck displayed current against an independent measurement; review saved limits
+before exercising startup. Capture rail/CS/PWM at high actual sample rate through
+an intentional low-risk OVERCURRENT cutoff: confirm decreasing PWM followed by
+OFF at~1ms, fault latch, Reset and fresh manual/preset retry. Recheck immediate
+hard stops and accepted sounds/current margin. Compare brick shutdown/rail bump
+with previous captures. Input diagnostic pulse protection (HW-03) and the brick's
+actual shutdown mechanism (FW-11) remain unresolved hardware concerns.

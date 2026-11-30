@@ -1,7 +1,7 @@
 # Production motor notifications
 
-Date: 2026-11-29. Branch: `driver`. Implementation source:
-`c01e7fc5470ba708df5c58da044a66a104df549d`. Initial integration was b0641214 (delivered a9e2851).
+Date: 2026-11-30. Branch: `driver`. Implementation source:
+`e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`. Initial integration was b0641214 (delivered a9e2851).
 Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
@@ -268,3 +268,14 @@ sound tables, native sample chain, active/off classification, current threshold/
 including an explicit motion-exception-versus-sound active-clipping test, pass;
 ARM59512 FLASH/21944 RAM. User previously confirmed production sounds work; new
 motion/sound handoff must be checked again on hardware. See CURRENT_ENVELOPES.md.
+
+
+## Shared620-ohm conversion / ordinary-current taper update (2026-11-30)
+
+Source `e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`. Shared sense conversion now matches fitted620ohm, including
+sound's min(saved Raise,Lower,3A) threshold. Accepted waveform/frequency/duty/timing
+are unchanged. Recheck physical sound current margin after correction. The new1ms
+ordinary-motion overcurrent taper is explicitly excluded from sound: sound faults
+still immediately disable excitation; no waveform alteration, new latched-fault
+bypass or ADC clipping exception. All37 host suites and actual ARM link pass;
+new conversion/stop integration hardware-pending. See SESSION_STATE.md.

@@ -2,11 +2,76 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `c01e7fc5470ba708df5c58da044a66a104df549d` (2026-11-29).
+Implementation source: `e3a0bade62fd9b0105cb824bcc8efa8e6c08f855` (2026-11-30).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
+
+## Latest delivery:620-ohm conversion and1ms overcurrent taper (2026-11-30)
+
+Implementation source `e3a0bade62fd9b0105cb824bcc8efa8e6c08f855`; following documentation commit records it.
+All37 host regression suites pass; actual ARM13.2.1 -Os/hard-float/nano link:
+FLASH59968/63488 bytes (3520 free), linker RAM21960/32768 (10808 free),
+text59536/data432/bss21528. Delta versus59512/21944 envelope image:+456 FLASH,
++16 RAM. Linker RAM includes heap/stack reservation; peak stack/IRQ latency still
+requires measurement. No hardware programmed or CI run. **Implemented/offline-
+tested/ARM-linked; new conversion and taper remain hardware-validation pending.**
+
+Shared MOTOR_CURRENT_SENSE_OHMS now620, matching the fitted burden resistor.
+Normal-motion/display and native-rate sound protection use the same correction;
+nominal mA=round(raw*3300*1540/(4095*620)),raw1000 ->2002mA. Current ceilings
+remain labelled amps, sound cap3A is now nominally3A on this board. Existing saved
+values/version18/layout are unchanged; limits now act at~75.6% of the physical
+current they permitted with the erroneous820-ohm conversion. Melody waveform,
+frequencies, durations and duty values are unchanged; recheck sound current margin.
+Sense-ratio accuracy and diagnostic-voltage input protection remain separate work.
+
+On the FIRST ordinary-motion OVERCURRENT trip, latch the fault immediately and
+reject new commands. Instead of immediate GPIO off, retain direction and use TIM6
+to write decreasing PWM compares at250us intervals:75%,50%,25%,0% of the applied
+starting duty. Example95% ->71.25% ->47.5% ->23.75% ->OFF. PWM compare preload
+remains enabled: intermediate steps latch at the next15kHz period boundary
+(<=66.7us after the scheduled write); no asynchronous mid-cycle compare glitch.
+Final OFF forces PWM/INA/INB low at nominal1ms after trip, subject to IRQ latency.
+This is a four-step linear PWM taper, not closed-loop linear motor-current decay,
+active electrical braking or an adjustable menu setting. Minimum-PWM floor does
+not apply; taper must reach zero. Do not claim it has fixed the brick shutdown.
+
+ADC acquisition continues during the taper. Any active clipping/malformed sample,
+ADC overrun/missing acquisition, timer IRQ>=50us late, asserted physical limit,
+explicit Stop/release or emergency cuts output immediately. Startup clipping
+permission does not excuse clipping while tapering a fault. SysTick forces OFF
+if the ramp IRQ does not finish within2 tick milliseconds (a failure backstop,
+not the normal duration). First OVERCURRENT latch remains for diagnostic/reset;
+hard abort of the taper does not silently clear it. Sound overcurrent/clipping
+and other fault types keep their immediate shutdown; no audio excitation through
+latched faults is introduced.
+
+Preset cleanup waits for the backend taper to finish rather than issuing its own
+immediate Stop early. Held-button fault polling likewise does not truncate it;
+actual release/Stop retains priority. Direction/applied-drive status stays visible
+until physical OFF, preventing a premature stopped checkpoint. Later movement
+requires healthy3s held Reset and a fresh command. TIM2 preload and TIM6/ADC restart
+are checked by full controller/backend tests after repeated clipping/current faults.
+
+New test_overcurrent_cutoff.py checks all four compare writes, retained direction,
+ADC samples during taper, no command resurrection, preset wait,620-ohm numerical
+scaling, post-reset restart, and immediate stop/release/emergency/limit/clip/error/
+watchdog/overrun overrides. Earlier37-suite regression includes sound ownership,
+clipping classification, calibration/height persistence, envelope boundaries,
+settings migration and UI. Register seams do not model physical rail regeneration
+or Dell brick protection.
+
+Bench next: pull/Clean/Build/flash exact source; verify own CubeIDE image fits.
+Recheck displayed current against an independent measurement; review saved limits
+before exercising startup. Capture rail/CS/PWM at high actual sample rate through
+an intentional low-risk OVERCURRENT cutoff: confirm decreasing PWM followed by
+OFF at~1ms, fault latch, Reset and fresh manual/preset retry. Recheck immediate
+hard stops and accepted sounds/current margin. Compare brick shutdown/rail bump
+with previous captures. Input diagnostic pulse protection (HW-03) and the brick's
+actual shutdown mechanism (FW-11) remain unresolved hardware concerns.
+
 
 ## Architecture
 
@@ -19,16 +84,18 @@ historical decisions; BACKLOG.md tracks pending firmware and hardware work.
   high/50 ns low by eye, not a precision timing verification.
 - TIM2 CH1/PA15: ordinary15-kHz active-high PWM, ARR9999 at150 MHz; exclusively
   borrowed for notifications and restored at handoff (see SOUND_INTEGRATION.md). PB5/PB4: VNH7070
-  INa/INb; PA1 SEL0 follows the physically active high-side sense leg. Stops
-  force PWM and direction inputs low (all-off, not active braking).
+  INa/INb; PA1 SEL0 follows the physically active high-side sense leg. Hard stops
+  force PWM and direction inputs low; ordinary overcurrent first tapers PWM for1ms
+  (all-off at the end, not active braking).
 - TIM4/PB6/PB7 counts quadrature x4. SysTick 1 ms extends counts and supervises
   motor outputs. Motor/encoder/ADC use LL backends, existing HAL tick/flash.
-- PA0/ADC1_IN1 senses CS through R10 2.2-kohm series, R11 820-ohm burden/filter.
+- PA0/ADC1_IN1 senses CS through R10 2.2-kohm series, R11 fitted620-ohm burden/filter (original820ohm replaced by user).
   ADC: single-ended calibrated 12-bit, asynchronous 15 MHz, 247.5-cycle sampling,
-  normal motion averages32 fresh software-triggered samples with a2-ms total
-  bound (~0.55 ms conversion time plus software). Sound uses native EOC IRQ
-  chaining with atomic acquisition-start tags, active clipping/off-clip counters.
-  Single mode/ADC IRQ2/TIM2 IRQ1 are mirrored in Touch.ioc. Interrupts remain enabled.
+  normal motion uses TIM6-paced250us software triggers, four-sample rolling average;
+  sound uses native EOC IRQ chaining. Atomic acquisition-start tags distinguish
+  active clipping and off-state diagnostics. Single mode/ADC+TIM6 IRQ2/TIM2 IRQ1
+  mirror Touch.ioc. Short critical sections serialize state transitions; neither
+  UI drawing nor foreground sampling determines ordinary conversion cadence.
 - `motor_control.c`: state machine, ramps, referenced position and protection.
   `motor_io.c`: GPIO/TIM2/ADC. `encoder.c`/`encoder_io.c`: acquisition/conversion.
   `hmi.c`: touch UI, drafts, teaching and stopped checkpoints. `device_settings.c`:
@@ -100,7 +167,7 @@ outputs. No cached-touch blind keepalive or automatic fault retry.
 Ramp up time: 0–5 s in 0.1-s steps, default/migration 0 (disabled). User explicitly
 selected starting from zero. Every actual start after setup, including manual,
 preset, diagnostics/teaching jogs and reversal, ramps linearly in whole-percent
-PWM from zero to logical direction cruise duty. Release/fault stops immediately.
+PWM from zero to logical direction cruise duty. Release/hard faults stop immediately; ordinary overcurrent uses the fixed1ms taper.
 Minimum PWM is an approach-only floor; it does not jump-start this zero-based
 ramp. Duty is not measured/regulated speed; low PWM can fail to move a motor.
 
@@ -139,13 +206,13 @@ I1 until T1, I2 until T2, then steady I3. Absolute elapsed times0..5000ms,T1<=T2
 finite0.1..5A limits. Only Point1 allows0=Unlimited and an independent development
 clipping exception; both require positive T1 and expire at its boundary. Never
 apply these exceptions to sound. Timer-paced250us tagged ADC acquisition feeds
-four-sample rolling-average cutoff (~1ms), without old10ms exclusion/20ms bursts
+four-sample rolling-average decision (~1ms) followed by1ms PWM taper for ordinary overcurrent, without old10ms exclusion/20ms bursts
 or40ms normal-motion overload delay. Individual clipping trips unless explicitly
 permitted at Point1; acquisitions/overruns/staleness, stops, switches and other
 protections remain enforced. Electrical ADC overvoltage is not made safe by an
 exception. See CURRENT_ENVELOPES.md and latest delivery below.
 
-Nominal current(mA)=round(raw*3300*1540/(4095*820)); K = 1540, VDDA3.3V and R11=820ohm
+Nominal current(mA)=round(raw*3300*1540/(4095*620)); K = 1540, VDDA3.3V and fitted R11=620ohm
 require independent validation. K varies especially at low current; ST sense
 specifications cover 7–18 V but board rail is labelled S19V5. PWM winding current
 is not supply-input current. Plausible stuck-zero sensing is not detected. Default
@@ -325,11 +392,11 @@ Built/linked complete target firmware with Arm GNU Toolchain 13.2.Rel1/13.2.1,
 Cortex-M4/hard-float, Debug source set, -Os, function/data sections, linker garbage
 collection, nano/newlib and the actual62-KB linker region. No hardware flashed.
 
-- FLASH59512/63488 bytes:3976 free (93.74% used); text59080 + data432.
-  Envelopes/acquisition add1776 versus57736-byte endpoint-sound build.
+- FLASH59968/63488 bytes:3520 free (94.46% used); text59536 + data432.
+ 620-ohm conversion/taper add456 versus59512-byte envelope build.
   Printable-ASCII font saves7388 vs the prior61180-byte image; USB unchanged.
-- Linker RAM21944/32768 bytes:10824 free; data432+bss21512, including linker
-  heap/stack reserve. Delta72 vs endpoint-sound allocation21872.
+- Linker RAM21960/32768 bytes:10808 free; data432+bss21528, including linker
+  heap/stack reserve. Delta16 vs envelope allocation21944.
 - Time travel read-only table 32 bytes/function stack frame 48 bytes; no new per-star
   static RAM/framebuffer. Caller/interrupt stack depth is not this isolated frame.
 - `docs/ARM_BUILD_REPORT.json` records compiler, memory, per-source hashes, linker
