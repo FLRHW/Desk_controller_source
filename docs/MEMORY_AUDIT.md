@@ -14,8 +14,11 @@ Direct-tile checkpoint used53476 FLASH (10012 free); unit/value-layout checkpoin
 used53700 FLASH (9788 free); editor/Results/wake checkpoint used53728 FLASH
 (9760 free). Initial production sound integration used56924 FLASH/21864 RAM. Sound status
 checkpoint used57804 FLASH. Endpoint policy used57736 FLASH/21872 linker RAM. Envelope/acquisition
-checkpoint used59512 FLASH/21944 RAM. 620ohm/taper checkpoint used59968 FLASH/21960 RAM. Current50ms user/runtime
-stop build uses60924 FLASH (2564 free),21968 linker RAM (10800 free); these
+checkpoint used59512 FLASH/21944 RAM. 620ohm/taper checkpoint used59968 FLASH/21960 RAM. Previous50ms user/runtime
+stop build used60924 FLASH (2564 free),21968 linker RAM (10800 free). Latest Sounds
+toggle build f21dc660 uses59936 FLASH (3552 free),21904 RAM (10864 free):988 FLASH/64 RAM
+saved net. Counter collection removal alone saves296 FLASH/64 RAM versus the same
+source with host diagnostic instrumentation enabled. These
 historical audit tables remain unchanged.
 See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 

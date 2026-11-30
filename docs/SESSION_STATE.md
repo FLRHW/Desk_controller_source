@@ -1,12 +1,51 @@
 # Current session state
 
 Date: 2026-11-30. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `47862bd19cc8baba0315f6f6de82d7af2ca22b27`.
+Implementation source commit: `f21dc66090190054a99dd3c0d137ea6d6110998a`.
 A following documentation commit records this source; `git log -1` gives branch
 tip. Earlier04d5cab recorded hardware-confirmed production sounds. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery:50ms user and maximum-runtime stops (2026-11-30)
+## Latest delivery: persistent Sounds toggle (2026-11-30)
+
+Implementation source `f21dc66090190054a99dd3c0d137ea6d6110998a`; a following documentation commit records it.
+UI -> Sounds is now an ON/OFF tile: each tap toggles the settings draft in place,
+sets the unsaved asterisk, and opens no child page. Save applies/persists it;
+root Cancel discards it. OFF suppresses all four notification events (including
+Save itself); saving ON restores the normal Save confirmation. Existing latched
+fault restrictions remain. No waveform, current supervision, timer ownership,
+encoder, stop taper, USB or ordinary motion behavior was changed.
+
+The Event/Result/Done/Clips/Notes page and production counter/status collection
+are removed. `MOTOR_SOUND_DIAGNOSTICS` is an explicit host-test instrumentation
+option only, absent from normal firmware; it retains regression observability
+without production RAM/counter writes. Per-conversion drive-state classification,
+active clipping checks, shutdown conversion drain and safety gates remain active.
+
+Settings v19 reuses byte47 (formerly decel_reserved) as sound_muted:0=ON,1=OFF.
+DeviceSettings stays80 bytes; records stay144 bytes, CRC128/commit136,13 slots.
+Versions1..18 migrate to sound ON without changing other settings/calibration.
+Old firmware cannot read v19 records; downgrade is not a supported persistence path.
+
+All40 host regression suites pass, including production-without-diagnostics mute
+coverage, actual HMI toggle/Cancel/Save/reboot, disabled invalid-value silence,
+re-enable confirmation, active cancellation/drain, v18 migration and motion while
+muted. Actual ARM13.2.1 -Os/hard-float/nano link: FLASH59936/63488 bytes (3552 free),
+RAM21904/32768 (10864 free); text59504/data432/bss21472. Net saving versus previous
+60924/21968 image:988 FLASH and64 RAM. Same source with diagnostic instrumentation
+linked uses60232 FLASH/21968 RAM: removing collection alone saves296 FLASH/64 RAM.
+No sound_stats/ReadStatus/status-page symbols exist in production ELF.
+
+New toggle/migration is **implemented/offline-tested/ARM-linked; hardware pending**.
+Earlier production sounds remain user-confirmed audible; that does not validate
+the new toggle. No board programmed or CI run. Bench next: toggle OFF + Save,
+confirm invalid/target/save silence after reboot; toggle ON + Save and confirm
+notifications return. New50ms stop paths from the preceding delivery still await
+hardware validation. User requested no repeated ADC-voltage protection reminders;
+retain the engineering record in repository documents without repeating it in
+routine progress/final replies.
+
+## Previous delivery:50ms user and maximum-runtime stops (2026-11-30)
 
 Implementation source `47862bd19cc8baba0315f6f6de82d7af2ca22b27`; the following documentation commit records it.
 All39 host regression suites pass. Actual ARM13.2.1 -Os/hard-float/nano link:
