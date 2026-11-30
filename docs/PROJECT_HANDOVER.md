@@ -863,3 +863,35 @@ restores motion. Keep hardware rail-transient/ADC protection work open; finite
 software overcurrent stopping worked in this reported run but the supply/stop
 interaction is not hardware-validated as safe. Production source remains c01e7fc5;
 documentation-only update, no firmware/test/build/CI rerun.
+
+## Hardware clarification:620-ohm sense resistor and slow rail collapse (2026-11-30)
+
+User has physically replaced the820-ohm current-sense resistor with620ohm to reduce
+analog CS voltage reaching the ADC. This change was already in place for the latest
+two-channel capture. Driver fault/diagnostic-voltage protection is explicitly
+separate and deferred; changing the sense load does not establish safe diagnostic
+voltage at PA0. No hardware repository/schematic change has been made here.
+
+CORRECTION to the preceding capture estimates: nominal I=Vcs*1540/620, so2.5V is
+~6.21A, not4.7A. The3.3V nominal full-scale current becomes~8.20A. These remain
+sense-ratio estimates, not calibrated current measurements. Firmware source still
+has MOTOR_CURRENT_SENSE_OHMS=820; it therefore reports620/820=75.61% of nominal
+actual current (24.39% low). A programmed ceiling can correspond to820/620=1.3226
+ times its labelled current:5A setting~6.61A actual, and sound's3A nominal cap~3.97A.
+Both motion envelopes and sound conversion share this constant. FW-12 tracks the
+required conversion update and regression/ARM evidence; it is NOT yet implemented.
+Avoid claiming existing displayed currents/ceilings are accurate for the modified
+board. Accepted melody waveform duties are unchanged, but measured-current margin
+must be rechecked with the corrected conversion.
+
+User also confirms CH2 is collapsing slowly, not flat indefinitely; the short
+2ms/div frame hides the decay. Thus absence of a visible steep drop does not mean
+the brick remains enabled: output/board capacitance may hold the rail after its
+power stage turns off. Exact shutdown timing/protection mode still needs evidence.
+User is confident PSU overcurrent is not the cause because the same brick sustained
+worse loading before faster firmware cutoff. This is useful comparative hardware
+evidence, not a measured OVP/OCP status. Abrupt load-removal overshoot/returned
+energy remain the stronger investigative candidates; neither mechanism is proven.
+Capture the complete slow decay/recovery and the stop-time voltage rise separately
+if needed. Preserve immediate protection stops; no firmware stop delay or diagnostic
+clipping bypass was introduced. Documentation-only update; no test/build/CI rerun.
