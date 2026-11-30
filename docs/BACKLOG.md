@@ -1,6 +1,6 @@
 # Project backlog
 
-Updated: 2026-11-29. Firmware: FLRHW/Touch (`driver`). Hardware:
+Updated: 2026-11-30. Firmware: FLRHW/Touch (`driver`). Hardware:
 FLRHW/Desk_controller. Statuses distinguish implemented/offline-tested work from pending requests;
 new features are not hardware-validated unless explicitly recorded. IDs are references, not priorities; no implementation order
 has been agreed. Keep this list and the handover documents current as work advances.
@@ -55,6 +55,8 @@ has been agreed. Keep this list and the handover documents current as work advan
 | UI-34 | Firmware / screensaver wake | Restore Calibration Results after screensaver | Hardware report: saver runs while Results is open; wake touch leaves an apparently frozen saver frame. Old source drew Results once before its input loop and ignored wake invalidation. Implemented wake redraw in Results and height-calibration intro, consuming wake contact without invalid-touch blink or draft/navigation loss. Repeated two-cycle wake tests in both screens/all savers/both themes pass, with no accidental Back/Next or flash writes. | Implemented /30 host suites + ARM-linked; hardware pending |
 | UI-35 | Firmware / sound diagnostics | Explain silent notifications | Original M1=Min silence was explained by the former software-height gate; user superseded that gate in FW-10. The reason/counter diagnostic remains. UI/Sounds now shows last Event/Result and cumulative Done/Clips/Notes. HMI tests reproduce both boundary cases and successful interior playback/status wake; protection unchanged. Exact flashed SHA not supplied; audible production playback/new status still hardware-pending. | Implemented /33 suites + ARM-linked; hardware pending |
 | FW-10 | Firmware / sound eligibility | Allow notifications at operating Min/Max | User reports accepted motifs do not move the motor and Min is conservative. Remove software-height audio suppression; retain actual physical switch/current/ADC/encoder/fault/ownership gates. Normal outward travel/deceleration/limits unchanged. HMI confirms Invalid/Target DONE at M1=Min; scheduler checks both endpoints and blocked outward travel. | Implemented /33 suites + ARM-linked; hardware pending |
+
+| FW-11 | Firmware/hardware investigation | No movement after inrush fault Reset | User: M retry gives NO PROGRESS; manual Raise/Lower also fails. New real-controller/backend register-seam regression passes clipping/current reset/retry. Cause unresolved; waiting post-reset PWM/INA/INB capture to distinguish output restoration from driver/supply inhibit. No production fix yet. | Open / hardware-reported; not reproduced offline |
 
 ## FW-03: two-point height calibration requirements
 

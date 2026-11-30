@@ -772,3 +772,35 @@ high-duty tests or use a ramp that avoids clipping. Confirm first250us sampling,
 physical stops, fresh held reset, ordinary held/preset/reversal/ramp/height/NVM,
 and sounds/USB/LCD under load. Measure timer/ADC IRQ latency and peak stack; host
 seams do not establish real timing. See CURRENT_ENVELOPES.md for menu workflow.
+
+## Open hardware report: no movement after inrush fault Reset (2026-11-30)
+
+On the latest delivery, user reports initial inrush was stopped; after clearing
+that error, a new M1/M2/M3 request did not move and eventually reported NO PROGRESS.
+User additionally confirms manual Raise/Lower also fails after Reset. Exact flashed
+SHA, original fault text (OVERCURRENT versus CURRENT SENSE), envelope/ramp values
+and post-reset PWM/INA/INB captures are not yet supplied. Do not mark this resolved
+or infer a proven MCU versus driver-IC cause.
+
+Inspection found the expected controller stop/reset/start and ADC rearm paths.
+Added test_fault_restart_backend.py, linking production motor_control.c and full
+motor_io.c with instrumented GPIO/TIM2/TIM6/ADC registers. It repeats clipping and
+ordinary overcurrent -> stopped healthy reset -> fresh preset -> actual PWM pin/
+direction/timer/ADC re-enable -> encoder target completion, three cycles per fault.
+The new regression and existing test_fault_reset.py pass. Register seams do not
+model VNH7070AS internal fault latches, analog inputs or physical motor/supply.
+No production firmware changed, ARM rebuild or CI run for this investigation;
+prior source c01e7fc5 and measured59512 FLASH/21944 RAM remain the firmware baseline.
+Prior35-suite results still apply to that source; the added regression was run
+separately, not a claim of a new full36-suite run.
+
+Next decisive measurement requested: after Reset, hold Raise and capture PWM,
+INA and INB. Expected ordinary output is15kHz PWM at configured duty, one IN high
+and the other low (which one depends on saved motor reversal). If absent, trace
+MCU GPIO/timer/state restoration; if present without motion, inspect driver output,
+supply and hardware protection state. ST VNH7070AS Rev5 table9/figures9-10 specify
+opposite input polarities for high-side versus low-side fault unlatching. Existing
+Reset holds PWM/INA/INB low; a low-side-latch hypothesis requires hardware evidence,
+not an unverified claim or an automatic excitation/recovery bypass. Datasheet:
+https://www.st.com/resource/en/datasheet/vnh7070as.pdf . No recovery pulse sequence
+has been added. Preserve current/clipping/stop/encoder protections while diagnosing.

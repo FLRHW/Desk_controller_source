@@ -1,10 +1,43 @@
 # Current session state
 
-Date: 2026-11-29. Repository: FLRHW/Touch. Branch: `driver`.
+Date: 2026-11-30. Repository: FLRHW/Touch. Branch: `driver`.
 Implementation source commit: `c01e7fc5470ba708df5c58da044a66a104df549d`.
 A following documentation commit records this source; `git log -1` gives branch
 tip. Parent04d5cab records hardware-confirmed production sounds. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
+
+## Open hardware report: no movement after inrush fault Reset (2026-11-30)
+
+On the latest delivery, user reports initial inrush was stopped; after clearing
+that error, a new M1/M2/M3 request did not move and eventually reported NO PROGRESS.
+User additionally confirms manual Raise/Lower also fails after Reset. Exact flashed
+SHA, original fault text (OVERCURRENT versus CURRENT SENSE), envelope/ramp values
+and post-reset PWM/INA/INB captures are not yet supplied. Do not mark this resolved
+or infer a proven MCU versus driver-IC cause.
+
+Inspection found the expected controller stop/reset/start and ADC rearm paths.
+Added test_fault_restart_backend.py, linking production motor_control.c and full
+motor_io.c with instrumented GPIO/TIM2/TIM6/ADC registers. It repeats clipping and
+ordinary overcurrent -> stopped healthy reset -> fresh preset -> actual PWM pin/
+direction/timer/ADC re-enable -> encoder target completion, three cycles per fault.
+The new regression and existing test_fault_reset.py pass. Register seams do not
+model VNH7070AS internal fault latches, analog inputs or physical motor/supply.
+No production firmware changed, ARM rebuild or CI run for this investigation;
+prior source c01e7fc5 and measured59512 FLASH/21944 RAM remain the firmware baseline.
+Prior35-suite results still apply to that source; the added regression was run
+separately, not a claim of a new full36-suite run.
+
+Next decisive measurement requested: after Reset, hold Raise and capture PWM,
+INA and INB. Expected ordinary output is15kHz PWM at configured duty, one IN high
+and the other low (which one depends on saved motor reversal). If absent, trace
+MCU GPIO/timer/state restoration; if present without motion, inspect driver output,
+supply and hardware protection state. ST VNH7070AS Rev5 table9/figures9-10 specify
+opposite input polarities for high-side versus low-side fault unlatching. Existing
+Reset holds PWM/INA/INB low; a low-side-latch hypothesis requires hardware evidence,
+not an unverified claim or an automatic excitation/recovery bypass. Datasheet:
+https://www.st.com/resource/en/datasheet/vnh7070as.pdf . No recovery pulse sequence
+has been added. Preserve current/clipping/stop/encoder protections while diagnosing.
+
 
 ## Latest delivery: stepped current envelopes and250-us acquisition (2026-11-29)
 
