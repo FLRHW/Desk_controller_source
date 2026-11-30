@@ -2,26 +2,64 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `f21dc66090190054a99dd3c0d137ea6d6110998a` (2026-11-30).
+Implementation source: `46025bff98064a86f520310bc193ded1c92618fa` (2026-11-30).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
-## Queued for next firmware update (not implemented)
+## Latest delivery: envelope fault evidence, reset feedback and8 A ceiling (2026-11-30)
 
-- Raise configurable current ceilings from5.0 to8.0 A, retaining0.1-A steps,
-  for both Raise/Lower envelope points and steady-state limits. User explicitly
-  requested deferral; current committed firmware still accepts a maximum5.0 A.
-- Hardware/UI report: Diagnostics -> Fault / Reset shows no visual feedback
-  while holding RESET - HOLD 3s. Source confirms fault_menu tracks holding but
-  never draws a pressed highlight. Add the configured Highlights colour while
-  validly held; restore normal appearance on early release/drag-off or invalid
-  contact. Preserve the3-second continuous hold and immediate disappearance on
-  successful reset, without requiring release. Preserve blocked-reset feedback
-  and all fault-reset health gates. Planned refinement only; no firmware changed.
+Implementation source `46025bff98064a86f520310bc193ded1c92618fa`; following documentation commit records it.
+All41 host suites pass. Actual ARM13.2.1 -Os/hard-float/nano image uses60612/63488
+FLASH bytes (2876 free) and21928/32768 linker RAM (10840 free), text60180/data432/
+bss21496. Delta versus Sounds-toggle delivery:+676 FLASH,+24 linker RAM.
+**Implemented/offline-tested/ARM-linked; hardware pending.** No board programmed
+or CI run. Existing hardware observations do not validate these new features.
 
-## Latest delivery: persistent Sounds toggle (2026-11-30)
+- All six current editors (Raise/Lower Points1,2 and steady Point3) now allow
+  finite0.1..8.0 A in0.1-A steps, including parser, appended-digit rejection,
+  validation and hints. Point1's0=Unlimited and timing/clipping policies remain.
+  Default/saved values are unchanged; sound's independent3-A cap remains unchanged.
+  No NVM version/layout change (v19 settings80/record144 bytes);8-A values round-trip.
+- Diagnostics -> Fault / Reset highlights the Reset border using configured
+  Highlights colour while validly held. Release/drag-off/invalid coordinates clear
+  feedback and restart the hold; after3 continuous seconds success removes the
+  button before release. Blocked-reset feedback and all reset health gates stay.
+- Normal-motion current trips capture direction, Point1/2/3, elapsed milliseconds
+  from actual nonzero excitation start, the triggering4-sample mean and selected
+  current ceiling. This is a trip snapshot, not a waveform/peak-current recorder.
+  An individual active ADC clip captures stage/time/limit but displays ADC CLIP,
+  never a fabricated current. A finite-limit current trip whose4-sample window
+  includes permitted clipped samples also displays ADC CLIP rather than a numeric
+  estimate. Acquisition/malformed-data faults do not invent envelope evidence.
+- Snapshot is RAM-only: retained through stop/release, Reset, settings changes
+  and a new movement until the next new/changed fault replaces or clears it;
+  reboot clears it. Readout is locked against ADC/SysTick updates. Ordinary
+  current trips still use1ms taper; current-sense clipping stays immediate.
+  Existing50ms user/runtime stops, current/limit/encoder/audio/USB protections
+  and waveform behavior remain unchanged.
+
+Fault page now uses the actual23-pixel font with26-pixel row pitch. Stage shows
+RAISE/LOWER P1/P2/P3; Elapsed shows ms; I/LIM shows measured/ceiling in A (e.g.
+4.20 /3.50 A), or ADC CLIP /ceiling. After Reset, NO MOTOR FAULT and Last: retain
+that evidence. Reset is a312x56-pixel target below the evidence; Back stays at
+its bottom edge. Worst-case ADC CLIP / UNLIMITED fits the screen width.
+
+New test_fault_detail.py covers both directions/all points, exact threshold
+boundaries/elapsed time, actual mean versus latest sample, clipping and Unlimited,
+Reset retention/new-fault and emergency replacement, tick wrap and8-A decisions.
+Actual HMI tests cover retained numeric and clipped evidence, pressed-colour
+borders/early-release redraw and immediate reset disappearance; real nested
+editors/flash round-trip cover all six8-A fields. All previous motion/current,
+ADC, sound, stop, settings/calibration and UI regression suites remain passing.
+
+Next bench checks: inspect stage/ms/I-LIM after an ordinary overcurrent and ADC
+clip; Reset and reopen to confirm Last evidence; try short/drag-off/3-second
+holds; verify8.0-A edits persist. Verify physical50ms stops separately (still
+pending). Do not infer current calibration accuracy from a calculated snapshot.
+
+## Previous delivery: persistent Sounds toggle (2026-11-30)
 
 Implementation source `f21dc66090190054a99dd3c0d137ea6d6110998a`; a following documentation commit records it.
 UI -> Sounds is now an ON/OFF tile: each tap toggles the settings draft in place,
@@ -357,7 +395,7 @@ twice. Every move captures its budget once. Manual/teaching holds remain exclude
 
 Current protection uses independently configured Raise/Lower stepped envelopes:
 I1 until T1, I2 until T2, then steady I3. Absolute elapsed times0..5000ms,T1<=T2;
-finite0.1..5A limits. Only Point1 allows0=Unlimited and an independent development
+finite0.1..8A limits. Only Point1 allows0=Unlimited and an independent development
 clipping exception; both require positive T1 and expire at its boundary. Never
 apply these exceptions to sound. Timer-paced250us tagged ADC acquisition feeds
 four-sample rolling-average decision (~1ms) followed by1ms PWM taper for ordinary overcurrent, without old10ms exclusion/20ms bursts

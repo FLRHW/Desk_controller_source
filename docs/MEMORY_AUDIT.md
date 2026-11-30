@@ -22,6 +22,12 @@ source with host diagnostic instrumentation enabled. These
 historical audit tables remain unchanged.
 See SESSION_STATE.md and current ARM_BUILD_REPORT.json for implementation evidence.
 
+Latest2026-11-30 source `46025bff98064a86f520310bc193ded1c92618fa` (envelope trip snapshot,
+Reset highlight and8-A ceiling):60612 FLASH (2876 free),21928 RAM (10840 free),
++676 FLASH/+24 RAM versus Sounds-toggle image. Actual ARM link and41 suites pass;
+new UI/evidence still hardware-pending. Historical feature-attribution tables below
+are unchanged; they are not a fresh per-feature attribution of this image.
+
 ## Time travel
 
 Removing only its drawing calls and letting the unused helper be discarded reduces

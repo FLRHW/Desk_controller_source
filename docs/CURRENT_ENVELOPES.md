@@ -1,9 +1,25 @@
 # Stepped current envelopes and commissioning
 
-Implementation source: `47862bd19cc8baba0315f6f6de82d7af2ca22b27`, branch `driver`.
-Implemented, all39 host suites pass, actual ARM build/link fits. Hardware validation
+Implementation source: `46025bff98064a86f520310bc193ded1c92618fa`, branch `driver`.
+Implemented, all41 host suites pass, actual ARM build/link fits. Hardware validation
 is partial: the prior1ms overcurrent stop avoided brick shutdown in the reported
 trial; new50ms user/runtime paths and current accuracy need bench checks.
+
+## Fault evidence (new; hardware pending)
+
+Diagnostics -> Fault / Reset shows the last normal-motion current or ADC-clip
+trip: logical direction/point, elapsed ms since excitation start, and I/LIM
+(measured triggering4-sample mean / configured ceiling, A). An ADC clip (including
+one in an overcurrent window under permitted startup clipping) displays ADC CLIP,
+not a numeric current. Timing/measurement are the controller's actual decision
+inputs, not a separate peak recorder or scope capture. Stage times are ms from
+start, sampled decision time has existing scheduler resolution.
+
+Reset retains evidence and changes Stage to Last; the next newly latched/changed
+fault replaces or clears it, reboot clears it. Other sense/acquisition faults do
+not present a fictional current snapshot. All ceilings/editors now accept8 A;
+existing values/defaults and v19 record layout are unchanged. Actual image60612
+FLASH/21928 RAM,41 suites pass. Production sound cap remains3 A.
 
 ## Settings workflow
 
@@ -19,9 +35,9 @@ Each direction has three point tiles:
 T1 and T2 are **both measured from excitation start**, not consecutive durations.
 For a10ms first stage and40ms second stage, enter T1=10ms and T2=50ms.
 Times0..5000ms,1ms steps; T1<=T2. Equal times skip a stage. Finite current
-ceilings0.1..5.0A,0.1A steps; no interpolation or PWM current regulation. Thresholds
+ceilings0.1..8.0A,0.1A steps; no interpolation or PWM current regulation. Thresholds
 use the existing nominal K1540/R620/VDDA3.3V estimate; verify against measurements.
-A3V CS threshold would nominally mean7.45A, above the retained5A finite editor
+A3V CS threshold would nominally mean7.45A, within the8-A finite editor
 range. Do not equate volts and amps or infer accuracy beyond ADC range.
 
 Field OK changes the draft. Save commits the complete settings; Back returns to
