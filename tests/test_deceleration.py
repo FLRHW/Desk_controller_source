@@ -57,7 +57,7 @@ int main(void){
  assert(!Settings_InputAllowed(SET_DECEL_DISTANCE,"1800"));
  assert(!Settings_InputAllowed(SET_DECEL_DISTANCE,"5.01"));
  defaults.decel_distance_mm=1801;assert(Settings_Error(&defaults));Settings_Default(&defaults);
- defaults.decel_reserved=1;assert(Settings_Error(&defaults));
+ defaults.sound_muted=2;assert(Settings_Error(&defaults));
  assert(Settings_Parse(SET_MIN_PWM,"0",&value)&&value==0);
  assert(Settings_Parse(SET_MIN_PWM,"20",&value)&&value==20);
  assert(Settings_Parse(SET_MIN_PWM,"100",&value)&&value==100);

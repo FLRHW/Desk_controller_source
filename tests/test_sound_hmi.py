@@ -8,16 +8,7 @@ static void tap(unsigned x,unsigned y){events[n++]=(Event){next_at,x,y};next_at+
 static void key(unsigned k){tap(43+(k%4)*78,95+(k/4)*39);}
 static bool point(uint16_t*x,uint16_t*y){for(unsigned i=0;i<n;++i)if(tick>=events[i].at&&tick<events[i].at+90){*x=events[i].x;*y=events[i].y;return true;}return false;}
 static bool pressed(void){uint16_t x,y;return point(&x,&y);}
-static const char *diag_event,*diag_result;static unsigned diag_hits,diag_done,diag_notes;static bool diag_view;
-static void diag(uint16_t x,uint16_t y,const char*s){
- if(x==8&&y==2)diag_view=!strcmp(s,"SOUNDS");
- if(!diag_view||!diag_event)return;
- if(x==107&&y==38)assert(!strcmp(s,diag_event));
- if(x==107&&y==70){assert(!strcmp(s,diag_result));++diag_hits;}
- if(x==107&&y==102)assert(strtoul(s,NULL,10)==diag_done);
- if(x==107&&y==166)assert(strtoul(s,NULL,10)==diag_notes);
-}
-static void reset(unsigned end){diag_event=diag_result=NULL;diag_hits=0;diag_view=false;n=0;next_at=100;end_at=end;starts=restore_count=0;adc_pending=wave=clip_after_stop=stall_timer=false;wave_result=3;adc_mode=1;adc_available=true;simulate=false;current_adc_clipped=false;current_adc_raw=0;physical_limits=0;}
+static void reset(unsigned end){n=0;next_at=100;end_at=end;starts=restore_count=0;adc_pending=wave=clip_after_stop=stall_timer=false;wave_result=3;adc_mode=1;adc_available=true;simulate=false;current_adc_clipped=false;current_adc_raw=0;physical_limits=0;}
 static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=100;boot_hold=menu_test=0;point_override=point;pressed_override=pressed;
  if(setjmp(stop)==0)hmi_main();
  assert(!motor_output&&!wave);
@@ -48,25 +39,36 @@ int main(void){
  }
  /* User-approved policy: notifications at Min=M1; translation limits stay. */
  cfg.min_cm=74;cfg.memory_cm[0]=74;cfg.saved_height_centi_cm=7400;assert(TouchCal_SaveSettings(&cal,&cfg));
- reset(5400);diag_event="Invalid";diag_result="DONE";diag_done=1;diag_notes=2;
- editor();key(7);key(8);key(2);key(11);next_at=3100;key(12);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(40,217);tap(40,217);run();
- assert(diag_hits==1&&starts==2&&!Motor_GetFault()&&status().last_reason==MOTOR_SOUND_DONE);
+ reset(5400);
+ editor();key(7);key(8);key(2);key(11);next_at=3100;key(12);tap(40,217);tap(240,64);tap(40,217);tap(40,217);tap(40,217);run();
+ assert(starts==2&&!Motor_GetFault()&&status().last_reason==MOTOR_SOUND_DONE);
  cfg.saved_height_centi_cm=7500;assert(TouchCal_SaveSettings(&cal,&cfg));
- reset(3500);simulate=true;diag_event="Target";diag_result="DONE";diag_done=1;diag_notes=3;
- tap(40,190);next_at=1400;tap(20,20);tap(240,64);tap(240,140);tap(40,217);tap(40,217);tap(40,217);run();
- assert(diag_hits==1&&starts==3&&!Motor_GetFault()&&status().requested[3]==1&&status().completed[3]==1);
- /* A strictly interior target still plays, then survives status-screen wake. */
+ reset(3500);simulate=true;
+ tap(40,190);next_at=1400;tap(20,20);tap(240,64);tap(40,217);tap(40,217);tap(40,217);run();
+ assert(starts==3&&!Motor_GetFault()&&status().requested[3]==1&&status().completed[3]==1);
+ /* A strictly interior target still plays, then survives menu wake. */
  cfg.memory_cm[0]=75;cfg.saved_height_centi_cm=7600;cfg.saver_seconds=10;assert(TouchCal_SaveSettings(&cal,&cfg));
- reset(15600);simulate=true;diag_event="Target";diag_result="DONE";diag_done=1;diag_notes=3;
- tap(40,190);next_at=1400;tap(20,20);tap(240,64);tap(240,140);next_at=13000;tap(40,217);next_at=14000;tap(40,217);tap(40,217);tap(40,217);run();
- assert(diag_hits==2&&starts==3&&!Motor_GetFault()&&status().completed[3]==1);
+ reset(15600);simulate=true;
+ tap(40,190);next_at=1400;tap(20,20);tap(240,64);next_at=13000;tap(40,217);next_at=14000;tap(40,217);tap(40,217);tap(40,217);run();
+ assert(starts==3&&!Motor_GetFault()&&status().completed[3]==1);
+
+ /* Sound tile is a draft toggle, with ordinary Back/discard and Save semantics. */
+ cfg.saver_seconds=0;cfg.sound_muted=0;assert(TouchCal_SaveSettings(&cal,&cfg));
+ reset(2200);tap(20,20);tap(240,64);tap(240,140);tap(40,217);tap(40,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&!loaded.sound_muted&&!starts);
+ reset(2400);tap(20,20);tap(240,64);tap(240,140);tap(260,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&loaded.sound_muted&&!starts);
+ /* Reboot into OFF, reject invalid preset value silently. */
+ reset(4500);editor();key(7);key(6);key(13);key(11);next_at=3300;key(12);tap(40,217);tap(40,217);run();
+ assert(!starts&&!status().requested[0]&&TouchCal_LoadSettings(&loaded)&&loaded.sound_muted);
+ /* ON + Save restores the normal confirmation melody and persists. */
+ reset(2400);tap(20,20);tap(240,64);tap(240,140);tap(260,217);run();
+ assert(starts==2&&TouchCal_LoadSettings(&loaded)&&!loaded.sound_muted);
  puts("PASS: real HMI invalid/save/target/fault event routing once-only, save failure silence, cancelled vs reached presets, fresh-touch cancellation, stopped-only dirty marker/checkpoint/reference and unsafe latched-fault suppression");
 }
 '''
 if __name__=='__main__':
  source=fixture.replace('int main(void){','int calibration_suite_main(void){')
- source=source.replace('void ILI9341_DrawStringNoDMA(', 'static void diag(uint16_t,uint16_t,const char*);\nvoid ILI9341_DrawStringNoDMA(')
- source=source.replace('    if(label_override)label_override(s);','    diag(x,y,s);if(label_override)label_override(s);')
  source=source.replace('static uint8_t *flash;', 'static bool wave;\nstatic uint8_t *flash;')
  source=source.replace('static bool motor_output;','static bool wave;static unsigned wave_result;\nstatic bool motor_output;')
  source=source.replace('void MotorIO_Off(void){','void MotorIO_Off(void){wave=false;if(wave_result==0)wave_result=3;')
@@ -77,4 +79,4 @@ if __name__=='__main__':
  backend=sound_mock.replace('static bool wave,','static bool ').replace('wave_result=3;','wave_result;')
  extra=extra.replace(',end_at;', ';').replace('static bool simulate;','')
  backend=backend.replace('static bool prepare_sound(void){++prepare_count;assert(!wave&&!motor_output);return can_prepare;}','').replace(',can_prepare=true','').replace('restore_count,prepare_count,starts','restore_count,starts')
- run_test(source+backend+extra)
+ run_test(source+backend+extra, diagnostics=True)

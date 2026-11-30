@@ -11,7 +11,8 @@ static bool pressed(void){uint16_t x,y;return point(&x,&y);}
 static void label(const char *s){
  if(!strcmp(s,"SETTINGS"))++headers;
  if(!strcmp(s,"NOT IMPLEMENTED"))++not_implemented;
- if(!strcmp(s,"Event:"))++sounds_enabled;
+ assert(strcmp(s,"Event:"));
+ if(!strcmp(s,"OFF"))++sounds_enabled;
  if(strchr(s,'*'))++stars;
  assert(strcmp(s,"1/1"));
  if(retry_save&&!strcmp(s,"FLASH SAVE FAILED"))fail_after=-1;
@@ -57,8 +58,8 @@ int main(void){
  reset();motion();tap(150,217);tap(60,64);tap(30,64);number("10");tap(40,217);tap(60,140);tap(30,64);tap(260,217);number("200.00");tap(40,217);tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.min_cm==10&&loaded.counts_per_cm_centi==20000&&loaded.counts_configured);
  /* Failed write retains the draft. Dismiss error and retry Save. */
  reset();envelope(0);number("4.3");tap(260,217);tap(40,217);tap(260,217);retry_save=true;fail_after=3;run();retry_save=false;assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==43&&locked);
- /* Results without calibration and Sounds have honest notices, with no writes. */
- reset();root();tap(240,140);tap(60,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(260,217);run();assert(sounds_enabled>=1);
+ /* Results without calibration remains a notice; Sounds toggles in place. */
+ reset();root();tap(240,140);tap(60,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(260,217);run();assert(sounds_enabled>=1&&TouchCal_LoadSettings(&loaded)&&loaded.sound_muted);
  puts("PASS: real layered tiles/pages, all palettes/themes/savers, nested drafts/cancel/save/retry, direction-specific Point 3 and inert planned features");
 }
 '''

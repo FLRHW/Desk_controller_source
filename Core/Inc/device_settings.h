@@ -31,7 +31,7 @@ typedef struct {
     uint8_t height_reserved[2];
     uint16_t decel_distance_mm; /* 0..1800 mm (0.0..180.0 cm); zero disables. */
     uint8_t min_pwm_pct; /* Approach floor, capped at the direction's cruise duty. */
-    uint8_t decel_reserved;
+    uint8_t sound_muted; /* Zero: notifications ON (legacy/default); one: OFF. */
     uint16_t max_run_seconds; /* Full configured-height-span travel time, 1..3600 s; default 120. */
     uint16_t startup_clip_flags; /* Development exception:bit0 Raise,bit1 Lower; only before T1. */
     uint16_t ramp_up_ds; /* 0..50 tenths of a second, zero disables. */

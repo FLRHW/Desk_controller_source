@@ -101,6 +101,8 @@ typedef enum {
     MOTOR_SOUND_CURRENT_LIMIT, MOTOR_SOUND_TIMING, MOTOR_SOUND_LEASE,
     MOTOR_SOUND_BUSY
 } MotorSoundReason;
+#ifdef MOTOR_SOUND_DIAGNOSTICS
+/* Host regression instrumentation; omitted from production builds. */
 typedef struct {
     uint32_t requested[4], completed[4], suppressed, cancelled, off_clipped, active_samples;
     MotorSoundEvent last_event;
@@ -108,13 +110,14 @@ typedef struct {
     uint32_t notes_started;
     bool busy, driving;
 } MotorSoundStatus;
+void MotorSound_ReadStatus(MotorSoundStatus *status);
+#endif
 void MotorSound_Init(bool (*prepare_height)(void));
 void MotorSound_Notify(MotorSoundEvent event);
 void MotorSound_Service(bool touch_pressed);
 void MotorSound_Cancel(void);
 bool MotorSound_Busy(void);
 bool MotorSound_Driving(void);
-void MotorSound_ReadStatus(MotorSoundStatus *status);
 /* Internal ADC IRQ bridge; each sample retains its trigger-time drive tag. */
 bool MotorSound_Sampling(void);
 void MotorSound_Sample(uint16_t raw, bool acquired_active);

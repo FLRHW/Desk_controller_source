@@ -15,6 +15,17 @@ int main(void){
     assert(s.colour_index==10 && Settings_Colour(10)==0xd6ba);
     s.colour_index=SETTINGS_COLOUR_COUNT;assert(Settings_Error(&s)!=NULL);Settings_Default(&s);
     assert(s.saver_seconds==60 && s.saver_type==0);
+
+    assert(!s.sound_muted);s.sound_muted=2;assert(Settings_Error(&s));s.sound_muted=1;
+    uint16_t sound_raw[3][2];TouchCalibration sound_cal;
+    for(unsigned i=0;i<3;++i)raw_for(0,target[i][0],target[i][1],sound_raw[i]);
+    assert(TouchCal_Build(&sound_cal,sound_raw,target));
+    assert(TouchCal_SaveSettings(&sound_cal,&s)&&TouchCal_LoadSettings(&loaded)&&loaded.sound_muted);
+    /* Same 144-byte record layout: v18's former reserved byte upgrades to ON. */
+    uint32_t v18=18;memcpy(flash+128+4,&v18,4);
+    uint32_t sound_crc=record_crc(flash+128,128);memcpy(flash+128+128,&sound_crc,4);
+    assert(TouchCal_LoadSettings(&loaded)&&!loaded.sound_muted);
+    memset(flash,255,2048);Settings_Default(&s);
     uint32_t value;
     assert(Settings_Parse(SET_SAVER_TIME,"10",&value) && value==10);
     assert(Settings_Parse(SET_SAVER_TIME,"300",&value) && value==300);
@@ -237,12 +248,12 @@ int main(void){
     crc=record_crc(v11,112);memcpy(v11+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v11,128);
     assert(TouchCal_LoadSettings(&loaded)&&loaded.height_saved&&!loaded.height_dirty&&
            loaded.saved_height_centi_cm==9000&&loaded.motor_reversed&&loaded.encoder_reversed&&
-           !loaded.decel_distance_mm&&!loaded.decel_reserved);
+           !loaded.decel_distance_mm&&!loaded.sound_muted);
     assert(TouchCal_SaveSettings(&cal,&s));
 
     /* Version 12 retains its deceleration and height, with the new floor off. */
     uint8_t v12[128];memcpy(v12,v11,128);version=12;memcpy(v12+4,&version,4);
-    previous.decel_distance_mm=50;previous.min_pwm_pct=0;previous.decel_reserved=0;
+    previous.decel_distance_mm=50;previous.min_pwm_pct=0;previous.sound_muted=0;
     memcpy(v12+48,&previous,48);memset(v12+96,0xa5,16);
     crc=record_crc(v12,112);memcpy(v12+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v12,128);
     assert(TouchCal_LoadSettings(&loaded)&&loaded.height_saved&&loaded.saved_height_centi_cm==9000&&

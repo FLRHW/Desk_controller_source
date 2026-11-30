@@ -1242,7 +1242,7 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
         if (menu->tiles) {
             if (value[0]) { strcat(value," "); strcat(value,unit); }
             const char *detail=item->action==ITEM_UNFINISHED?"PLANNED":value;
-            if(item->action==ITEM_SOUNDS)detail="ON";
+            if(item->action==ITEM_SOUNDS)detail=draft->sound_muted?"OFF":"ON";
             if(item->action==ITEM_CLIP)detail=(draft->startup_clip_flags&(1U<<item->value))?"ALLOW (DEV)":"FAULT";
             if(item->action==ITEM_THEME)detail=draft->light_mode?"LIGHT":"DARK";
             if(item->action==ITEM_MODE)detail=timed_preview?"TIMED PLANNED":"ENCODER";
@@ -1615,39 +1615,6 @@ static void fault_menu(void)
     ui_stop_motion();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();
 }
 
-/* Keep the last outcome visible: a safety suppression must not look like
-   a disconnected speaker. Viewing this page never excites the motor. */
-static void sound_status(void)
-{
-    static const char *events[]={"Invalid","Fault","Save","Target","None"};
-    static const char *reasons[]={"NO EVENT","QUEUED","PLAYING","DONE","TOUCH STOP",
-        "STOPPED","NOT READY","FAULT LATCHED","MOTOR BUSY","TEACHING",
-        "LIMIT SWITCH","ENCODER","HEIGHT SAVE","ADC ERROR",
-        "ACTIVE CLIP","CURRENT LIMIT","TIMER LATE","UI LEASE","SOUND BUSY"};
-    ui_stop_motion();
-    bool redraw=true;
-    while(1) {
-        if(redraw || ui_menu_invalidated) {
-            MotorSoundStatus status;MotorSound_ReadStatus(&status);
-            uint64_t done=0;for(unsigned i=0;i<4;++i)done+=status.completed[i];
-            ILI9341_FillScreen(ui_background);menu_header("SOUNDS",0,1,false);
-            static const char *labels[]={"Event:","Result:","Done:","Clips:","Notes:"};
-            for(unsigned row=0;row<5;++row) {
-                char number[24];const char *value;
-                if(row==0)value=events[status.last_event<MOTOR_SOUND_COUNT?status.last_event:MOTOR_SOUND_COUNT];
-                else if(row==1)value=reasons[status.last_reason<=MOTOR_SOUND_BUSY?status.last_reason:MOTOR_SOUND_IDLE];
-                else {format_signed(row==2?done:row==3?status.off_clipped:status.notes_started,number);value=number;}
-                unsigned y=38+row*32;
-                ILI9341_DrawStringNoDMA(8,y,labels[row],ui_text,ui_background);
-                ILI9341_DrawStringNoDMA(107,y,value,ui_value,ui_background);
-            }
-            text_button(4,194,100,46,"BACK",ui_box);
-            redraw=ui_menu_invalidated=false;
-        }
-        uint16_t x,y;if(next_tap(&x,&y)&&x>=4&&x<104&&y>=194&&y<240)return;
-    }
-}
-
 static void settings_menu(void)
 {
     ui_stop_motion();
@@ -1711,7 +1678,7 @@ static void settings_menu(void)
                 edit_setting(&draft,SET_ENCODER_SCALE);
             break;
         case ITEM_FAULT: fault_menu(); break;
-        case ITEM_SOUNDS: sound_status(); break;
+        case ITEM_SOUNDS: draft.sound_muted^=1; break;
         default: menu_notice(item->label,"NOT IMPLEMENTED"); break;
         }
     }

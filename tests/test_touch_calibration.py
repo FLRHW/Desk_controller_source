@@ -217,13 +217,14 @@ int main(void){
     return 0;
 }
 '''
-def run_test(source=fixture):
+def run_test(source=fixture, diagnostics=False):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
         (path / 'main.h').write_text(mock_header)
         (path / 'fixture.c').write_text(source)
         exe = path / 'calibration'
         subprocess.run(['gcc', '-std=gnu11', '-O2', '-no-pie', '-Wall',
+                        *(['-DMOTOR_SOUND_DIAGNOSTICS'] if diagnostics else []),
                         '-Wno-pointer-to-int-cast', '-I'+tmp, '-I'+str(root/'Core/Inc'),
                         str(path/'fixture.c'), str(root/'Core/Src/touch_calibration.c'),
                         str(root/'Core/Src/hmi.c'), str(root/'Core/Src/device_settings.c'),

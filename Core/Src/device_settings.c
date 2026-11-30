@@ -98,7 +98,8 @@ const char *Settings_Error(const DeviceSettings *s)
         if (s->min_cm < s->cal_low_cm || s->max_cm > s->cal_high_cm) return "HEIGHT LIMITS OUTSIDE CAL";
     }
     if (s->min_pwm_pct > 100) return "MIN PWM: 0-100%";
-    if (s->decel_distance_mm > 1800 || s->decel_reserved) return "DECEL: 0-180 cm";
+    if(s->sound_muted>1)return "INVALID SOUND SETTING";
+    if (s->decel_distance_mm > 1800) return "DECEL: 0-180 cm";
     if (s->height_saved > 1 || s->height_dirty > 1 || s->height_reserved[0] || s->height_reserved[1] ||
         s->saved_height_centi_cm < -18000 || s->saved_height_centi_cm > 36000) return "INVALID SAVED HEIGHT";
     if (s->motor_reversed > 1 || s->encoder_reversed > 1 ||

@@ -109,4 +109,4 @@ if __name__=='__main__':
  source=source.replace('void MotorIO_Off(void){','void MotorIO_Off(void){wave=false;if(wave_result==0)wave_result=3;')
  source=source.replace('    assert(motor_direction!=MOTOR_STOP', '    assert(!wave);\n    assert(motor_direction!=MOTOR_STOP')
  backend=sound_mock.replace('static bool wave,','static bool ').replace('wave_result=3;','wave_result;')
- run_test(source+backend+extra)
+ run_test(source+backend+extra, diagnostics=True)

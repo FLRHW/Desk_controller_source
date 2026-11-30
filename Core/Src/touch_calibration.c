@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 18U
+#define CONFIG_VERSION 19U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 13U
 typedef struct {
@@ -121,6 +121,7 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, saved_height_centi_cm) == 36 &&
                offsetof(DeviceSettings, decel_distance_mm) == 44 &&
                offsetof(DeviceSettings, min_pwm_pct) == 46 &&
+               offsetof(DeviceSettings, sound_muted) == 47 &&
                offsetof(DeviceSettings, max_run_seconds) == 48 &&
                offsetof(DeviceSettings, startup_clip_flags) == 50 &&
                offsetof(DeviceSettings, ramp_up_ds) == 52 &&
@@ -237,7 +238,7 @@ static bool latest_config(ConfigRecord *record)
             record->settings.height_reserved[0] = record->settings.height_reserved[1] = 0;
         }
         if (record->version < 12U) {
-            record->settings.decel_distance_mm = record->settings.decel_reserved = 0;
+            record->settings.decel_distance_mm = record->settings.sound_muted = 0;
         }
         if (record->version < 13U) record->settings.min_pwm_pct = 0;
         if (record->version < 14U) {
@@ -253,6 +254,7 @@ static bool latest_config(ConfigRecord *record)
         }
         if (record->version < 16U) record->settings.limits_swapped = record->settings.limits_nc = 0;
         if(record->version<18)Settings_InitEnvelopes(&record->settings);
+        if(record->version<19)record->settings.sound_muted=0;
         if (Settings_Error(&record->settings) == NULL) return true;
     }
     return false;
