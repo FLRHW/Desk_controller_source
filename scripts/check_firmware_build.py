@@ -37,7 +37,7 @@ def main():
                 'Drivers/CMSIS/Include', 'Drivers/STM32G4xx_HAL_Driver/Inc/Legacy', 'USB_Device/App',
                 'USB_Device/Target', 'Middlewares/ST/STM32_USB_Device_Library/Core/Inc',
                 'Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc']
-    common = ['-mcpu=cortex-m4', '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard', '-mthumb', '--specs=nano.specs']
+    common = ['-mcpu=cortex-m4', '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard', '-mthumb', '--specs=nano.specs', '-flto']
     objects = []
     for name in sorted(sources):
         source, obj = root / name, build / (name + '.o')
@@ -49,7 +49,7 @@ def main():
             cmd += ['-std=gnu11']
         subprocess.run(cmd, check=True)
         objects.append(str(obj))
-    subprocess.run([compiler, *common, '--specs=nosys.specs', '-static', '-T' + str(root / 'STM32G431K8TX_FLASH.ld'),
+    subprocess.run([compiler, *common, '-fstack-usage', '-save-temps', '--specs=nosys.specs', '-static', '-T' + str(root / 'STM32G431K8TX_FLASH.ld'),
                     '-Wl,--gc-sections', '-Wl,-Map=' + str(build / 'Touch.map'), '-Wl,--print-memory-usage',
                     '-o', str(build / 'Touch.elf'), *objects, '-Wl,--start-group', '-lc', '-lm', '-Wl,--end-group'], check=True)
     size_tool = str(Path(compiler).with_name('arm-none-eabi-size'))
@@ -58,7 +58,7 @@ def main():
     text_size, data, bss = map(int, sized.splitlines()[-1].split()[:3])
     report = {
         'compiler': subprocess.check_output([compiler, '--version'], text=True).splitlines()[0],
-        'optimisation': '-Os, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4',
+        'optimisation': '-Os with LTO, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4',
         'flash_image_bytes': text_size + data, 'flash_region_bytes': 62 * 1024,
         'flash_free_bytes': 62 * 1024 - text_size - data,
         'ram_data_bss_bytes': data + bss, 'ram_region_bytes': 32 * 1024,

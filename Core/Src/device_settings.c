@@ -67,6 +67,16 @@ void Settings_InitEnvelopes(DeviceSettings *s)
     }
 }
 
+void Settings_TimedProfile(DeviceSettings *s, bool accept)
+{
+    TimedSettings *t=&s->timed;
+    bool same=t->raise_pct==s->raise_pct && t->lower_pct==s->lower_pct &&
+        t->ramp_ds==s->ramp_up_ds && t->decel_mm==s->decel_distance_mm && t->min_pwm==s->min_pwm_pct;
+    if(accept){t->raise_pct=s->raise_pct;t->lower_pct=s->lower_pct;t->ramp_ds=s->ramp_up_ds;
+        t->decel_mm=s->decel_distance_mm;t->min_pwm=s->min_pwm_pct;t->status=1;}
+    else if(t->status && !same)t->status=2;
+}
+
 void Settings_Default(DeviceSettings *s)
 {
     *s = (DeviceSettings){.counts_per_cm_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
@@ -78,6 +88,12 @@ void Settings_Default(DeviceSettings *s)
 const char *Settings_Error(const DeviceSettings *s)
 {
     if (s == NULL) return "INVALID SETTINGS";
+    const TimedSettings *t=&s->timed;
+    if(t->mode>1 || t->uncertain>1 || t->status>2 || t->reserved)return "INVALID TIMED MODE";
+    if(t->status && (t->low_cm>=t->high_cm || t->high_cm>180 || t->area[0]<1000 || t->area[1]<1000 ||
+        t->area[0]>720500000U || t->area[1]>720500000U || !t->lower_pct || !t->raise_pct ||
+        t->lower_pct>100 || t->raise_pct>100 || t->ramp_ds>50 || t->decel_mm>1800 || t->min_pwm>100))return "INVALID TIMED CAL";
+    if(t->mode && t->status && (s->min_cm<t->low_cm || s->max_cm>t->high_cm))return "LIMITS OUTSIDE TIMED CAL";
     if ((s->saver_seconds && s->saver_seconds < 10) || s->saver_seconds > 300 || s->saver_type >= SETTINGS_SAVER_TYPES)
         return "INVALID SCREENSAVER";
     if (s->colour_index >= SETTINGS_COLOUR_COUNT || s->text_colour_index >= SETTINGS_COLOUR_COUNT ||
@@ -91,7 +107,7 @@ const char *Settings_Error(const DeviceSettings *s)
             return "INVALID ENVELOPE";
     }
     if (s->ramp_up_ds > 50 || s->cal_valid > 1 || s->scale_manual > 1) return "INVALID RAMP / CAL";
-    if (s->cal_valid) {
+    if (s->cal_valid && !s->timed.mode) {
         if (s->cal_low_cm >= s->cal_high_cm || s->cal_high_cm > 180 ||
             s->learned_scale_centi < SETTINGS_SCALE_MIN_CENTI || s->learned_scale_centi > SETTINGS_SCALE_MAX_CENTI)
             return "INVALID CALIBRATION";
@@ -170,6 +186,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
     case SET_RAISE: s->raise_pct = (uint8_t)v; break;
     default: s->memory_cm[f - SET_M1] = v; break;
     }
+    Settings_TimedProfile(s,false);
     return true;
 }
 

@@ -98,9 +98,9 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 19U
+#define CONFIG_VERSION 20U
 #define CONFIG_START 128U
-#define CONFIG_SLOTS 13U
+#define CONFIG_SLOTS 11U
 typedef struct {
     uint32_t magic, version, width, height, orientation, reserved;
     TouchCalibration cal;
@@ -108,7 +108,8 @@ typedef struct {
     uint32_t crc, reserved2;
     uint64_t commit;
 } ConfigRecord;
-_Static_assert(sizeof(DeviceSettings) == 80, "Settings storage layout changed");
+_Static_assert(sizeof(TimedSettings)==24 && offsetof(DeviceSettings,timed)==80,"Timed extension layout changed");
+_Static_assert(sizeof(DeviceSettings) == 104, "Settings storage layout changed");
 _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, colour_index) == 20 &&
                offsetof(DeviceSettings, saver_seconds) == 24 &&
@@ -126,8 +127,8 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, startup_clip_flags) == 50 &&
                offsetof(DeviceSettings, ramp_up_ds) == 52 &&
                offsetof(DeviceSettings, learned_scale_centi) == 60, "Legacy settings prefix changed");
-_Static_assert(sizeof(ConfigRecord) == 144, "Configuration must fit a slot");
-_Static_assert(offsetof(ConfigRecord, crc) == 128, "Unexpected record padding");
+_Static_assert(sizeof(ConfigRecord) == 168, "Configuration must fit a slot");
+_Static_assert(offsetof(ConfigRecord, crc) == 152, "Unexpected record padding");
 
 /* Version 1 stored one shared current limit and no rotation ratio. */
 typedef struct {
@@ -148,19 +149,19 @@ _Static_assert(sizeof(ConfigRecordV1) == 128 && offsetof(ConfigRecordV1, crc) ==
 
 static bool latest_config(ConfigRecord *record)
 {
-    /* v1..17 use128-byte records; v18 uses144. Scan aligned starts in
+    /* v1..17 use128-byte records; v18..19 use144; v20 uses168. Scan aligned starts in
        descending address order, so mixed append histories and failed writes work. */
     for (int offset=2048-128; offset>=CONFIG_START; offset-=8) {
         const uint8_t *bytes=_touch_calibration_start+offset;
         uint32_t magic,version;memcpy(&magic,bytes,4);memcpy(&version,bytes+4,4);
         if(magic!=CONFIG_MAGIC || version<1 || version>CONFIG_VERSION)continue;
-        unsigned size=version<18?128:sizeof(*record),crc_at=version<18?112:offsetof(ConfigRecord,crc);
+        unsigned size=version<18?128:version<20?144:sizeof(*record),crc_at=version<18?112:version<20?128:offsetof(ConfigRecord,crc);
         if((unsigned)offset+size>2048)continue;
         uint64_t commit;uint32_t crc;
         memcpy(&commit,bytes+size-8,8);memcpy(&crc,bytes+crc_at,4);
         if(commit!=CAL_COMMIT || crc!=crc_bytes(bytes,crc_at))continue;
         memset(record,0,sizeof(*record));
-        memcpy(record,bytes,version<18?112:sizeof(*record));
+        memcpy(record,bytes,version<18?112:version<20?128:sizeof(*record));
         if(record->width!=DISPWIDTH || record->height!=DISPHEIGHT ||
            record->orientation!=CAL_ORIENTATION || !valid_matrix(&record->cal))continue;
         if (record->version == 1U) {
@@ -255,6 +256,8 @@ static bool latest_config(ConfigRecord *record)
         if (record->version < 16U) record->settings.limits_swapped = record->settings.limits_nc = 0;
         if(record->version<18)Settings_InitEnvelopes(&record->settings);
         if(record->version<19)record->settings.sound_muted=0;
+        if(record->version<20)record->settings.timed=(TimedSettings){0};
+        Settings_TimedProfile(&record->settings,false);
         if (Settings_Error(&record->settings) == NULL) return true;
     }
     return false;

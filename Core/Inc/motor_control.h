@@ -23,7 +23,7 @@ typedef enum {
 typedef enum {
     MOTOR_FAULT_NONE, MOTOR_FAULT_TIMEOUT, MOTOR_FAULT_CLOCK, MOTOR_FAULT_EMERGENCY,
     MOTOR_FAULT_CURRENT, MOTOR_FAULT_SENSE, MOTOR_FAULT_ENCODER,
-    MOTOR_FAULT_STALL, MOTOR_FAULT_WRONG_DIRECTION, MOTOR_FAULT_RUN_TIME
+    MOTOR_FAULT_STALL, MOTOR_FAULT_WRONG_DIRECTION, MOTOR_FAULT_RUN_TIME, MOTOR_FAULT_SWITCH
 } MotorFault;
 
 typedef struct {
@@ -66,6 +66,10 @@ uint8_t Motor_Limits(void);
    Caller must invalidate the persisted height before entering, and always exit. */
 bool Motor_BeginTeach(void);
 void Motor_EndTeach(void);
+/* Timed teaching: preliminary integral or full-profile verification. */
+bool Motor_BeginTimed(bool verify, unsigned anchor_cm);
+uint32_t Motor_TimedArea(void);
+void Motor_TimedReference(void); /* Only an unambiguous physical switch anchors height. */
 bool Motor_SetHeight(unsigned cm); /* Operator-measured reference within min/max. */
 bool Motor_RestoreHeight(int32_t centi_cm); /* Stopped NVM checkpoint, including small overtravel. */
 /* Anchor a taught position without losing encoder edges during flash writes. */

@@ -39,7 +39,7 @@ int main(void){
         if(setjmp(stop)==0)hmi_main();
         assert(ready_count==2 && saver_started==expected && ready_at>=wake_end);
         assert(wake_background==(mode?WHITE:BLACK));
-        assert(programs==18 && memcmp(saved_page,flash,2048)==0);
+        assert(programs==21 && memcmp(saved_page,flash,2048)==0);
         assert(menu_labels==0); /* Neither press nor release activates the gear. */
         assert(animation_draws>0);
         if(type==2)assert(rain_coverage==((1ULL<<48)-1));

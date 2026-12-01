@@ -15,6 +15,13 @@ typedef struct {
     uint16_t time_ms[2]; /* Absolute elapsed excitation times,0..5000 ms,T1<=T2. */
 } CurrentEnvelope;
 typedef struct {
+    uint32_t area[2]; /* Integral of applied duty-percent*ms across physical span. */
+    uint16_t low_cm, high_cm, ramp_ds, decel_mm;
+    uint8_t lower_pct, raise_pct, min_pwm, status; /* status:0 absent,1 valid,2 recalibrate. */
+    uint8_t mode, uncertain; /* mode:0 encoder,1 timed. */
+    uint16_t reserved;
+} TimedSettings;
+typedef struct {
     uint32_t counts_per_cm_centi; /* Hundredths of decoded encoder counts/cm. */
     uint16_t raise_current_da, lower_current_da; /* Tenths of an amp; 1..80 means 0.1..8.0 A. */
     uint16_t min_cm, max_cm, memory_cm[3];
@@ -40,6 +47,7 @@ typedef struct {
     uint8_t cal_valid, scale_manual;
     uint32_t learned_scale_centi;
     CurrentEnvelope envelope[2]; /* Raise, Lower; Point3 uses existing steady limits. */
+    TimedSettings timed;
 } DeviceSettings;
 
 typedef enum {
@@ -55,6 +63,7 @@ bool Settings_SetTheme(DeviceSettings *s, ThemeRole role, unsigned index);
 uint16_t Settings_Colour(unsigned index);
 uint16_t Settings_ThemeColour(const DeviceSettings *s, ThemeRole role);
 void Settings_Default(DeviceSettings *s);
+void Settings_TimedProfile(DeviceSettings *s, bool accept);
 const char *Settings_Error(const DeviceSettings *s);
 uint32_t Settings_Get(const DeviceSettings *s, SettingField field);
 bool Settings_Set(DeviceSettings *s, SettingField field, uint32_t value);

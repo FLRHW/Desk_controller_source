@@ -24,6 +24,7 @@ int main(void){
     /* Same 144-byte record layout: v18's former reserved byte upgrades to ON. */
     uint32_t v18=18;memcpy(flash+128+4,&v18,4);
     uint32_t sound_crc=record_crc(flash+128,128);memcpy(flash+128+128,&sound_crc,4);
+    uint64_t sound_commit=0x43414c4942524154ULL;memcpy(flash+128+136,&sound_commit,8);
     assert(TouchCal_LoadSettings(&loaded)&&!loaded.sound_muted);
     memset(flash,255,2048);Settings_Default(&s);
     uint32_t value;

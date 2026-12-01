@@ -28,8 +28,8 @@ static void glyph(uint16_t x,uint16_t y,const char*s){
  if(!strcmp(s,"PROCEED"))++proceeds;
  if(!strcmp(s,"VALUE OUT OF RANGE"))++range_errors;
  if(!strcmp(s,"VALUE LIMIT REACHED"))++digit_errors;
- if(!strcmp(s,"TIMED PLANNED"))++planned;
- if(watch_dirty)assert(!strchr(s,'*'));
+ if(!strcmp(s,"TIMED"))++planned;
+ /* Mode is now a real draft setting and shows an unsaved marker. */
 }
 static void key(unsigned k){tap(43+(k%4)*78,95+(k/4)*39);}
 static void number(const char*s){key(7);for(;*s;++s)key(*s=='.'?14:*s=='0'?13:(unsigned)(*s-'1')/3*4+(unsigned)(*s-'1')%3);key(11);}
@@ -75,9 +75,13 @@ int main(void){
  reset();root();tap(240,64);tap(240,64);tap(260,217);run();assert(!mode_headers&&TouchCal_LoadSettings(&loaded)&&loaded.light_mode);
  /* Full type cycle wraps without entering a submenu. */
  unsigned original=loaded.saver_type;reset();root();tap(240,64);tap(60,140);for(unsigned i=0;i<4;++i)tap(30,64);tap(260,217);run();assert(!mode_headers&&TouchCal_LoadSettings(&loaded)&&loaded.saver_type==original);
- /* Preview Mode neither writes settings nor pretends to implement timed drive. */
- writes=programs;reset();watch_dirty=true;motion();tap(240,140);gap(160,64);tap(240,140);tap(240,140);tap(260,217);run();assert(planned==2&&!mode_headers&&programs==writes);
- reset();motion();tap(260,217);run();assert(!planned); /* Reopening resets preview. */
+ /* Mode is a real draft toggle: Cancel discards, Save persists and warns. */
+ writes=programs;reset();motion();tap(240,140);gap(160,64);tap(40,217);tap(40,217);run();
+ assert(planned&&!mode_headers&&programs==writes&&TouchCal_LoadSettings(&loaded)&&!loaded.timed.mode);
+ reset();motion();tap(240,140);tap(260,217);tap(40,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&loaded.timed.mode==1);
+ reset();motion();tap(240,140);tap(260,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&!loaded.timed.mode);
  /* A real saver wake still repaints the exact modal and consumes wake tap. */
  assert(TouchCal_LoadSettings(&loaded));loaded.saver_seconds=10;assert(TouchCal_SaveSettings(&cal,&loaded));
  reset();root();tap(240,64);next_at=12000;tap(20,20);next_at=13000;tap(260,217);run();assert(ui_headers==2);

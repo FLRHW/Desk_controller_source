@@ -186,7 +186,7 @@ int main(void){
             assert(TouchCal_Apply(&cal,r[0],r[1],&sx,&sy));
             assert(abs((int)sx-(int)x)<=1 && abs((int)sy-(int)y)<=1);
         }
-        assert(TouchCal_Save(&cal) && locked && programs==18);
+        assert(TouchCal_Save(&cal) && locked && programs==21);
         assert(TouchCal_Load(&loaded) && memcmp(&cal,&loaded,sizeof cal)==0);
     }
     uint16_t same[3][2]={{1000,1000},{1000,1000},{1000,1000}};
@@ -194,7 +194,7 @@ int main(void){
     uint16_t line[3][2]={{100,100},{1000,1000},{2000,2000}};
     assert(!TouchCal_Build(&loaded,line,target));
     uint16_t sx,sy;assert(!TouchCal_Apply(&cal,65535,0,&sx,&sy));
-    for(int interrupted=0;interrupted<18;++interrupted){
+    for(int interrupted=0;interrupted<21;++interrupted){
         memset(flash,255,2048);fail_after=interrupted;
         assert(!TouchCal_Save(&cal) && locked && !TouchCal_Load(&loaded));
     }
@@ -203,7 +203,7 @@ int main(void){
     flash[128+12]^=1;assert(!TouchCal_Load(&loaded));
     assert(TouchCal_Save(&cal));
     memset(flash,255,2048);
-    for(unsigned i=0;i<13;++i)assert(TouchCal_Save(&cal));
+    for(unsigned i=0;i<11;++i)assert(TouchCal_Save(&cal));
     erase_fail=1;assert(!TouchCal_Save(&cal) && locked);
     assert(TouchCal_Load(&loaded));erase_fail=0;
     puts("PASS: rotated/swapped/skewed mappings, degenerate taps, CRC, interrupted writes, flash errors");
