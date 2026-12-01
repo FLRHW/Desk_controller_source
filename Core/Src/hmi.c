@@ -58,6 +58,8 @@ static bool ui_idle_enabled;
 /* A saver wake invalidates modal contents; rejected touches do not. */
 static bool ui_menu_invalidated;
 static bool editing_height, height_drawn, teaching_view;
+static bool limit_sound_pending, limit_sound_releasing;
+static uint32_t limit_sound_released_at;
 static char height_old_text[24];
 static unsigned height_old_scale;
 static uint16_t height_old_ink, height_old_background;
@@ -69,7 +71,16 @@ static void draw_height(void);
    Display/flash stalls are still bounded by the independent50-ms sound lease. */
 static void ui_delay(uint32_t ms)
 {
-    MotorSound_Service(Touch_IsPressed());
+    bool pressed=Touch_IsPressed();
+    if(pressed)limit_sound_releasing=false;
+    else if(limit_sound_pending) {
+        if(!limit_sound_releasing){limit_sound_releasing=true;limit_sound_released_at=HAL_GetTick();}
+        else if((uint32_t)(HAL_GetTick()-limit_sound_released_at)>=30U) {
+            limit_sound_pending=false;
+            if(!Motor_GetFault())MotorSound_Notify(MOTOR_SOUND_INVALID);
+        }
+    }
+    MotorSound_Service(pressed);
     while(ms--){HAL_Delay(1);MotorSound_Service(Touch_IsPressed());}
 }
 /* Menu/flash transitions wait cooperatively for a requested user stop.
@@ -378,8 +389,13 @@ static bool height_prepare_manual(MotorDirection direction, unsigned percent)
         int32_t height;
         if (Motor_GetHeight(&height) &&
             ((direction == MOTOR_RAISE && height >= (int32_t)ui_settings.max_cm * 100) ||
-             (direction == MOTOR_LOWER && height <= (int32_t)ui_settings.min_cm * 100))) return false;
+             (direction == MOTOR_LOWER && height <= (int32_t)ui_settings.min_cm * 100))) {
+            /* Once on release, never repeatedly while an outward press is held.
+               Keep the ordinary touch-preempts-audio and all audio safety gates. */
+            limit_sound_pending=true;return false;
+        }
     }
+    limit_sound_pending=false; /* Moving away supersedes a rejected outward hold. */
     bool ready = height_prepare_motion();
     if (ready) Motor_Service(); /* Flash may have taken longer than a command lease. */
     return ready;
@@ -1709,7 +1725,7 @@ static void settings_menu(void)
 void hmi_main(void)
 {
     height_store_failed = height_observed = height_drawn = false;
-    ui_menu_invalidated = false;
+    ui_menu_invalidated = limit_sound_pending = limit_sound_releasing = false;
     height_attempt_at = HAL_GetTick() - 1000U;
     ui_stop_motion();
     ui_idle_enabled = false;

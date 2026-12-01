@@ -64,6 +64,22 @@ int main(void){
  /* ON + Save restores the normal confirmation melody and persists. */
  reset(2400);tap(20,20);tap(240,64);tap(240,140);tap(260,217);run();
  assert(starts==2&&TouchCal_LoadSettings(&loaded)&&!loaded.sound_muted);
+
+ /* A long outward hold at either soft bound stays silent until release, then
+    plays exactly one Invalid motif. A second distinct press may notify again. */
+ for(unsigned high=0;high<2;++high){
+  cfg.sound_muted=0;cfg.saved_height_centi_cm=(high?cfg.max_cm:cfg.min_cm)*100;
+  assert(TouchCal_SaveSettings(&cal,&cfg));reset(4200);
+  for(unsigned i=0;i<15;++i){events[n++]=(Event){100+i*90,275,high?45:190};}
+  events[7].at+=10; /* A10ms release glitch must not create a third notification. */
+  next_at=2500;tap(275,high?45:190);run();
+  assert(status().requested[0]==2&&status().completed[0]==2&&starts==4&&!Motor_GetFault());
+  assert(start_times[0]>=1450&&start_times[2]>=2590);
+ }
+ cfg.sound_muted=1;cfg.saved_height_centi_cm=cfg.max_cm*100;assert(TouchCal_SaveSettings(&cal,&cfg));
+ reset(1700);tap(275,45);run();assert(!starts&&!status().requested[0]);
+ cfg.sound_muted=0;cfg.saved_height_centi_cm=9000;assert(TouchCal_SaveSettings(&cal,&cfg));
+ reset(1800);tap(275,45);run();assert(!starts&&!status().requested[0]);
  puts("PASS: real HMI invalid/save/target/fault event routing once-only, save failure silence, cancelled vs reached presets, fresh-touch cancellation, stopped-only dirty marker/checkpoint/reference and unsafe latched-fault suppression");
 }
 '''
