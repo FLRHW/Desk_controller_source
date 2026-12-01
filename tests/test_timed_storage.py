@@ -15,6 +15,13 @@ int main(void){
  cfg.timed.mode=1;cfg.timed.low_cm=0;cfg.timed.high_cm=180;cfg.timed.area[0]=900000;cfg.timed.area[1]=1800000;
  cfg.ramp_up_ds=5;cfg.decel_distance_mm=20;cfg.min_pwm_pct=10;Settings_TimedProfile(&cfg,true);
  cfg.saved_height_centi_cm=7500;cfg.height_saved=cfg.height_dirty=1;cfg.timed.uncertain=1;
+ uint8_t v20[168]={0};uint32_t h20[]={0x4445534b,20,320,240,0x28,0};
+ memcpy(v20,h20,24);memcpy(v20+24,&cal,24);memcpy(v20+48,&cfg,104);v20[48+42]=0;
+ sum=crc(v20,152);memcpy(v20+152,&sum,4);memcpy(v20+160,&commit,8);
+ memset(flash,255,2048);memcpy(flash+128,v20,168);
+ assert(TouchCal_LoadSettings(&saved)&&saved.sound_current_da==30&&!memcmp(&saved.timed,&cfg.timed,sizeof cfg.timed));
+ memset(flash,255,2048);memcpy(flash+128,legacy,144);
+
  assert(TouchCal_SaveSettings(&cal,&cfg)&&TouchCal_LoadSettings(&saved)&&!memcmp(&cfg,&saved,sizeof cfg));
  assert(!memcmp(flash+128,legacy,144));
  DeviceSettings changed=cfg;assert(Settings_Set(&changed,SET_RAMP_UP,6)&&changed.timed.status==2);
@@ -23,8 +30,9 @@ int main(void){
  assert(TouchCal_SaveSettings(&cal,&changed)&&TouchCal_LoadSettings(&saved)&&saved.timed.status==2);
  assert(Settings_Set(&saved,SET_RAMP_UP,5)&&saved.timed.status==2);
  Settings_TimedProfile(&saved,true);assert(saved.timed.status==1);
+ assert(Settings_Set(&saved,SET_SOUND_CURRENT,12)&&saved.timed.status==1);
  for(unsigned i=0;i<25;++i){saved.saver_seconds=10+i;assert(TouchCal_SaveSettings(&cal,&saved));}
- assert(TouchCal_LoadSettings(&cfg)&&cfg.saver_seconds==34&&cfg.timed.area[1]==1800000);
+ assert(TouchCal_LoadSettings(&cfg)&&cfg.saver_seconds==34&&cfg.timed.area[1]==1800000&&cfg.sound_current_da==12);
  puts("PASS: independent v19/80-byte prefix to v20/104-byte settings, exact profile/timing/uncertainty, partial append fallback and rollover");
 }
 '''

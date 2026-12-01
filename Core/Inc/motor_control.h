@@ -41,15 +41,18 @@ typedef struct {
     uint16_t adc_raw;
     bool startup_clipped; /* Sticky until next motion; development exception was exercised. */
 } MotorCurrent;
-/* Last normal-motion current/ADC-clip trip. Volatile RAM only; Reset retains it,
-   next newly latched fault replaces/clears it, reboot clears it. Point is1..3.
-   milliamps is the triggering four-sample mean; invalid when clipped is true. */
+/* Last current/ADC-clip trip or sound fault. RAM only; Reset retains it,
+   next newly latched fault replaces/clears it, reboot clears it. Motion point1..3
+   uses a four-sample mean. sound_note!=0 identifies sound_event/note instead;
+   its current is the triggering progressive active-sample mean (up to32). */
 typedef struct {
     MotorFault reason;
     MotorDirection direction;
     uint32_t elapsed_ms, milliamps, limit_milliamps;
     unsigned point;
     bool clipped;
+    uint8_t sound_event, sound_note; /* Zero note:ordinary motion; else1-based. */
+    bool current_valid;
 } MotorFaultDetail;
 void Motor_ReadFaultDetail(MotorFaultDetail *detail);
 /* Nominal estimate used by the display and software cutoff: 620-ohm fitted sense resistor, nominal VNH7070 K=1540 and VDDA=3300 mV. */

@@ -81,7 +81,7 @@ void Settings_Default(DeviceSettings *s)
 {
     *s = (DeviceSettings){.counts_per_cm_centi = 100, .raise_current_da = 1, .lower_current_da = 1, .min_cm = 0, .max_cm = 180,
                          .memory_cm = {70, 100, 120}, .lower_pct = 50, .raise_pct = 50, .saver_seconds = 60, .colour_index = 10, .text_colour_index = 11,
-                         .highlight_colour_index = 4, .value_colour_index = 4, .max_run_seconds = 120};
+                         .highlight_colour_index = 4, .value_colour_index = 4, .max_run_seconds = 120, .sound_current_da = 30};
     Settings_InitEnvelopes(s);
 }
 
@@ -114,9 +114,10 @@ const char *Settings_Error(const DeviceSettings *s)
         if (s->min_cm < s->cal_low_cm || s->max_cm > s->cal_high_cm) return "HEIGHT LIMITS OUTSIDE CAL";
     }
     if (s->min_pwm_pct > 100) return "MIN PWM: 0-100%";
+    if(s->sound_current_da<1 || s->sound_current_da>30)return "SOUND CURRENT: 0.1-3 A";
     if(s->sound_muted>1)return "INVALID SOUND SETTING";
     if (s->decel_distance_mm > 1800) return "DECEL: 0-180 cm";
-    if (s->height_saved > 1 || s->height_dirty > 1 || s->height_reserved[0] || s->height_reserved[1] ||
+    if (s->height_saved > 1 || s->height_dirty > 1 || s->height_reserved ||
         s->saved_height_centi_cm < -18000 || s->saved_height_centi_cm > 36000) return "INVALID SAVED HEIGHT";
     if (s->motor_reversed > 1 || s->encoder_reversed > 1 ||
         s->limits_swapped > 1 || s->limits_nc > 1) return "INVALID DIRECTIONS";
@@ -140,6 +141,7 @@ uint32_t Settings_Get(const DeviceSettings *s, SettingField f)
         return (n&1)?e->time_ms[(n%4)/2]:e->current_da[(n%4)/2];
     }
     switch (f) {
+    case SET_SOUND_CURRENT: return s->sound_current_da;
     case SET_RAISE_CURRENT: return s->raise_current_da;
     case SET_LOWER_CURRENT: return s->lower_current_da;
     case SET_ENCODER_SCALE: return s->counts_per_cm_centi;
@@ -167,11 +169,12 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
         if(time)e->time_ms[(n%4)/2]=v;else e->current_da[(n%4)/2]=v;
         return true;
     }
-    bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT;
-    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:SETTINGS_CURRENT_MAX_DA): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? SETTINGS_CURRENT_MAX_DA :
+    bool current = f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT || f==SET_SOUND_CURRENT;
+    uint32_t max = f==SET_SOUND_CURRENT?30U:Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:SETTINGS_CURRENT_MAX_DA): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI : current ? SETTINGS_CURRENT_MAX_DA :
                    f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     if (v > max || (f == SET_MAX_RUN_TIME && v < 1) || (current && v < 1) || (f == SET_ENCODER_SCALE && v < SETTINGS_SCALE_MIN_CENTI) || (f == SET_SAVER_TIME && v && v < 10)) return false;
     switch (f) {
+    case SET_SOUND_CURRENT: s->sound_current_da=(uint8_t)v;break;
     case SET_RAISE_CURRENT: s->raise_current_da = (uint16_t)v; break;
     case SET_LOWER_CURRENT: s->lower_current_da = (uint16_t)v; break;
     case SET_ENCODER_SCALE: s->counts_per_cm_centi = v; s->counts_configured = 1; s->scale_manual = 1; break;
@@ -192,7 +195,7 @@ bool Settings_Set(DeviceSettings *s, SettingField f, uint32_t v)
 
 unsigned Settings_Decimals(SettingField f)
 {
-    return Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?0:1): f == SET_ENCODER_SCALE ? 2 : (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT || f == SET_DECEL_DISTANCE || f == SET_RAMP_UP) ? 1 : 0;
+    return Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?0:1): f == SET_ENCODER_SCALE ? 2 : (f == SET_SOUND_CURRENT || f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT || f == SET_DECEL_DISTANCE || f == SET_RAMP_UP) ? 1 : 0;
 }
 
 /* Parse partial decimals without floating point. Bound each digit before the
@@ -203,7 +206,7 @@ static bool read_number(SettingField f, const char *text, uint32_t *value,
     if (text == NULL || f < 0 || f >= SET_COUNT) return false;
     unsigned precision = Settings_Decimals(f), count = 0;
     uint32_t scale = precision == 2 ? 100 : precision == 1 ? 10 : 1;
-    uint32_t max = Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:SETTINGS_CURRENT_MAX_DA): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
+    uint32_t max = f==SET_SOUND_CURRENT?30U:Settings_EnvelopeField(f)?(Settings_EnvelopeTime(f)?5000U:SETTINGS_CURRENT_MAX_DA): f == SET_RAMP_UP ? 50 : f == SET_MAX_RUN_TIME ? 3600 : f == SET_SAVER_TIME ? 300 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MAX_CENTI :
                    (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? SETTINGS_CURRENT_MAX_DA :
                    f == SET_DECEL_DISTANCE ? 1800 : (f == SET_LOWER || f == SET_RAISE || f == SET_MIN_PWM) ? 100 : 180;
     uint32_t whole = 0, fraction = 0;
@@ -250,7 +253,7 @@ bool Settings_InputAllowed(SettingField f, const char *text)
     if (text[0] == '0' && text[1] && text[1] != '.') return false;
     unsigned precision = Settings_Decimals(f);
     uint32_t min = Settings_EnvelopeField(f)?(!Settings_EnvelopeTime(f)&&!Settings_EnvelopeUnlimited(f)): f == SET_MAX_RUN_TIME ? 1 : f == SET_ENCODER_SCALE ? SETTINGS_SCALE_MIN_CENTI :
-                   (f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
+                   (f == SET_SOUND_CURRENT || f == SET_RAISE_CURRENT || f == SET_LOWER_CURRENT) ? 1 : 0;
     /* Incomplete fractions (e.g. 0.0) may still become 0.10. */
     return fractional < precision || v >= min;
 }
