@@ -13,6 +13,10 @@ Encoder/Timed tile remains a preview until a separate implementation go-ahead.
 - Initially use fixed calibrated directional travel speeds.
 - Keep ramp-up and distance deceleration active. This supersedes the suggested
   simpler constant-PWM/no-ramp first version.
+- Before timed calibration, prompt the user to define Raise/Lower cruise speeds,
+  ramp-up time and deceleration settings (distance and minimum PWM).
+- Any applied change to that calibrated profile requires recalibration. Remind
+  the user and block M1–M3 until the new calibration completes successfully.
 - Limit-switch firmware exists, but the user reports the switches remain untested.
 
 The detailed procedure/model below is proposed, not yet explicitly approved.
@@ -25,12 +29,28 @@ Reset retain their existing user-facing roles. Home must indicate estimated
 height (for example `EST` alongside the value). A successful preset arrival means
 estimated target reached, not encoder-measured position confirmed.
 
-Raise/Lower cruise duties are captured as two calibrated reference speeds. Keep
-them fixed for ordinary timed operation initially; editing a cruise duty requires
-recalibration before timed presets resume. Existing ramp-up, deceleration distance
-and minimum PWM remain active; their instantaneous commanded duties must be
-included in the estimator. Changes to those profiles should warn that checking
-or repeating calibration is advisable. Exact lock/warning presentation is open.
+Raise/Lower cruise duties, ramp-up time, deceleration distance and minimum PWM
+form one calibrated motion profile. The calibration wizard prompts for all of
+these **before** measurement. Its review/Save records the exact applied profile
+alongside the timing model. Ramp-up and deceleration remain active in timed use.
+
+Saving/applying a change to any of these settings invalidates the timed
+calibration and displays `TIMED CALIBRATION REQUIRED`. M1–M3 cannot start until
+successful recalibration for the new profile; a reminder alone is insufficient.
+Manual held Raise/Lower and the guided calibration controls remain available,
+subject to existing protections. This restriction concerns timed mode, not a
+change to encoder-mode preset eligibility.
+
+Discarding a settings draft does not invalidate the applied calibration. Once a
+profile change has been applied, cancelling/aborting/failing calibration must not
+clear the restriction. Persist the recalibration-required state across reboot;
+accepting a stale saved height does not bypass it. Merely restoring old numbers
+must not silently clear the restriction: successful calibration clears it.
+
+Only the named motion-profile settings are covered by this rule; unrelated UI
+settings do not require recalibration. Profile-specific calibration does not by
+itself establish a linear PWM-to-speed relationship; the estimator below still
+needs review and bench comparison for partial moves and repeated starts.
 
 Touch release and preset touch-to-stop retain the50ms taper; integrate that tail
 into estimated height until actual PWM OFF. Setup/reversal delays and audio do
@@ -50,27 +70,36 @@ Require both end switches to be fitted, correctly mapped and bench-tested first.
 A contradictory/broken calibration sequence fails; it must not silently create
 valid timing data. Do not enable automatic presets without a valid timed model.
 
-1. **Low position:** hold Lower (Raise remains available for positioning) until
+1. **Motion profile:** prompt for Raise speed, Lower speed, ramp-up time,
+   deceleration distance and minimum PWM. Review/apply this profile before any
+   measured calibration leg. Applying a change invalidates older timed preset
+   eligibility until the following calibration is successfully saved.
+2. **Low position:** hold Lower (Raise remains available for positioning) until
    the lower switch is reached. After stopping, enter the measured low height.
-2. **Measure raising:** from the confirmed low switch, hold Raise to the upper
+3. **Measure raising:** from the confirmed low switch, hold Raise to the upper
    switch. Record actual drive time and PWM profile, excluding setup/reversal.
    Enter the measured high height after stopping; require high > low.
-3. **Measure lowering:** from the confirmed high switch, hold Lower back to the
+4. **Measure lowering:** from the confirmed high switch, hold Lower back to the
    low switch. Record a separate downward profile/time; confirm the endpoint.
-4. **Review:** show low/high heights, span, Raise/Lower cruise duties, measured
-   travel times, ramp profile and derived directional rates. Preserve valid user
+5. **Review:** show low/high heights, span, the complete selected motion profile,
+   measured travel times and derived directional rates. Preserve valid user
    limits/presets, require correction if outside the measured physical span.
-5. **Save:** persist the timed calibration and known low endpoint estimate.
-   Cancel/fault preserves the previous calibration but must not restore a stale
-   pre-teaching position as if the desk had not moved.
+6. **Save:** persist the timed calibration, its profile and known low endpoint
+   estimate. Only successful completion clears the recalibration-required state.
+   Cancel/fault preserves previous learned data but must not restore preset
+   eligibility for a changed profile or assume the desk has not moved.
 
 The initial measurement passes need an explicit teaching mode: existing software
 height bounds are bypassed so physical endpoints can be reached. Current limits,
 physical switches, held controls, emergency/sampling protection and maximum
-calibration-travel watchdog remain live. There is no valid distance estimate yet,
-so distance deceleration cannot govern the first measurement pass; ramp-up is
-usable. Once the model exists, a verification traversal can exercise deceleration.
-This bootstrap exception needs approval before implementation.
+calibration-travel watchdog remain live.
+
+An initial distance estimate is needed to execute distance-based deceleration
+on the first-ever calibration. That bootstrap is still an **open design detail**;
+do not silently skip the user's selected deceleration and mark calibration valid.
+One possible solution is a preliminary characterization pass followed by the
+actual calibration/verification with the complete selected profile. This extra
+pass is proposed for review, not an agreed procedure or implemented feature.
 
 For the first model, propose one uninterrupted hold per measured full-span leg.
 Releasing or reversing stops safely and aborts that measurement; reposition to
@@ -145,9 +174,10 @@ Choosing `Reference at switch` opens held controls, not automatic movement.
 
 ## Open details for the next review
 
-1. Accept/revise the PWM-weighted approximation and first-pass calibration exception.
-2. Select the two fixed cruise duties (existing Raise/Lower settings are proposed)
-   and decide how calibration-affecting edits are locked or confirmed.
+1. Accept/revise the PWM-weighted approximation and initial distance-model bootstrap,
+   while ensuring final calibration uses the selected full profile.
+2. Review profile-setup screens and recalibration reminder wording; mandatory
+   M1–M3 lockout after applied profile changes is now agreed.
 3. Define the uncertainty badge, stale-estimate warning and results layout.
 4. Set seeking/calibration watchdog ranges and any recalibration reminder policy.
 5. Agree acceptable intermediate-height error from the first bench trials.

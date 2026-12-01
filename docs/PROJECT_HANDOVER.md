@@ -8,6 +8,23 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## Timed-mode design refinement2026-12-01 (draft only)
+
+User specifies profile-first calibration: prompt for Raise/Lower cruise speeds,
+ramp-up time and deceleration (distance/minimum PWM) before timed measurements.
+Applying a change to any of these invalidates timed calibration, reminds the user
+and blocks M1–M3 until successful recalibration. Manual held controls/calibration
+remain available; Cancel of an unapplied draft does not invalidate the saved
+profile. Persist the invalidation across restart; stale-height acceptance must
+not bypass it. No encoder-mode behavior change is proposed by this rule.
+
+TIMED_MODE_PROPOSAL.md incorporates this requirement. Its earlier advisory-only
+recalibration for ramp/decel changes is superseded. The initial distance-model
+bootstrap remains open; any preliminary pass is provisional and must not silently
+omit selected deceleration from the final accepted profile calibration. Timed
+mode remains unimplemented. This documentation-only refinement changes no source,
+settings record, test/build result or hardware-validation status.
+
 ## Latest delivery: prohibited limit actions and timed-mode draft (2026-12-01)
 
 Implementation source `001854ddb16ddab494d9a223fac344bbc6bf3032`; a following documentation commit records it.
@@ -48,9 +65,9 @@ The draft proposes separate directional full-span measurements, an explicitly
 marked estimated-height UI, PWM-weighted integration including stopping tails,
 physical-endpoint drift correction, separate saved mode/calibration provenance,
 and mode-aware diagnostics/protections. Those details are not yet approved or
-implemented. In particular the linear duty/speed approximation and first-pass
-calibration without a valid deceleration distance estimate need review/bench
-validation. Existing Mode tile remains a preview; no timed estimator/calibration,
+implemented. In particular the linear duty/speed approximation and initial distance-model bootstrap need
+review/bench validation. The profile-first refinement above supersedes the
+earlier suggestion of accepting a calibration pass without selected deceleration. Existing Mode tile remains a preview; no timed estimator/calibration,
 new settings schema, encoder-free operation or boot recovery was implemented.
 
 Next: user reviews the proposal; hardware-check the new boundary notification

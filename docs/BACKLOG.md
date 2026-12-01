@@ -65,6 +65,23 @@ has been agreed. Keep this list and the handover documents current as work advan
 | FW-16 | Firmware / fault diagnostics | Envelope trip snapshot | Retain direction, point, elapsed ms, triggering4-sample mean and selected ceiling for ordinary overcurrent. ADC clipping shows ADC CLIP instead of a numeric estimate. Fault / Reset displays snapshot, retains after Reset until next fault/reboot; not a persisted waveform recorder. | Implemented /41 suites + ARM-linked; hardware pending |
 | FW-17 | Firmware / sound feedback | Prohibited outward movement at configured height bounds | Held Raise at/above Max or Lower at/below Min plays Invalid once after30ms stable release, respects Sounds OFF and audio gates. Common manual path; teaching excluded. New press may notify again. | Implemented /41 suites + ARM-linked; hardware pending |
 
+## Timed-mode design refinement2026-12-01 (draft only)
+
+User specifies profile-first calibration: prompt for Raise/Lower cruise speeds,
+ramp-up time and deceleration (distance/minimum PWM) before timed measurements.
+Applying a change to any of these invalidates timed calibration, reminds the user
+and blocks M1–M3 until successful recalibration. Manual held controls/calibration
+remain available; Cancel of an unapplied draft does not invalidate the saved
+profile. Persist the invalidation across restart; stale-height acceptance must
+not bypass it. No encoder-mode behavior change is proposed by this rule.
+
+TIMED_MODE_PROPOSAL.md incorporates this requirement. Its earlier advisory-only
+recalibration for ramp/decel changes is superseded. The initial distance-model
+bootstrap remains open; any preliminary pass is provisional and must not silently
+omit selected deceleration from the final accepted profile calibration. Timed
+mode remains unimplemented. This documentation-only refinement changes no source,
+settings record, test/build result or hardware-validation status.
+
 ## Hardware feedback and timed draft2026-12-01
 
 User confirms8-A setting availability and Reset highlighting; envelope seems to
