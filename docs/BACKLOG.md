@@ -19,7 +19,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | UI-04 | Firmware / preset UI | Keep the home screen visible during M1/M2/M3 moves | Reported: a preset switches to a completely different screen. Desired: retain the home layout/live height; additional status such as "Moving to M2" is acceptable. Preserve an immediately available movement-cancel action. | Implemented / offline-tested; hardware pending |
 | UI-05 | Firmware / fault recovery | Add a Reset button held for 3 seconds | Reported: fault messages request RESET with no on-screen recovery. Desired: display a Reset button; a continuous 3-second hold resets the fault/control state and permits further movement without needing a power cycle. Implemented for healthy-sensor software motor faults; clock/emergency or unhealthy ADC/encoder refuse reset; keep outputs stopped during reset, retain appropriate settings/reference, and require a fresh movement command rather than resuming the old one. Coordinate with UI-02. | Implemented / offline-tested; hardware pending |
 | FW-05 | Firmware / motion settings | Make maximum run time configurable | Implemented full-span reference time for presets, 1–3600 s in whole seconds, default 120; user selected scope. Persisted in v14; older settings default to 120. Tick cutoff and manual exclusion tested. v17 applies proportional budget/margin/overhead (FW-09); independent progress guard remains. | Implemented / offline-tested; hardware pending |
-| FW-06 | Firmware / operating mode | Support operation without an encoder | Use elapsed travel time to estimate height and move to presets, with limit switches as the requested travel-protection mechanism. Calibrate by moving between both extremes and measuring travel time; consider occasional recalibration prompts. See FW-06 details below. | Planned |
+| FW-06 | Firmware / operating mode | Support operation without an encoder | Implemented in afd0728c: saved mode, profile-first held calibration, two preliminary/two full-profile legs, directional duty integrals, estimated presets, stale-position consent and persistent profile lockout. TIMED_MODE_PROPOSAL.md is now the guide. Automatic recalibration reminders beyond profile changes remain optional future work. | Implemented /49 suites + ARM-linked; hardware pending |
 | UI-06 | Firmware / calibration display | Remove value flicker during height calibration | Cached unchanged values; changed glyphs paint backgrounds without pre-clear; review page only redraws after actions. User report was on earlier firmware. | Implemented / offline-tested; hardware pending |
 | UI-07 | Firmware / calibration review | Show entered endpoint heights alongside counts/cm | Review now shows Low/High, counts/cm, configured Min/Max and all presets plus validation result. Original73cm/75cm case remains unconfirmed; no separate validator defect found. | Implemented / offline-tested; hardware pending |
 | FW-07 | Firmware / motion | Decelerate near configured height limits | Implemented: apply existing distance-based linear deceleration and minimum approach PWM near Min height when lowering and Max height when raising, including held controls, not only M1–M3 moves. Stop at the configured bound despite the PWM floor; release/touch stops now use FW-14; hard faults remain immediate; overcurrent uses FW-13. Move-away commands must not be slowed by the limit behind them. Combine with startup ramp and preset-target deceleration using the most restrictive duty. Requires a valid height reference; do not invent position or change teaching's explicit software-bound bypass. | Implemented / offline-tested; hardware pending |
@@ -38,7 +38,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | UI-17 | Firmware / preset editor | Display configured height limits for M1/M2/M3 | Replace fixed displayed 0–180 cm with actual configured Min/Max height, inclusive; verify all three editors after changing limits and keep displayed range consistent with validation. | Implemented /28 host suites + ARM-linked; hardware pending |
 | UI-18 | Firmware / encoder override | Correct warning navigation | Keep EDIT WILL CLEAR HEIGHT. BACK returns exactly one menu level without entering editor or changing calibration/height; separate PROCEED enters override editor. Preserve existing draft/save semantics and consume touch release. | Implemented /28 host suites + ARM-linked; hardware pending |
 | UI-19 | Firmware / touch UI | Eliminate blink on touches outside tiles | Investigate background and near-edge touches, hit-testing and unnecessary redraws. Touch outside actionable tile must not cause visible blink, navigation or tile feedback; retain valid tile feedback and safety-critical touch-to-stop/wake behavior. | Implemented /28 host suites + ARM-linked; hardware pending |
-| UI-21 | Firmware / direct settings tiles | Cycle Theme, Saver Type and Mode in place | Theme toggles draft Dark/Light; Type cycles all four, wraps, saves/cancels normally. Mode Encoder/Timed planned is explicitly user-approved session-only preview: no NVM/dirty marker/motor effect, resets on reopening. Timed functionality remains FW-06. | Implemented /28 host suites + ARM-linked; hardware pending |
+| UI-21 | Firmware / direct settings tiles | Cycle Theme, Saver Type and Mode in place | Theme/Type retain draft Save/Cancel behaviour. Mode is now a real saved Encoder/Timed toggle, superseding the former preview; timed commissioning and position reference required. | Implemented /49 suites + ARM-linked; timed hardware pending |
 | UI-20 | Firmware / calibration overrides | Clarify RESTORE CAL behavior | Verify implementation against handover: restore learned encoder scale into draft (CAL rather than MAN), not touch calibration or absolute height; changed scale on Save clears height, requiring measured current height. NO CAL when no learned calibration. User asks what it does; no behavior change requested. | Review / explanation only |
 | UI-22 | Firmware / UI | Preset editor unit spacing | M1/M2/M3 height editors: place cm close to the entered number with a readable single-space gap (e.g. 105 cm), rather than a fixed distant unit column; accommodate changing digit counts. | Implemented /29 host suites + ARM-linked; hardware pending |
 | UI-23 | Firmware / UI | Colour picker sample removal | Remove the persistent top-right 123 sample from every UI colour-selection screen, regardless of which object/role is selected. | Implemented /29 host suites + ARM-linked; hardware pending |
@@ -65,7 +65,16 @@ has been agreed. Keep this list and the handover documents current as work advan
 | FW-16 | Firmware / fault diagnostics | Envelope trip snapshot | Retain direction, point, elapsed ms, triggering4-sample mean and selected ceiling for ordinary overcurrent. ADC clipping shows ADC CLIP instead of a numeric estimate. Fault / Reset displays snapshot, retains after Reset until next fault/reboot; not a persisted waveform recorder. | Implemented /41 suites + ARM-linked; hardware pending |
 | FW-17 | Firmware / sound feedback | Prohibited outward movement at configured height bounds | Held Raise at/above Max or Lower at/below Min plays Invalid once after30ms stable release, respects Sounds OFF and audio gates. Common manual path; teaching excluded. New press may notify again. | Implemented /41 suites + ARM-linked; hardware pending |
 
-## Timed-mode design refinement2026-12-01 (draft only)
+## Timed mode delivery2026-12-01
+
+FW-06 is implemented in afd0728c, with49 passing suites and an actual ARM LTO link.
+Profile-first held calibration, initial model/complete-profile verification,
+separate directional integrals, saved estimate/stale warning and mandatory profile
+recalibration lockout are production code. Working switches and intermediate
+height accuracy still need hardware validation. USB retained. See current
+handover/state and TIMED_MODE_PROPOSAL.md for actual flow and v20 migration.
+
+## Superseded timed-mode design refinement2026-12-01 (draft only)
 
 User specifies profile-first calibration: prompt for Raise/Lower cruise speeds,
 ramp-up time and deceleration (distance/minimum PWM) before timed measurements.
@@ -138,7 +147,9 @@ Implemented decisions:
 
 ## FW-06: encoder-free timed-height operating mode
 
-Requested on 2026-11-28. **Future development only; not implemented.**
+Requested on2026-11-28; implemented2026-12-01 in afd0728c. **49 suites + ARM-linked; hardware pending.**
+The latest handover and TIMED_MODE_PROPOSAL.md supersede the original planning
+notes below; the model remains an approximation pending bench measurements.
 
 - Firmware must be usable with no encoder fitted. Height/preset movement uses
   elapsed movement time rather than encoder counts; limit switches provide the
@@ -215,7 +226,8 @@ merge. All33 suites and ARM link pass; production hardware validation pending.
 Accepted duty4% for Invalid/Fault,10% Save/Target;30-ms gaps and cycle rounding.
 Existing motor faults remain latched and silent; a safe-fault excitation policy or
 independent buzzer would require separate engineering, not a reset bypass.
-Current envelope Points1/2 are now implemented; timed operation remains planned.
+Current envelope Points1/2 and timed operation are now implemented/offline-tested;
+new timed behaviour remains hardware-pending.
 
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |

@@ -2,13 +2,135 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `001854ddb16ddab494d9a223fac344bbc6bf3032` (2026-12-01).
+Implementation source: `afd0728cffee71f31e5246b1b56865544b75c58d` (2026-12-01).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
-## Timed-mode design refinement2026-12-01 (draft only)
+## Latest delivery: calibrated timed mode (2026-12-01)
+
+Implementation source `afd0728cffee71f31e5246b1b56865544b75c58d`; a following documentation commit records it.
+**Implemented,49 host regression suites pass and actual ARM build/link passes;
+new timed functionality and LTO build are hardware-pending.** No board was
+programmed and no CI run. Earlier user confirms8-A setting availability, Reset
+highlight and that envelopes seem to work. Limit switches remain explicitly
+untested; none of that validates timed travel accuracy or the new calibration.
+
+### User workflow and requirements now implemented
+
+Motion control -> Mode toggles a real saved Encoder/Timed draft, not a preview.
+Encoder remains the upgrade default. Save applies; root Cancel discards. Mode
+changes invalidate the position reference rather than mixing encoder and timed
+coordinates. Guided Calibration -> Height is now mode-aware. In timed mode:
+
+1. Define/confirm Lower speed, Raise speed, ramp-up time, deceleration distance
+   and minimum PWM in successive editors; Save profile before any calibration jog.
+   Cruise duties must be nonzero; timed calibration with distance deceleration
+   requires nonzero minimum PWM so it can continue to the real destination switch.
+2. Hold controls to find the lower physical switch; enter its measured height.
+3. Hold Raise to the upper switch, enter its measured height, then hold Lower
+   back to the lower switch. These two preliminary PWM-integral measurements
+   establish a distance model; initial passes use ramp-up but no distance decel.
+4. Repeat full-span Raise/Lower held passes with the chosen ramp/decel profile
+   active. The real switches terminate these passes. Release/reversal/invalid
+   contact after measurement starts aborts the leg; it cannot install a partial
+   calibration. Initial lower-position seeking may be paused/repositioned.
+5. Review low/high, directional equivalent cruise times and calibration status;
+   Back leaves Results for the SAVE VERIFIED PROFILE? confirmation. Successful
+   Save stores the model/profile and the known lower-end position. Configured
+   limits/presets outside physical travel require explicit adjustment first.
+
+Any applied change to either cruise duty, ramp, decel distance or minimum PWM
+persists status2 (recalibration required). M1–M3 are blocked and the UI reminds
+the user; changing values back does not clear it. Successful calibration clears
+it. Cancelled drafts have no effect on the active model. Saved motor/switch
+mapping/polarity changes also require timed recalibration. Manual held controls
+and calibration remain available under electrical/switch/lease protection.
+
+### Estimator and protection architecture
+
+Timed data is independent of encoder calibration. position_sample supplies
+virtual decoded coordinates of100 counts/cm (one count=0.01 cm) to the existing
+bound/preset/decel logic; encoder mode still uses its actual saved decoded scale.
+Do not multiply either path by x4 again. The internal timed height is signed
+Q16 centi-cm, with64-bit fractional arithmetic. Each controller tick integrates
+applied ordinary PWM duty-percent*ms, including50ms stopping tails, and scales it
+by measured physical span/directional calibration integral. Fractions carry
+within a direction; reversal resets the remainder because denominators differ.
+Setup/reversal waits, idle and bipolar sound do not advance estimated height.
+
+Timed mode does not require encoder ready/epoch/edges for motion, sound or Reset.
+This is an explicit mode branch, not fabricated hardware encoder measurements.
+Encoder progress/wrong-direction inference is unavailable in timed mode; the
+clock cannot prove actual movement. Current envelopes/active clipping/ADC timing,
+command/service freshness, mapped physical switches, proportional preset runtime
+and all existing stop priorities remain. Teaching gets a bounded energized-time
+watchdog:2*configured max-run seconds +5 seconds per leg, including zero-PWM setup
+or stalled approach time. Opposed simultaneous switches latch LIMIT SWITCHES;
+Reset refuses until the conflict clears. Physical endpoint assertion corrects
+the timed reference; normal user limits stay distinct from physical travel.
+
+This is an open-loop duty-weighted approximation, not a measured velocity curve.
+Breakaway/load/supply changes and mechanical coast can produce drift; calibrating
+one full profile does not prove partial-move accuracy. Hardware comparison at
+intermediate positions is still required. No automatic fallback on encoder fault.
+
+### Position recovery and persistence
+
+Clean timed checkpoints restore automatically and Home displays ESTIMATED.
+Interrupted movement with an available saved position displays that height under
+POSITION UNCERTAIN: USE SAVED explicitly accepts the stale estimate; REFERENCE
+leaves position unconfirmed and returns to held controls for switch seeking.
+Acceptance persists EST UNCERTAIN until a physical endpoint or measured current
+height re-establishes position. Accepting an estimate never clears profile
+recalibration lockout. Without a timing model, Set current height requests height
+calibration instead of presenting a static value as a working time estimator.
+
+NVM v20 appends a24-byte TimedSettings extension at DeviceSettings offset80:
+two32-bit duty-ms areas; physical low/high; calibrated ramp/decel; stored directional
+cruise/minimum PWM; status0 absent/1 valid/2 recalibrate; mode0 Encoder/1 Timed;
+uncertain flag and reserved16 bits. DeviceSettings104 bytes; records168 bytes,
+CRC at152, commit at160,11 slots in the same reserved2KB page. Independent
+v1..17/128-byte and v18..19/144-byte readers preserve old settings, palette,
+encoder/touch calibration and position; old firmware upgrades to Encoder with no
+timed calibration. Downgrade cannot read v20 records. Stopped-only flash and dirty
+height marking remain; single-page erase rollover is still not power-fail atomic.
+Cancelled timed teaching does not resurrect its pre-jog saved position.
+
+### Build, memory and validation
+
+Timed mode initially exceeded FLASH, so compiler AND linker now use-flto in
+CubeIDE Debug/Release, generated Debug C fragments/makefile and the reproducible
+ARM builder. USB is retained; IRQ vector targets (ADC1_2,TIM2,TIM6_DAC,SysTick,
+USB_LP) and USB CDC callback/class symbols are present in the linked image.
+Close/reopen the CubeIDE project after pulling the.cproject update, then Clean /
+Build all; do not reuse old build products with the new flags. No new C build unit.
+
+Actual Arm GNU13.2.1 -Os/LTO/nano/hard-float link uses60164/63488 FLASH bytes
+(3324 free),22440/32768 linker RAM (10328 free), text59660/data504/bss21936.
+The LTO link emits actual.ltrans.su reports; largest individual compiler-reported
+frame736B in hmi_main, not a proof of total stack depth. Headroom remains finite;
+other toolchains may produce different sizes. Raw ELF/map/report are in the
+isolated build-timed-final directory, not committed Debug outputs.
+
+All49 suites pass: original41 regression suites plus timed controller, full HMI
+wizard against a simulated linear motor/physical switches, applied-profile
+Cancel/Save lockout, explicit stale boot/re-reference, no-encoder sound and tagged
+ADC faults, real TIM2/TIM6 stop-tail integration, independent v19->v20 persistence /
+partial append / rollover, and CubeIDE/generated/reproducible LTO consistency.
+These are offline evidence; simulated linear-motor agreement is not hardware
+validation of this motor's speed model. Actual cutoff/reference timing, switch
+polarity, full-profile traversal and intermediate height error need bench tests.
+
+Next bench: first verify both limit inputs and mapping/NO-NC behaviour in
+Diagnostics; then select/save Timed and run held calibration with a reasonable
+profile. Check both directions, partial presets, touch cancellation, changes to
+each profile field, clean/dirty restart choices, endpoint correction and existing
+current/fault protections. [TIMED_MODE_PROPOSAL.md](TIMED_MODE_PROPOSAL.md) is now
+the implementation/user guide; older proposal-only statements are superseded.
+
+## Superseded timed-mode design refinement2026-12-01 (draft only)
 
 User specifies profile-first calibration: prompt for Raise/Lower cruise speeds,
 ramp-up time and deceleration (distance/minimum PWM) before timed measurements.
@@ -25,7 +147,7 @@ omit selected deceleration from the final accepted profile calibration. Timed
 mode remains unimplemented. This documentation-only refinement changes no source,
 settings record, test/build result or hardware-validation status.
 
-## Latest delivery: prohibited limit actions and timed-mode draft (2026-12-01)
+## Previous delivery: prohibited limit actions and timed-mode draft (2026-12-01)
 
 Implementation source `001854ddb16ddab494d9a223fac344bbc6bf3032`; a following documentation commit records it.
 All41 host suites pass. Actual ARM13.2.1 -Os/hard-float/nano build:60724/63488 FLASH

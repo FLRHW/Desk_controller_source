@@ -1,10 +1,20 @@
 # Production motor notifications
 
 Date: 2026-11-30. Branch: `driver`. Implementation source:
-`001854ddb16ddab494d9a223fac344bbc6bf3032`. Initial integration was b0641214 (delivered a9e2851).
+`afd0728cffee71f31e5246b1b56865544b75c58d`. Initial integration was b0641214 (delivered a9e2851).
 Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
+
+## Timed-mode compatibility2026-12-01
+
+Source `afd0728cffee71f31e5246b1b56865544b75c58d` makes encoder readiness/epoch checks mode-aware:
+explicit Timed mode can play existing accepted notifications without an encoder.
+It does not weaken active/off-tagged ADC classification, current limits, physical
+switch/audio ownership gates or latched-fault suppression. Audio contributes zero
+to the timed height estimator. Mode-specific sound completion and clipping tests
+pass; all49 suites and actual LTO ARM link pass. Hardware validation pending.
+Sounds ON/OFF and the once-on-release prohibited boundary action are unchanged.
 
 ## Latest delivery: prohibited limit actions and timed-mode draft (2026-12-01)
 

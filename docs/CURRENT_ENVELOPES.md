@@ -1,9 +1,18 @@
 # Stepped current envelopes and commissioning
 
-Implementation source: `46025bff98064a86f520310bc193ded1c92618fa`, branch `driver`.
-Implemented, all41 host suites pass, actual ARM build/link fits. Hardware validation
+Implementation source: `afd0728cffee71f31e5246b1b56865544b75c58d`, branch `driver`.
+Implemented, all49 host suites pass, actual ARM build/link fits. Hardware validation
 is partial: the prior1ms overcurrent stop avoided brick shutdown in the reported
 trial; new50ms user/runtime paths and current accuracy need bench checks.
+
+## Timed mode compatibility2026-12-01
+
+Current envelopes, per-sample clipping classification, acquisition freshness and
+fault taper priorities remain active in explicit Timed mode/calibration without
+an encoder. Directional timing starts at real nonzero PWM as before.49 suites and
+actual LTO ARM link pass; new timed hardware behaviour remains unvalidated. See
+TIMED_MODE_PROPOSAL.md for commissioning; this document's current settings and
+sample rules apply to both modes.
 
 ## Fault evidence (new; hardware pending)
 

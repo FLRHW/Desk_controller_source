@@ -33,6 +33,15 @@ notification):60724 FLASH (2764 free),21936 RAM (10832 free),+112 FLASH/+8 RAM
 versus the envelope snapshot image. Actual ARM link and41 regression suites pass.
 Timed-mode proposal is documentation only, and its eventual fit remains unproven.
 
+Timed-mode delivery source `afd0728cffee71f31e5246b1b56865544b75c58d` uses60164 FLASH (3324 free),
+22440 linker RAM (10328 free), text59660/data504/bss21936, with-Os **and LTO**.
+The earlier60724-byte image was non-LTO; do not attribute the net difference to
+individual features. The first timed implementation exceeded FLASH without LTO;
+compiler/linker flags now match across CubeIDE and the reproducible build. USB
+and all existing functions retained. Actual49-suite/ARM validation passes;
+LTO/timed hardware behaviour and aggregate stack high-water remain pending.
+Largest compiler-reported individual frame736B (hmi_main), not whole-call depth.
+
 ## Time travel
 
 Removing only its drawing calls and letting the unused helper be discarded reduces

@@ -2,6 +2,14 @@
 
 Date: 2026-11-28. **Reviewed design with a firmware subset now implemented; see delivery status.**
 
+## Current implementation notice2026-12-01
+
+This document/HTML is a historical design record. The former preview Mode is now
+a real saved Encoder/Timed toggle, Height opens the mode-specific calibration,
+and timed commissioning is implemented. Refer to TIMED_MODE_PROPOSAL.md and the
+latest PROJECT_HANDOVER/SESSION_STATE sections for current firmware behaviour;
+older NOT IMPLEMENTED/preview statements below are superseded.
+
 ## Agreement status
 
 The user explicitly agreed to:
