@@ -1,12 +1,61 @@
 # Current session state
 
-Date: 2026-11-30. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `46025bff98064a86f520310bc193ded1c92618fa`.
+Date: 2026-12-01. Repository: FLRHW/Touch. Branch: `driver`.
+Implementation source commit: `001854ddb16ddab494d9a223fac344bbc6bf3032`.
 A following documentation commit records this source; `git log -1` gives branch
 tip. Earlier04d5cab recorded hardware-confirmed production sounds. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: envelope fault evidence, reset feedback and8 A ceiling (2026-11-30)
+## Latest delivery: prohibited limit actions and timed-mode draft (2026-12-01)
+
+Implementation source `001854ddb16ddab494d9a223fac344bbc6bf3032`; a following documentation commit records it.
+All41 host suites pass. Actual ARM13.2.1 -Os/hard-float/nano build:60724/63488 FLASH
+(2764 free),21936/32768 linker RAM (10832 free), text60292/data432/bss21504.
+Delta versus preceding snapshot/8-A image:+112 FLASH,+8 RAM. Input hashes match
+Core source/headers. New limit-action sound is **implemented/offline-tested/ARM-
+linked; hardware pending**. No board programmed or CI run.
+
+An outward held Raise at/above configured Max or Lower at/below configured Min
+now queues one Invalid motif after30ms stable release. It does not repeat while
+held; a new distinct press can notify again. This preserves touch-preempts-sound,
+Sounds OFF and all physical/current/encoder/fault/audio ownership gates. Allowed
+movement away supersedes the pending rejected-action notice. The common manual
+preparation path covers Home and Motor Test; explicit height teaching bypasses
+software bounds as before and does not queue this sound. No limit, motion,
+waveform, settings layout/version or USB behavior was changed. Tests exercise
+both bounds, a long hold with a10ms release glitch, two distinct presses, mute,
+allowed interior movement and unchanged existing sound/safety regressions.
+
+### Hardware feedback recorded2026-12-01
+
+User confirms the8-A ceiling is available and Reset highlights while held.
+User says the envelope "seems to be working properly": positive bench observation,
+not independent validation of every stage/time/current threshold or ADC accuracy.
+Limit switches are explicitly **still untested**. No new hardware confirmation
+was supplied for fault snapshot fields/retention or50ms taper timing.
+
+### Timed mode remains a proposal only
+
+See [TIMED_MODE_PROPOSAL.md](TIMED_MODE_PROPOSAL.md). Confirmed choices: guided
+held-control calibration; reuse saved estimated height; after interrupted motion
+offer stale saved estimate with a warning and explicit user choice; fixed
+calibrated directional cruise speeds initially; **retain ramp-up and deceleration**.
+This supersedes the earlier suggestion to disable ramps in a simple first mode.
+
+The draft proposes separate directional full-span measurements, an explicitly
+marked estimated-height UI, PWM-weighted integration including stopping tails,
+physical-endpoint drift correction, separate saved mode/calibration provenance,
+and mode-aware diagnostics/protections. Those details are not yet approved or
+implemented. In particular the linear duty/speed approximation and first-pass
+calibration without a valid deceleration distance estimate need review/bench
+validation. Existing Mode tile remains a preview; no timed estimator/calibration,
+new settings schema, encoder-free operation or boot recovery was implemented.
+
+Next: user reviews the proposal; hardware-check the new boundary notification
+and outstanding limit switches before later timed-mode commissioning. Use a
+separate implementation go-ahead for timed mode. Preserve old encoder operation.
+
+## Previous delivery: envelope fault evidence, reset feedback and8 A ceiling (2026-11-30)
 
 Implementation source `46025bff98064a86f520310bc193ded1c92618fa`; following documentation commit records it.
 All41 host suites pass. Actual ARM13.2.1 -Os/hard-float/nano image uses60612/63488
@@ -907,7 +956,7 @@ Do not treat these as part of the completed recent-refinement list.
   Plausible stuck-zero sensing is not detected. PWM is not regulated speed; stall
   guard 1s after ramp can reject very slow/coarse motion or too-low minimum duty.
 - Single-page journal rollover is not power-fail atomic. Interrupted movement
-  requires height confirmation. Code headroom is2564B in measured build; check
+  requires height confirmation. Code headroom is2764B in the latest measured build; check
   future compiler/feature changes and RAM/stack, not just source-file size.
 - HTML prototype is older; committed firmware and handover are authoritative.
 

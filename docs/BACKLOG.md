@@ -1,6 +1,6 @@
 # Project backlog
 
-Updated: 2026-11-30. Firmware: FLRHW/Touch (`driver`). Hardware:
+Updated: 2026-12-01. Firmware: FLRHW/Touch (`driver`). Hardware:
 FLRHW/Desk_controller. Statuses distinguish implemented/offline-tested work from pending requests;
 new features are not hardware-validated unless explicitly recorded. IDs are references, not priorities; no implementation order
 has been agreed. Keep this list and the handover documents current as work advances.
@@ -60,9 +60,19 @@ has been agreed. Keep this list and the handover documents current as work advan
 | FW-12 | Firmware / hardware matching | Update current conversion for fitted620ohm resistor | Shared motion/display/sound conversion now620ohm; raw1000 ->2002mA. Existing amp settings unchanged, correcting old24.4% underread/~32.3% excess physical thresholds. No NVM change. Diagnostic ADC-pin protection remains HW-03. | Implemented /37 suites + ARM-linked; hardware pending |
 | FW-13 | Firmware / current cutoff | Fixed1ms linear PWM decrease on ordinary overcurrent | Immediate fault latch, then75/50/25/0% of initial duty in250us steps. Continue ADC; preload-safe PWM updates. Explicit hard Stop/emergency/limits/clip/acquisition faults abort immediately; user release preserves the shorter1ms taper.2ms missed-IRQ backstop. Sound protection stays immediate. User reports brick no longer trips on updated firmware; exact PWM timing not independently captured. | Implemented /37 suites + ARM-linked; initial no-brick-trip hardware result confirmed |
 | FW-14 | Firmware / stop behaviour |50ms PWM taper for release/touch/runtime | Raise/Lower release (including test/teaching jog), preset touch cancellation and maximum-runtime expiry taper in200x250us steps. Repeated polls do not restart; runtime latches immediately; ADC/encoder/height/target guards retained. Overcurrent escalates to1ms from reduced duty; hard faults remain immediate. UI waits for physical OFF before flash. No new NVM fields. | Implemented /39 suites + ARM-linked; hardware pending |
-| FW-15 | Firmware / current settings | Raise configurable maximum to8 A | Both Raise/Lower envelope points and steady-state limits:0.1-A steps, ceiling8.0 A instead of5.0 A. Implemented after user go-ahead in46025bff; all six parser/editor/validation paths and flash round-trip tested. Saved/default limits unchanged; sound cap remains3 A. | Implemented /41 suites + ARM-linked; hardware pending |
-| UI-36 | Firmware / reset feedback | Highlight held Fault / Reset button | User observed no highlight during3-second reset hold. Now uses Highlights colour while validly held; clears on early release/drag-off/invalid contact. Reset/hide immediately at3 seconds on success, preserve blocked-reset and existing safety gates. | Original absence reported on hardware / fix implemented,41 suites + ARM-linked; hardware pending |
+| FW-15 | Firmware / current settings | Raise configurable maximum to8 A | Both Raise/Lower envelope points and steady-state limits:0.1-A steps, ceiling8.0 A instead of5.0 A. Implemented after user go-ahead in46025bff; all six parser/editor/validation paths and flash round-trip tested. Saved/default limits unchanged; sound cap remains3 A. | Implemented /41 suites + ARM-linked;8-A availability hardware-confirmed2026-12-01; threshold accuracy pending |
+| UI-36 | Firmware / reset feedback | Highlight held Fault / Reset button | User observed no highlight during3-second reset hold. Now uses Highlights colour while validly held; clears on early release/drag-off/invalid contact. Reset/hide immediately at3 seconds on success, preserve blocked-reset and existing safety gates. | Reset highlight hardware-confirmed2026-12-01; interruption/health-gate edge cases remain offline-tested |
 | FW-16 | Firmware / fault diagnostics | Envelope trip snapshot | Retain direction, point, elapsed ms, triggering4-sample mean and selected ceiling for ordinary overcurrent. ADC clipping shows ADC CLIP instead of a numeric estimate. Fault / Reset displays snapshot, retains after Reset until next fault/reboot; not a persisted waveform recorder. | Implemented /41 suites + ARM-linked; hardware pending |
+| FW-17 | Firmware / sound feedback | Prohibited outward movement at configured height bounds | Held Raise at/above Max or Lower at/below Min plays Invalid once after30ms stable release, respects Sounds OFF and audio gates. Common manual path; teaching excluded. New press may notify again. | Implemented /41 suites + ARM-linked; hardware pending |
+
+## Hardware feedback and timed draft2026-12-01
+
+User confirms8-A setting availability and Reset highlighting; envelope seems to
+work in observed operation, without a full per-stage electrical/timing validation.
+Physical limit switches remain explicitly untested. Timed mode decisions/proposed
+workflow are in [TIMED_MODE_PROPOSAL.md](TIMED_MODE_PROPOSAL.md): draft only,
+not firmware. Fixed calibrated cruise speeds must still retain ramp/deceleration;
+interrupted motion offers stale saved height with warning rather than forcing homing.
 
 ## FW-03: two-point height calibration requirements
 
@@ -119,8 +129,8 @@ Requested on 2026-11-28. **Future development only; not implemented.**
   with HW-02 rather than treating inferred time as a physical end stop.
 - Calibration moves between the lower and upper extremes while measuring travel
   time. Associate that travel with the physical height span; consider recording
-  separate raising/lowering times. Exact guided/automatic traversal controls and
-  endpoint-height entry are to be designed, not assumed to match FW-03.
+  separate raising/lowering times. Guided held controls are now selected; see TIMED_MODE_PROPOSAL.md for the
+  proposed endpoint/traverse sequence, still awaiting review.
 - Estimate intermediate height and time needed for a target from that calibration.
   Review effects of speed settings, ramp-up/deceleration, load and supply changes
   on the timing model and its uncertainty; calibration at one duty is not assumed

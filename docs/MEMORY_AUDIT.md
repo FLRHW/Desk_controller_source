@@ -28,6 +28,11 @@ Reset highlight and8-A ceiling):60612 FLASH (2876 free),21928 RAM (10840 free),
 new UI/evidence still hardware-pending. Historical feature-attribution tables below
 are unchanged; they are not a fresh per-feature attribution of this image.
 
+Latest2026-12-01 source `001854ddb16ddab494d9a223fac344bbc6bf3032` (prohibited outward-limit
+notification):60724 FLASH (2764 free),21936 RAM (10832 free),+112 FLASH/+8 RAM
+versus the envelope snapshot image. Actual ARM link and41 regression suites pass.
+Timed-mode proposal is documentation only, and its eventual fit remains unproven.
+
 ## Time travel
 
 Removing only its drawing calls and letting the unused helper be discarded reduces

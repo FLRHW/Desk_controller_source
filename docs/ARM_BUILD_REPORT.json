@@ -1,10 +1,10 @@
 {
   "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.2.rel1 (Build arm-13.7)) 13.2.1 20231009",
   "optimisation": "-Os, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4",
-  "flash_image_bytes": 60612,
+  "flash_image_bytes": 60724,
   "flash_region_bytes": 63488,
-  "flash_free_bytes": 2876,
-  "ram_data_bss_bytes": 21928,
+  "flash_free_bytes": 2764,
+  "ram_data_bss_bytes": 21936,
   "ram_region_bytes": 32768,
   "source_sha256": {
     "Core/Src/ILI9341_driver.c": "68a698b1e8ec3e14df803b885b7c35988017d6a54b1a148003ba569d601bb642",
@@ -12,7 +12,7 @@
     "Core/Src/encoder.c": "6ec740fb4ba505ee510edf4082804541e6aa581718d1981262f0263c22d70e45",
     "Core/Src/encoder_io.c": "bb68951bb27d249e88bf9cd835e7a89aae1f344526478c30d8f631f7796b072c",
     "Core/Src/fonts.c": "7128adf185adfa6627055e2c46d6c9ffa26b1ef5e4ce0b32d6a0a547bf3aae17",
-    "Core/Src/hmi.c": "2987006dbd5eb2279e0a362d5155ad91b0291d3ebb2d5298c82af8af7d82c399",
+    "Core/Src/hmi.c": "bc4f579be8c4d7e42bf699a802457f507971254afa2b39676096e2a1b41c420d",
     "Core/Src/main.c": "e7eb75b17e1f25527362391bbdec15f28f7311b8ffaa20c8459885ed95b4ae0a",
     "Core/Src/motor_control.c": "33329e8e4830ca17d707591c63e72d3b2e28038b90b7c1c596d61530fd29e6f8",
     "Core/Src/motor_io.c": "adf93c889b3bb4df6439ba33dd97434fee601ff53bb974d84e44f9be3c6f720f",
@@ -60,7 +60,7 @@
   },
   "linker_script_sha256": "a4a41af9c883468966d00d6bf0f4dcff99f80edce21ea6b92de08218b64cdb0d",
   "notes": "Target link/size evidence only; not hardware validation. RAM bss includes linker heap/stack reservation; inspect map and .su for alignment/stack details.",
-  "implementation_source_commit": "46025bff98064a86f520310bc193ded1c92618fa",
+  "implementation_source_commit": "001854ddb16ddab494d9a223fac344bbc6bf3032",
   "source_header_sha256": {
     "Core/Inc/touch.h": "3ea09a3a83d5ca558fe0d3341f4c3b5714fcd214b3da77ea4e61143ef8f840ca",
     "Core/Inc/device_settings.h": "0fd410fcccf78a20f009413bf1f87a1af9a9f7a7926a7c1025ca591bfa0c0e99",
