@@ -1,7 +1,9 @@
 # Timed mode — implementation and commissioning guide
 
-Date: 2026-12-01. Branch: `driver`. Source: `f290e56a772109ef0ccb978065ceaa2090e1027e`.
-Implemented/offline-tested/ARM-linked; **hardware validation pending**.
+Date: 2026-12-01. Branch: `driver`. Source: `133711c8ce92faa4f8e4e46b710e2d7bca758522`.
+Implemented/offline-tested/ARM-linked; new UI hardware validation pending.
+A guided NO-switch calibration has been reported successful; see SESSION_STATE.md
+for the exact profile, endpoints and limits of that evidence.
 The earlier draft is preserved in Git history. The latest handover/state sections
 are authoritative for architecture, safety scope and test evidence.
 
@@ -15,8 +17,9 @@ recovery). This is a clock/PWM estimate and cannot detect actual motor movement.
 
 ## Calibrate
 
-Verify both physical switches in Diagnostics first; the fitted board's switches
-have not yet been reported tested. Calibration is user-held, never automatic.
+Verify both physical switches in Diagnostics first. The fitted NO switches have
+stopped the reported guided calibration; repeat these checks for any changed
+wiring/contact/mapping. Calibration is user-held, never automatic.
 
 1. Open Calibration -> Height in Timed mode.
 2. Set/confirm Lower speed, Raise speed, ramp-up time, deceleration distance and
@@ -28,11 +31,15 @@ have not yet been reported tested. Calibration is user-held, never automatic.
 4. Hold Raise all the way to the upper switch; enter HIGH HEIGHT. Then hold Lower
    all the way back to the lower switch. These preliminary passes establish the
    duty-weighted travel model, using ramp-up before distance decel is available.
-5. Perform the following VERIFY PROFILE Raise and Lower passes with the selected
+5. If prompted to adjust operating limits/presets, correct each value using the
+   learned physical bounds. Next cycles the three adjustment pages; CONTINUE
+   validates the complete draft. Adjustments are saved with the verified calibration.
+6. Perform the following VERIFY PROFILE Raise and Lower passes with the selected
    ramp and distance deceleration active. Real switches terminate every leg.
-6. Results show physical low/high, UP eq / DN eq milliseconds (equivalent time at
-   each saved cruise duty), and calibration state. Back leaves Results; proceed
-   at SAVE VERIFIED PROFILE? to commit calibration and the lower-end position.
+7. REVIEW CALIBRATION shows physical low/high, UP eq / DN eq milliseconds
+   (equivalent time at each saved cruise duty), and Ready to save. Tap SAVE to
+   commit the verified profile, adjusted limits/presets and lower-end position.
+   CANCEL discards this calibration draft. Ordinary Results remains read-only.
 
 Release, reverse, invalid contact or fault during a measured leg aborts it. A
 cancelled/failed sequence cannot make the new profile valid. Missing endpoints

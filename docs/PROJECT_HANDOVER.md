@@ -2,13 +2,77 @@
 
 Repository: FLRHW/Touch. Active branch: `driver`; draft PR #3 targets
 `port/desk-controller`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Implementation source: `f290e56a772109ef0ccb978065ceaa2090e1027e` (2026-12-01).
+Implementation source: `133711c8ce92faa4f8e4e46b710e2d7bca758522` (2026-12-01).
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
-## Latest delivery: independent sound limit and sound-fault snapshot (2026-12-01)
+## Latest delivery: timed calibration navigation and Home status (2026-12-01)
+
+Implementation source `133711c8ce92faa4f8e4e46b710e2d7bca758522`; the following documentation commit records it.
+**Implemented / offline-tested / actual ARM-linked; these UI changes are not yet
+hardware-validated.** All53 regression suites pass. Arm GNU13.2.1 -Os/LTO/nano:
+FLASH61192/63488 bytes (2296 free), linker RAM22440/32768 (10328 free),
+text60688/data504/bss21936. Delta from f290e56a: +368 FLASH, no RAM increase.
+No board programmed by the agent; USB and motion/safety backend are unchanged.
+
+### Implemented UI fixes
+
+- Home clears and reuses the status region at x70/y2 for MOVING TO M1/M2/M3,
+  replacing ESTIMATED or EST UNCERTAIN during preset travel. Preset departure,
+  touch-to-stop and normal Home restoration remain unchanged.
+- Min/Max height editors now show and enforce learned physical endpoint bounds
+  for the active mode (including a provisional timed calibration). Presets use
+  the intersection of configured Min/Max and physical travel. Endpoint measurement
+  itself remains0..180cm, so an older calibration cannot constrain a new one.
+  Above-maximum digits are rejected as entered; below-minimum prefixes remain
+  usable, but invalid confirmation is rejected. No settings are silently clamped.
+- CALIBRATION ADJUST retains Back/Next and adds CONTINUE, validating the entire
+  draft before continuing. These adjustments are part of the calibration draft;
+  they are committed only after the verification legs and explicit final Save.
+- Final timed REVIEW CALIBRATION shows Ready to save with CANCEL/SAVE buttons;
+  Save validates fault/settings state and uses the existing stopped flash commit.
+  This replaces Results -> Back -> SAVE VERIFIED PROFILE? -> Proceed. Ordinary
+  Results remains read-only with Back. Existing encoder teaching flow is retained.
+- The held endpoint touch is consumed before drawing the height keypad, preventing
+  a held Lower/Raise finger from becoming a numeric key on the next screen.
+- Home names a switch-conflict fault LIMIT SWITCHES rather than MOTOR FAULT.
+  Fault detection/reset policy is unchanged; no switch fault is bypassed.
+
+### Newly reported hardware evidence (existing pre-fix firmware)
+
+During guided commissioning, the earlier generic Home motor fault was identified
+in diagnostics as LIMIT SWITCHES: RESET. After clearing it, diagnostics showed
+NO / GND=STOP, NORMAL, CLEAR, CLEAR. The cause of the original switch-conflict
+latch is not established. Both NO physical switches subsequently stopped their
+respective calibration legs and prompted for endpoint height. The user completed
+the initial positioning/preliminary travel and both VERIFY PROFILE passes with:
+Lower99%, Raise99%, ramp1s, decel1cm, minimum PWM20%. Results reported physical
+LOW74cm, HIGH84cm, UP eq25077ms, DN eq22189ms, Calibrated. The user explicitly
+confirmed74/84cm were intentional. Earlier73/93 values are superseded for this run.
+They subsequently reported MOVING TO Mx overlapping ESTIMATED during preset
+travel. The precise flashed commit and final save acknowledgement were not given.
+This validates the reported guided path and fitted NO endpoints, not intermediate
+height accuracy, NC/swapped wiring, power-loss recovery or every safety scenario.
+
+### Verification and next bench checks
+
+New regressions exercise learned-range hints/rejection/persistence in both modes,
+all M1/M2/M3 status positions and clearing (including timed ESTIMATED), held contact
+release before endpoint entry, and full timed adjustment of all five values followed
+by Continue, two verification legs and visible Save. Existing abort, encoder teach,
+fault, sound/current, switch, NVM, USB/source and UI regressions also pass.
+
+On hardware: verify the separated Home status, bounds matching entered endpoints,
+Continue after corrections, visible final Save, and persistence after reboot.
+Confirm sound-fault details and independent sound limit from the preceding delivery;
+those new policy changes have not yet received explicit user hardware confirmation.
+Check timed intermediate-height accuracy in each direction and after partial moves,
+profile-change lockout, interrupted travel/stale estimate and switch bounce/conflict.
+Do not infer a calibration/fault root cause from the earlier generic Home label.
+
+## Previous delivery: independent sound limit and sound-fault snapshot (2026-12-01)
 
 Implementation source `f290e56a772109ef0ccb978065ceaa2090e1027e`; following documentation commit records it.
 **Implemented/offline-tested/actual ARM-linked; new policy/diagnostics hardware

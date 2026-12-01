@@ -137,3 +137,8 @@ original other objects. They were not flashed or treated as fully tested variant
 no host regression suite/CI rerun for this documentation-only audit. Savings from
 separate variants should not be blindly added, because code/string sharing and
 alignment can change when combined. MEMORY_AUDIT.json records attribution/variants.
+
+Calibration/Home UI delivery2026-12-01 source `133711c8ce92faa4f8e4e46b710e2d7bca758522`:61192 FLASH
+(2296 free),22440 linker RAM (10328 free), text60688/data504/bss21936.
+Actual ARM -Os/LTO link and53 regression suites pass. Delta+368 FLASH/no RAM
+versus f290e56a; historical per-feature tables are not re-attributed.
