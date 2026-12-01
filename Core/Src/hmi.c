@@ -102,6 +102,7 @@ static void draw_fault_reset(void)
         Motor_GetFault()==MOTOR_FAULT_ENCODER ? "ENCODER FAULT" :
         Motor_GetFault()==MOTOR_FAULT_STALL ? "NO PROGRESS" :
         Motor_GetFault()==MOTOR_FAULT_WRONG_DIRECTION ? "WRONG DIRECTION" :
+        Motor_GetFault()==MOTOR_FAULT_SWITCH ? "LIMIT SWITCHES" :
         Motor_GetFault()==MOTOR_FAULT_RUN_TIME ? "RUN TIME" :
         Motor_GetFault()==MOTOR_FAULT_TIMEOUT ? "COMMAND TIMEOUT" : "MOTOR FAULT";
     ILI9341_FillRect(70,2,160,25,ui_background);
@@ -678,6 +679,22 @@ static const char *field_unit(SettingField field)
            Settings_Decimals(field)==1?"A":
            (field==SET_LOWER||field==SET_RAISE||field==SET_MIN_PWM)?"%":"cm";
 }
+/* Physical taught travel bounds the operational editors. Endpoint measurement
+   itself deliberately keeps0..180, independent of any older calibration. */
+static bool editor_height_bounds(const DeviceSettings *s,SettingField field,uint32_t *low,uint32_t *high)
+{
+    bool preset=field>=SET_M1 && field<=SET_M3;
+    if(!preset && field!=SET_MIN && field!=SET_MAX)return false;
+    *low=preset?s->min_cm:0;*high=preset?s->max_cm:180;
+    bool physical=!editing_height && (s->timed.mode?s->timed.status:s->cal_valid);
+    if(physical) {
+        unsigned bottom=s->timed.mode?s->timed.low_cm:s->cal_low_cm;
+        unsigned top=s->timed.mode?s->timed.high_cm:s->cal_high_cm;
+        if(*low<bottom)*low=bottom;
+        if(*high>top)*high=top;
+    }
+    return true;
+}
 static void draw_editor(const DeviceSettings *draft, SettingField field, const char *value, const char *error)
 {
     static const char *keys[16] = {"1","2","3","DEL","4","5","6","CLR",
@@ -692,13 +709,12 @@ static void draw_editor(const DeviceSettings *draft, SettingField field, const c
                        (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "0-100 PERCENT" : "0-180 cm";
     if(Settings_EnvelopeField(field))hint=Settings_EnvelopeTime(field)?"0-5000 ms / FROM START":
         Settings_EnvelopeUnlimited(field)?"0=UNLIMITED / 0.1-8 A":"0.1-8.0 A / STEP 0.1";
-    char range[24];
-    if (field >= SET_M1 && field <= SET_M3) {
-        char low[SETTINGS_TEXT_CAPACITY], high[SETTINGS_TEXT_CAPACITY];
-        Settings_Format(SET_MIN, draft->min_cm, low);
-        Settings_Format(SET_MAX, draft->max_cm, high);
-        strcpy(range, low); strcat(range, "-"); strcat(range, high); strcat(range, " cm");
-        hint = range;
+    char range[24];uint32_t minimum,maximum;
+    if(editor_height_bounds(draft,field,&minimum,&maximum)) {
+        char low[SETTINGS_TEXT_CAPACITY],high[SETTINGS_TEXT_CAPACITY];
+        Settings_Format(SET_MIN,minimum,low);Settings_Format(SET_MAX,maximum,high);
+        strcpy(range,low);strcat(range,"-");strcat(range,high);strcat(range," cm");
+        hint=minimum>maximum?"FIX HEIGHT LIMITS":range;
     }
     ILI9341_DrawStringNoDMA(8, 51, error ? error : hint, error ? RED : ui_text, ui_background);
     for (unsigned i = 0; i < 16; ++i) {
@@ -727,10 +743,9 @@ static bool edit_setting(DeviceSettings *draft, SettingField field)
         unsigned key = row * 4 + col;
         if (key == 12) return false; /* BACK cancels this field only. */
         if (key == 11) {
-            uint32_t parsed;
+            uint32_t parsed,low,high;bool bounded=editor_height_bounds(draft,field,&low,&high);
             if (Settings_Parse(field, value, &parsed) &&
-                (!(field >= SET_M1 && field <= SET_M3) ||
-                 (parsed >= draft->min_cm && parsed <= draft->max_cm)) &&
+                (!bounded || (parsed>=low && parsed<=high)) &&
                 Settings_Set(draft, field, parsed)) return true;
             error = "VALUE OUT OF RANGE"; redraw = true;
             MotorSound_Notify(MOTOR_SOUND_INVALID);
@@ -759,8 +774,9 @@ static bool edit_setting(DeviceSettings *draft, SettingField field)
             next[at] = digits[key]; next[at + 1] = '\0';
         }
         uint32_t candidate;
-        bool above_max = field >= SET_M1 && field <= SET_M3 &&
-            Settings_Parse(field, next, &candidate) && candidate > draft->max_cm;
+        uint32_t low,high;
+        bool above_max = editor_height_bounds(draft,field,&low,&high) &&
+            Settings_Parse(field,next,&candidate) && candidate>high;
         if (Settings_InputAllowed(field, next) && !above_max) {
             strcpy(value, next); selected = false; error = NULL;
         } else {error = "VALUE LIMIT REACHED";MotorSound_Notify(MOTOR_SOUND_INVALID);}
@@ -838,7 +854,8 @@ static void run_preset(unsigned index)
     /* Initial drawing and the dirty-marker flash write run with PWM off. */
     draw_screen();
     char title[] = "MOVING TO M1"; title[11] = '1' + index;
-    ILI9341_DrawStringNoDMA(70, 12, title, ui_text, ui_background);
+    ILI9341_FillRect(70,2,160,25,ui_background);
+    ILI9341_DrawStringNoDMA(70,2,title,ui_text,ui_background);
     ILI9341_DrawStringNoDMA(40, 125, "TOUCH TO STOP", ui_text, ui_background);
     if (!height_prepare_motion()) {
         message("PRESET NOT STARTED", "HEIGHT SAVE FAILED"); ui_delay(1500); return;
@@ -1402,12 +1419,17 @@ static void teach_adjust(DeviceSettings *candidate)
                 ILI9341_DrawStringNoDMA(232-strlen(number)*CHARWIDTH,y+20,number,ui_value,ui_background);
                 ILI9341_DrawStringNoDMA(243,y+20,"cm",ui_text,ui_background);
             }
-            text_button(4,194,100,46,"BACK",ui_box); text_button(110,194,100,46,"NEXT",ui_box);
+            text_button(4,194,100,46,"BACK",ui_box); text_button(110,194,100,46,"NEXT",ui_box);text_button(216,194,100,46,"CONTINUE",ui_box);
             redraw=ui_menu_invalidated=false;
         }
         uint16_t x,y; if(!next_tap(&x,&y))continue;
         if(y>=194 && y<240) {
             if(x>=4 && x<104)return;
+            if(x>=216 && x<316){
+                const char *error=Settings_Error(candidate);
+                if(!error)return;
+                menu_notice("CHECK HEIGHT LIMITS",error);redraw=true;
+            }
             if(x>=110 && x<210){page=(page+1)%3;redraw=true;}
         } else if(x>=4 && x<316 && y>=34) {
             unsigned slot=(y-34)/76;
@@ -1416,13 +1438,13 @@ static void teach_adjust(DeviceSettings *candidate)
     }
 }
 
-static void calibration_results(const DeviceSettings *draft)
+static bool calibration_results(const DeviceSettings *draft,bool review)
 {
-    if(!(draft->timed.mode?draft->timed.status:draft->cal_valid)) { menu_notice("CALIBRATION RESULTS","NO HEIGHT CALIBRATION"); return; }
+    if(!(draft->timed.mode?draft->timed.status:draft->cal_valid)) { menu_notice("CALIBRATION RESULTS","NO HEIGHT CALIBRATION"); return false; }
     bool redraw=true;
     while(1) {
         if(redraw || ui_menu_invalidated) {
-            ILI9341_FillScreen(ui_background); menu_header("CALIBRATION RESULTS",0,1,false);
+            ILI9341_FillScreen(ui_background); menu_header(review?"REVIEW CALIBRATION":"CALIBRATION RESULTS",0,1,review);
             static const char *labels[]={"LOW:","HIGH:","Scale:","Active:"};
             static const char *timed_labels[]={"LOW:","HIGH:","UP eq:","DN eq:","State:"};
             for(unsigned row=0;row<(draft->timed.mode?5U:4U);++row) {
@@ -1432,7 +1454,7 @@ static void calibration_results(const DeviceSettings *draft)
                     const TimedSettings *t=&draft->timed;
                     if(row<2){Settings_Format(SET_MIN,row?t->high_cm:t->low_cm,value);strcat(value," cm");}
                     else if(row<4){format_signed(t->area[row-2]/(row==2?t->raise_pct:t->lower_pct),value);strcat(value," ms");}
-                    else strcpy(value,t->status==1?"Calibrated":"Recalibrate");
+                    else strcpy(value,t->status==1?(review?"Ready to save":"Calibrated"):"Recalibrate");
                 } else if(row<2) {
                     Settings_Format(SET_MIN,row?draft->cal_high_cm:draft->cal_low_cm,value);
                     strcat(value," cm");
@@ -1443,11 +1465,18 @@ static void calibration_results(const DeviceSettings *draft)
                 ILI9341_DrawStringNoDMA(8,y,draft->timed.mode?timed_labels[row]:labels[row],ui_text,ui_background);
                 ILI9341_DrawStringNoDMA(96,y,value,ui_value,ui_background);
             }
-            text_button(4,194,100,46,"BACK",ui_box);
+            text_button(4,194,100,46,review?"CANCEL":"BACK",ui_box);
+            if(review)text_button(216,194,100,46,"SAVE",ui_box);
             redraw=ui_menu_invalidated=false;
         }
         uint16_t x,y;
-        if(next_tap(&x,&y) && x>=4&&x<104&&y>=194&&y<240)return;
+        if(!next_tap(&x,&y) || y<194 || y>=240)continue;
+        if(x>=4 && x<104)return false;
+        if(review && x>=216 && x<316) {
+            const char *error=Settings_Error(draft);
+            if(!error && !Motor_GetFault())return true;
+            menu_notice("CAL NOT SAVED",error?error:Motor_FaultText());return false;
+        }
     }
 }
 
@@ -1483,6 +1512,7 @@ static bool timed_leg(DeviceSettings *candidate, MotorDirection direction,bool m
 }
 static bool timed_height_input(DeviceSettings *candidate,bool high)
 {
+    while(!wait_release(10000))Motor_Service(); /* Consume the held endpoint contact. */
     DeviceSettings input=*candidate;input.min_cm=0;input.max_cm=180;
     input.memory_cm[0]=high?candidate->max_cm:candidate->min_cm;
     timed_jog_direction=high?MOTOR_RAISE:MOTOR_LOWER;
@@ -1516,8 +1546,7 @@ static void teach_timed(DeviceSettings *draft)
         candidate.timed.area[d]=Motor_TimedArea();
     }
     candidate.timed.status=1;candidate.timed.uncertain=0;
-    calibration_results(&candidate);
-    if(!menu_prompt("TIMED CALIBRATION","SAVE VERIFIED PROFILE?",true,false))goto done;
+    if(!calibration_results(&candidate,true))goto done;
     ui_stop_motion();Motor_EndTeach();candidate.saved_height_centi_cm=candidate.timed.low_cm*100;
     candidate.height_saved=1;candidate.height_dirty=0;
     if(TouchCal_SaveSettings(&ui_calibration,&candidate)){ui_settings=candidate;installed=true;}
@@ -1821,7 +1850,7 @@ static void settings_menu(void)
             ui_idle_enabled=false; calibrate_touch(); ui_idle_enabled=true; ui_last_touch=HAL_GetTick(); break;
         case ITEM_HEIGHT: set_current_height(); break;
         case ITEM_TEACH: teach_height(&draft); break;
-        case ITEM_RESULTS: calibration_results(&draft); break;
+        case ITEM_RESULTS: (void)calibration_results(&draft,false); break;
         case ITEM_RESTORE:
             if(draft.timed.mode){menu_notice("TIMED MODE","RECALIBRATE PROFILE");break;}
             if (!draft.cal_valid) menu_notice("RESTORE CAL","NO HEIGHT CALIBRATION");

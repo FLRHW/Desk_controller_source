@@ -4,6 +4,8 @@ extra=r'''
 typedef struct {unsigned at,end,x,y;bool valid;} Event;
 static Event ev[80];static unsigned n,next_at,end_at,seen_presets,seen_reference,denied,home_m1,home_m2,home_m3,stop_hints;
 static bool stall_sim;
+static bool header_clear;
+static void header_glyph(unsigned x,unsigned y,const char *s){if(!strncmp(s,"MOVING TO M",11)){assert(header_clear&&x==70&&y==2);header_clear=false;}if(!strcmp(s,"ESTIMATED"))assert(!Motor_MovingTo());}
 static void tap(unsigned x,unsigned y){ev[n++]=(Event){next_at,next_at+90,x,y,true};next_at+=300;}
 static bool point(uint16_t *x,uint16_t *y){
  for(unsigned i=0;i<n;++i)if(tick>=ev[i].at&&tick<ev[i].end){*x=ev[i].x;*y=ev[i].y;return ev[i].valid;}
@@ -55,12 +57,24 @@ int main(void){
  assert(!seen_presets&&!motor_runs);
  reset();reference();tap(190,180);stall_sim=true;run_ui(4500);
  assert(seen_presets==1&&Motor_GetFault()==MOTOR_FAULT_STALL&&!motor_output);
+ /* Timed Home paints ESTIMATED before each preset: the status region must be
+    cleared and reused, without ESTIMATED being repainted during travel. */
+ Settings_Default(&s);s.timed.mode=1;s.timed.status=1;s.timed.low_cm=70;s.timed.high_cm=140;
+ s.min_cm=70;s.max_cm=140;s.memory_cm[0]=95;s.memory_cm[1]=100;s.memory_cm[2]=105;
+ s.height_saved=1;s.saved_height_centi_cm=9000;s.saver_seconds=0;
+ s.timed.area[0]=s.timed.area[1]=350000;s.timed.raise_pct=s.raise_pct;s.timed.lower_pct=s.lower_pct;
+ s.timed.ramp_ds=s.ramp_up_ds;s.timed.decel_mm=s.decel_distance_mm;s.timed.min_pwm=s.min_pwm_pct;
+ assert(TouchCal_SaveSettings(&cal,&s));reset();tap(40,180);next_at=1500;tap(115,180);next_at=3000;tap(190,180);run_ui(5000);
+ assert(seen_presets==3&&!Motor_GetFault());
  puts("PASS: measured-height keypad, all M1/M2/M3 targets, reference requirement, raw-touch stop/consumption, drag cancellation and stalled-preset feedback");
 }
 '''
 if __name__=='__main__':
  source=fixture.replace('int main(void){','int calibration_suite_main(void){')
  source=source.replace('void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){','void ILI9341_DrawStringScale(uint16_t x,uint16_t y,const char *s,uint8_t z,uint16_t c,uint16_t b){if(label_override)label_override(s);')
+ source=source.replace('void ILI9341_FillRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t c){', 'static bool header_clear;\nvoid ILI9341_FillRect(uint16_t x,uint16_t y,uint16_t w,uint16_t h,uint16_t c){if(x==70&&y==2&&w==160&&h==25)header_clear=true;')
+ source=source.replace('void ILI9341_DrawStringNoDMA(', 'static void header_glyph(unsigned,unsigned,const char*);\nvoid ILI9341_DrawStringNoDMA(')
+ source=source.replace('    if(label_override)label_override(s);','    header_glyph(x,y,s);if(label_override)label_override(s);')
  source=source.replace('void HAL_Delay(uint32_t ms){','static unsigned end_at;static bool stall_sim;\nvoid HAL_Delay(uint32_t ms){')
  source=source.replace('++tick;host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);','++tick;if(motor_output&&!stall_sim)encoder_counter=(uint16_t)(encoder_counter+(motor_direction==MOTOR_RAISE?1:-1));host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);')
  source=source.replace('    assert(tick<120000);','    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')

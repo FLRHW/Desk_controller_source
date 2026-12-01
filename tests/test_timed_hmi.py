@@ -1,12 +1,13 @@
 """Drive the real timed wizard against a linear simulated motor and two physical end switches."""
 from test_touch_calibration import fixture,run_test
 extra=r'''
+static unsigned endpoint_release_at;
 static char page[32];static unsigned page_at,leg,verify_pages,stop_at_tick;static bool abort_leg,allow_stale;
 static int64_t physical_q=7000000;
 static void glyph(unsigned x,unsigned y,const char*s){
  if(x!=8||y!=2)return;
  strcpy(page,s);page_at=tick;
- if(!strcmp(s,"MEASURE TRAVEL")||!strcmp(s,"VERIFY PROFILE")){++leg;if(!strcmp(s,"VERIFY PROFILE"))++verify_pages;}
+ if(!strcmp(s,"MEASURE TRAVEL")||!strcmp(s,"VERIFY PROFILE")){endpoint_release_at=0;++leg;if(!strcmp(s,"VERIFY PROFILE"))++verify_pages;}
 }
 static bool point(uint16_t*x,uint16_t*y){
  if(tick>=100&&tick<190){*x=20;*y=20;return true;}
@@ -16,13 +17,14 @@ static bool point(uint16_t*x,uint16_t*y){
  unsigned age=tick-page_at;if(age<100)return false;
  if(!strcmp(page,"MEASURE TRAVEL")||!strcmp(page,"VERIFY PROFILE")){
   if(abort_leg&&leg==2&&age>1000)return false;
+  if(physical_limits&(leg%2?1:2)){if(!endpoint_release_at)endpoint_release_at=tick+150;if(tick>=endpoint_release_at)return false;}
   *x=leg%2?60:240;*y=150;return true;
  }
  if(age>=190)return false;
  if(!strcmp(page,"LOWER SPEED")||!strcmp(page,"RAISE SPEED")||!strcmp(page,"RAMP UP TIME")||
     !strcmp(page,"DECEL DISTANCE")||!strcmp(page,"MIN PWM")||!strcmp(page,"M1 HEIGHT")||!strcmp(page,"SET CURRENT HEIGHT")||!strcmp(page,"LOW HEIGHT")||!strcmp(page,"HIGH HEIGHT")){*x=277;*y=173;return true;}
  *x=40;*y=217;
- if(!strcmp(page,"TIMED PROFILE")||!strcmp(page,"TIMED CALIBRATION"))*x=260;
+ if(!strcmp(page,"TIMED PROFILE")||!strcmp(page,"REVIEW CALIBRATION"))*x=260;
  if(!strcmp(page,"POSITION UNCERTAIN")&&allow_stale)*x=260;
  return true;
 }
@@ -52,7 +54,7 @@ int main(void){
  puts("PASS: real profile-first timed wizard, physical switches, preliminary and full-profile passes, separate areas, no encoder, clean persistence and abort without valid calibration");
 }
 '''
-if __name__=='__main__':
+def run_case(extra):
  source=fixture.replace('int main(void){','int calibration_suite_main(void){')
  source=source.replace('void ILI9341_Init(void){Motor_Init();Encoder_Init();}','void ILI9341_Init(void){Motor_Init();}')
  source=source.replace('void ILI9341_DrawStringNoDMA(', 'static void glyph(unsigned,unsigned,const char*);\nvoid ILI9341_DrawStringNoDMA(')
@@ -68,3 +70,5 @@ if __name__=='__main__':
  # Every test run starts at the physical low endpoint, independent of MCU boot.
  extra=extra.replace('assert(TouchCal_SaveSettings(&cal,&cfg));run(65000);','physical_q=7000000;assert(TouchCal_SaveSettings(&cal,&cfg));run(65000);')
  run_test(source+extra)
+
+if __name__=="__main__":run_case(extra)

@@ -1,9 +1,9 @@
 {
   "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.2.rel1 (Build arm-13.7)) 13.2.1 20231009",
   "optimisation": "-Os with LTO, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4",
-  "flash_image_bytes": 60824,
+  "flash_image_bytes": 61192,
   "flash_region_bytes": 63488,
-  "flash_free_bytes": 2664,
+  "flash_free_bytes": 2296,
   "ram_data_bss_bytes": 22440,
   "ram_region_bytes": 32768,
   "source_sha256": {
@@ -12,7 +12,7 @@
     "Core/Src/encoder.c": "6ec740fb4ba505ee510edf4082804541e6aa581718d1981262f0263c22d70e45",
     "Core/Src/encoder_io.c": "bb68951bb27d249e88bf9cd835e7a89aae1f344526478c30d8f631f7796b072c",
     "Core/Src/fonts.c": "7128adf185adfa6627055e2c46d6c9ffa26b1ef5e4ce0b32d6a0a547bf3aae17",
-    "Core/Src/hmi.c": "cfc3a995479546f749ef1666d80d2f7147359a3c74a22c183fc157d403e4c380",
+    "Core/Src/hmi.c": "1d5dfefbc76b328e14c96d61841835b88e18648bb6019f90b12d9b0abbcb76e6",
     "Core/Src/main.c": "e7eb75b17e1f25527362391bbdec15f28f7311b8ffaa20c8459885ed95b4ae0a",
     "Core/Src/motor_control.c": "3a6ebe8892bdd83876ecab4efc5736803eb222c69faa5018ed5290f6e80cde70",
     "Core/Src/motor_io.c": "adf93c889b3bb4df6439ba33dd97434fee601ff53bb974d84e44f9be3c6f720f",
@@ -81,5 +81,5 @@
   "cubeide_project_sha256": "0fc6350b5ecbe48c81bd99fabc9978945f5c8a5651f1883f528157694c20c332",
   "build_script_sha256": "1afa283559c1832f50d71ff4fa30fbf298bc4c99648cadd0dd30c08b4e5bfa59",
   "ioc_sha256": "9f0a838e44e37eb06fe53c5caec8f367f47b186dee61aa10ec2144305d803ace",
-  "host_test_suites": 51
+  "host_test_suites": 53
 }
