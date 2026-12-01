@@ -1,10 +1,87 @@
 # Production motor notifications
 
 Date: 2026-11-30. Branch: `driver`. Implementation source:
-`afd0728cffee71f31e5246b1b56865544b75c58d`. Initial integration was b0641214 (delivered a9e2851).
+`f290e56a772109ef0ccb978065ceaa2090e1027e`. Initial integration was b0641214 (delivered a9e2851).
 Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
+
+## Latest delivery: independent sound limit and sound-fault snapshot (2026-12-01)
+
+Implementation source `f290e56a772109ef0ccb978065ceaa2090e1027e`; following documentation commit records it.
+**Implemented/offline-tested/actual ARM-linked; new policy/diagnostics hardware
+validation pending.** All51 regression suites pass. Arm GNU13.2.1 -Os/LTO/nano:
+FLASH60824/63488 bytes (2664 free), linker RAM22440/32768 (10328 free),
+text60320/data504/bss21936. Delta from timed delivery:+660 FLASH, no RAM increase.
+No board programmed or CI run. Encoder/timed motion, waveform parameters, USB,
+current acquisition classification and existing hard-stop priorities retained.
+
+### Hardware report and reproducible cause
+
+At configured Min, pressing Lower produced OVERCURRENT: RESET, with no Stage /
+Elapsed /I-LIM rows under Fault / Reset. User heard the prohibited melody and
+reported a1.2-A Point3 setting.3–4 melodies meant3–4 distinct presses, not an
+uncommanded replay; the final melody was interrupted. Exact instantaneous current
+was not measured. The preceding sound path used min(Raise P3,Lower P3,3 A), so a
+1.2-A steady limit could terminate a perfectly audible melody. Ordinary motion
+trips captured snapshots; sound_trip did not, explaining the empty detail area.
+The tests reproduce this path with a1.80-A active-sample mean and a1.2-A ceiling.
+This is source/offline causal evidence, not independent hardware current proof.
+
+User selected a single separate melody limit instead of reusing motion envelopes.
+It is now adjustable under Motion control -> Current envelope -> Sound limit:
+0.1–3.0 A in0.1-A steps, default3.0 A. UI -> Sounds remains the ON/OFF toggle with
+no diagnostic child page. Audio ignores the Raise/Lower motion envelope currents,
+times, Unlimited setting and startup clipping exception. Changing Sound limit
+neither changes motion limits nor invalidates timed calibration. The3-A maximum
+retains the earlier experimental cutoff range; this is a shutdown ceiling, not
+volume or regulated current. The accepted melody frequencies/durations/duties
+and30ms gaps were not changed.
+
+Audio still trips immediately when its progressive active-sample mean reaches
+2*sound limit, or after40ms continuously over the sound limit. Active ADC clipping
+remains immediate; acquisition-start drive tags/off-state handling are unchanged.
+Sound still cannot excite against a latched fault and does not borrow ordinary
+motion's1/50ms shutdown taper. The new default solves the reproduced1.8-A/1.2-A
+shared-threshold case, but does not promise that every hardware transient is <3 A.
+
+### Fault / Reset details
+
+Sound faults now retain source melody and1-based note, that note's elapsed ms,
+the triggering measured current (when available) and actual sound limit. Example:
+Source: SND INVALID N1; Elapsed:41 ms; I/LIM:1.80 /1.20 A. This identifies audio
+rather than falsely labeling an envelope point. The average is the existing
+progressive active-sample mean up to32 samples, not ordinary motion's4-sample
+window. ADC CLIP and NO DATA replace fabricated currents for clipping/acquisition/
+timing faults. Gap/tail conversions attribute the preceding/final note correctly.
+
+Reset retains this snapshot; the next new/changed fault replaces/clears it and
+reboot clears it. A later shutdown conversion cannot overwrite the first fault.
+Normal motion still shows Raise/Lower P1/P2/P3 and its4-sample triggering mean.
+The sound event/note/current-valid fields reuse the old snapshot padding; size
+stays28 bytes. The removed cumulative sound diagnostic counters remain absent
+from production; only the fault snapshot is retained.
+
+### NVM and verification
+
+Settings v21 reuses former reserved byte42 as sound_current_da (1..30), leaves
+byte43 reserved. v1..20 upgrade to30/default3 A, preserving all other settings,
+encoder/touch/timed calibration and saved position. DeviceSettings104 bytes and
+records168 bytes/CRC152/commit160/11 slots are unchanged. Older firmware cannot
+read v21 records; single-page rollover power-failure limitation remains.
+
+New test_sound_fault_detail and test_sound_fault_hmi cover the user's Lower-at-Min
+sequence, multiple distinct presses, no translation, independent default3 A with
+motion P3=1.2 A, explicitly selected1.2-A audio cutoff, source/note/mean/threshold,
+Reset retention, clipping/no-data/tails and actual numeric Sound limit editing /
+persistence. Independent v20 migration preserves timed calibration and new sound
+setting edits do not invalidate its profile. All prior49 suites remain passing.
+
+Bench next: upgrade (new Sound limit defaults3.0 A), try the prohibited action
+at each software bound and verify one cue per distinct press. If a sound fault
+occurs, record Source/note, Elapsed and I/LIM. Check ordinary motion faults still
+show envelope stages. Timed mode/physical switch and intermediate-height validation
+remain outstanding; user has not supplied new results for those features.
 
 ## Timed-mode compatibility2026-12-01
 
@@ -199,15 +276,15 @@ safe just to make it audible. Making a particular fault audible needs a justifie
 safe policy or a separate annunciator, not a fault bypass. Reset is never invoked
 by sound. Cleanup sample errors cannot overwrite an earlier emergency latch.
 
-Audio current limit is the lower of saved Raise/Lower limits, capped at the beep
-bench's nominal3 A. This never raises configured protection. Nominal current gain
+Audio current limit is the independent saved Sound limit (0.1–3.0 A, default3 A).
+It no longer follows the motion Point3 limits. Nominal current gain
 is unchanged (1540,820 ohm,3.3 V). Twofold overload trips at the first valid partial
 mean; smaller sustained excess trips after40 ms. Active clipping>=4090 trips
 immediately. A partial mean is updated as active samples accumulate, reset after32
 and at the next note; final active samples are processed even after normal stop.
 Normal motion keeps its direction-specific limits,20-ms sampling and bounded32-
 sample read; current-read settling, reset-health checks and all ordinary motion
-supervision remain. Low saved limits may legitimately suppress/abort sounds.
+supervision remain. An explicitly low saved Sound limit may abort playback.
 
 ## ADC acquisition and shutdown classification
 

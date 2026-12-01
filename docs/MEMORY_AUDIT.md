@@ -42,6 +42,12 @@ and all existing functions retained. Actual49-suite/ARM validation passes;
 LTO/timed hardware behaviour and aggregate stack high-water remain pending.
 Largest compiler-reported individual frame736B (hmi_main), not whole-call depth.
 
+Source `f290e56a772109ef0ccb978065ceaa2090e1027e` adds independent Sound limit and sound-fault
+snapshot:60824 FLASH (2664 free),22440 linker RAM (10328 free),text60320/data504/
+bss21936 under the same-Os/LTO build. Delta:+660 FLASH, no RAM increase; snapshot
+fields reuse padding and NVM byte42 reuses reserved storage (record size unchanged).
+All51 suites and actual ARM link pass; hardware follow-up pending.
+
 ## Time travel
 
 Removing only its drawing calls and letting the unused helper be discarded reduces

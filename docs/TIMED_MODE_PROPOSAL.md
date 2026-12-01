@@ -1,6 +1,6 @@
 # Timed mode — implementation and commissioning guide
 
-Date: 2026-12-01. Branch: `driver`. Source: `afd0728cffee71f31e5246b1b56865544b75c58d`.
+Date: 2026-12-01. Branch: `driver`. Source: `f290e56a772109ef0ccb978065ceaa2090e1027e`.
 Implemented/offline-tested/ARM-linked; **hardware validation pending**.
 The earlier draft is preserved in Git history. The latest handover/state sections
 are authoritative for architecture, safety scope and test evidence.
@@ -80,12 +80,16 @@ as an automatic fallback after an encoder fault.
 
 Pull, close/reopen the CubeIDE project, then Clean and Build all before flashing.
 The project now uses `-flto` at compile and link; old objects must be rebuilt.
-Actual ARM build:60164 FLASH bytes (3324 free),22440 linker RAM (10328 free).
-All49 offline suites pass, including a full simulated calibration, no-encoder
+Actual ARM build:60824 FLASH bytes (2664 free),22440 linker RAM (10328 free).
+All51 offline suites pass, including a full simulated calibration, no-encoder
 presets, profile invalidation, stale recovery and real stop-taper backend tests.
 USB and encoder operation are retained; timed mode/LTO have not been hardware-tested.
 
 After calibration, check short and long M moves, manual stops, deceleration,
 profile-change lockout, restart choices and reference correction. Record measured
 intermediate-position error in SESSION_STATE.md before claiming accuracy. New
-settings v20 reads older records; do not assume older firmware can read v20.
+settings v21 reads older records; do not assume older firmware can read v21.
+
+Sound limit is independent of motion profiles (0.1–3.0 A/default3 A) and changing
+it does not require timed recalibration. Sound faults now show their own source
+and current snapshot under Fault / Reset.

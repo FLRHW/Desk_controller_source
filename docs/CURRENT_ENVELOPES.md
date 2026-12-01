@@ -1,9 +1,19 @@
 # Stepped current envelopes and commissioning
 
-Implementation source: `afd0728cffee71f31e5246b1b56865544b75c58d`, branch `driver`.
-Implemented, all49 host suites pass, actual ARM build/link fits. Hardware validation
+Implementation source: `f290e56a772109ef0ccb978065ceaa2090e1027e`, branch `driver`.
+Implemented, all51 host suites pass, actual ARM build/link fits. Hardware validation
 is partial: the prior1ms overcurrent stop avoided brick shutdown in the reported
 trial; new50ms user/runtime paths and current accuracy need bench checks.
+
+## Independent sound limit (v21)
+
+Current envelope now also contains a Sound limit tile:0.1–3.0 A in0.1-A steps,
+default3.0 A. It is independent of both motion envelopes, does not use their startup
+exceptions, and does not invalidate timed calibration. Save/Cancel uses the normal
+settings draft flow. UI/Sounds remains the simple ON/OFF tile. Fault / Reset now
+labels a sound trip SND INVALID/SAVE/TARGET/FAULT plus note, rather than leaving
+its envelope detail area empty. See SOUND_INTEGRATION.md for the different audio
+averaging/duration rules; ordinary motion's4-sample rules below are unchanged.
 
 ## Timed mode compatibility2026-12-01
 
