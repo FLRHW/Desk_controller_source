@@ -142,3 +142,12 @@ Calibration/Home UI delivery2026-12-01 source `133711c8ce92faa4f8e4e46b710e2d7bc
 (2296 free),22440 linker RAM (10328 free), text60688/data504/bss21936.
 Actual ARM -Os/LTO link and53 regression suites pass. Delta+368 FLASH/no RAM
 versus f290e56a; historical per-feature tables are not re-attributed.
+
+USB Home delivery2026-12-02 source `d043384316630bf55af8a64b6d12dae802b655e5`:63404 FLASH (84 free),
+20632 linker RAM (12136 free), text62900/data504/bss20128. Actual ARM GNU13.2.1
+-Os/single-partition LTO link and58 regression suites pass. Delta+2212 FLASH/-1808
+RAM versus133711c8; buffers shrink from1KB each to64B each. New protocol state and
+LTO layout also contribute; this is not isolated feature attribution.
+The reproducible script and CubeIDE link use -flto-partition=one. Both modes remain.
+Margin is compiler-sensitive; optional mode-specific builds are discussed, not
+implemented. No NVM region or safety feature was removed to achieve this fit.

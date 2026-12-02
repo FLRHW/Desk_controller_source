@@ -1,12 +1,96 @@
 # Current session state
 
-Date: 2026-12-01. Repository: FLRHW/Touch. Branch: `driver`.
-Implementation source commit: `133711c8ce92faa4f8e4e46b710e2d7bca758522`.
+Date: 2026-12-02. Repository: FLRHW/Touch. Branch: `driver`.
+Implementation source commit: `d043384316630bf55af8a64b6d12dae802b655e5`.
 A following documentation commit records this source; `git log -1` gives branch
 tip. Earlier04d5cab recorded hardware-confirmed production sounds. Draft PR #3 targets
 `port/desk-controller`; do not merge without user instruction.
 
-## Latest delivery: timed calibration navigation and Home status (2026-12-01)
+## Latest delivery: USB remote Home controls (2026-12-02)
+
+Implementation source `d043384316630bf55af8a64b6d12dae802b655e5`; the following documentation commit records it.
+**Implemented / offline-tested / actual ARM-linked; no USB hardware validation yet.**
+The existing Full Speed CDC port now implements DT v1, defined in USB_PROTOCOL.md.
+The board owns motion, profiles, protection, faults, calibration and NVM. The PC
+is a semantic remote display/input device; it does not run a second controller.
+
+### Implemented scope
+
+- Fixed16-byte CRC-8 requests /64-byte snapshots. Integer fields, no JSON/parser
+  allocation or framebuffer. Stream fragmentation/noise recovery; one outstanding
+  command/reply, persistent IN buffer until completion/ZLP. Mailbox overflow stops
+  remote ownership rather than executing queued movement. IRQ reception never
+  commands a motor or writes flash; the foreground services the protocol.
+- Status includes height/estimated/uncertain flags, current validity/mA, encoder
+  counts, PWM/state/fault, switches, limits/presets, timed readiness and retained
+  motion-envelope/sound-note fault details.24 numeric settings are read-only.
+- Awake Home grants a token/ordered control sequence. Held Raise/Lower uses the
+  saved board speed/profile; M1–M3 and whole-cm targets use Motor_MoveTo and all
+  existing reference, timed-calibration, target/runtime and protection gates.
+  The real stopped dirty-marker callback runs before any USB-driven movement;
+  quiet stopped-height checkpointing is shared with local controls.
+- Accepted keepalive/start/reset requests renew a300ms USB lease; suggested host
+  interval100ms. Duplicate/out-of-order sequences and queries never renew it.
+  STOP, DTR close, reset/deinit/suspend/disconnect, raw local touch or entering a
+  modal UI revoke the session. USB user cancellation uses the existing50ms taper;
+  all existing current/ADC/switch/hard-stop priorities remain unchanged. A local
+  stop-touch is consumed before permitting new physical-button motion.
+- Global STOP remains a user stop, not a separate emergency-stop latch: an actively
+  held local jog retains priority and can renew after the taper. Old USB commands
+  cannot resume without fresh ownership. Settings/calibration/diagnostics/saver
+  reject USB acquisitions; local wake/commissioning is still required.
+- Fault Reset is an explicit3s stream of held Reset requests and the existing
+  stopped/healthy-sensor acknowledgement. No fault bypass, automatic retry or
+  auto-resume. Prohibited movements notify Invalid once per valid control sequence;
+  target arrival notifies once; existing sound toggle/ownership/current gates apply.
+- USB descriptors now identify FLRHW / Desk Controller; VID/PID/MCU serial unchanged.
+  GET_LINE_CODING reports virtual1152008N1. Existing1KB application buffers are
+  reduced to64 bytes each (one Full Speed packet); endpoints/class remain CDC.
+- The dependency-free Python codec and read-only Linux probe support a future GUI
+  repository. `python3 scripts/desk_usb_probe.py /dev/ttyACM0` never acquires motion
+  ownership. GUI code itself is outside this repository/task.
+
+### Build / test evidence and limitations
+
+All58 regression suites pass. Added real-controller protocol, real CDC callback,
+codec/layout and actual Home/NVM integration tests cover fragmentation/CRC/noise,
+sequence/session freshness, both motion modes, preset/timed lockout, physical and
+software bounds, dirty-save failure, held reset, disconnect/overflow/backpressure,
+local contact consumption and once-only notifications. Existing motion/current/
+audio/encoder/timed/switch/NVM/UI regressions are retained.
+
+ARM GNU13.2.1, -Os/LTO/nano: FLASH63404/63488 bytes (**84 free**), linker
+RAM20632/32768 (12136 free), text62900/data504/bss20128. Versus133711c8:
++2212 FLASH /-1808 RAM. The size-tested link uses **-flto-partition=one**, recorded
+in CubeIDE Debug/Release, generated Debug makefile and the ARM build script.
+USB/ADC/TIM2/TIM6 IRQ vectors and CDC class remain in the linked image. Individual
+stack frames: hmi_main752B, DeskUSB_Poll136B; these are not a full stack bound.
+The calibration NVM2KB region is still excluded from the62KB firmware region.
+
+Flash margin is extremely small and compiler-version sensitive. Encoder-only and
+timed-only builds would recover mode-specific code if implemented via shared
+compile-time selection, but are **not implemented/selected in this delivery**.
+Keep both modes in this first USB version; consider variants before expanding
+USB settings/calibration. Do not delete protections/features or consume NVM to fit.
+
+No board programmed, PC enumeration/control/unplug or GUI hardware validation was
+performed by the agent. Previous motor/sound/NO-switch/timed calibration evidence
+remains as recorded below and is not proof of the new USB path. Bench next: first
+read-only probe, then GUI-held jog/release, presets/targets, raw touch stop, heartbeat
+loss/unplug/suspend, fault/Reset and reboot persistence in each mode. Reopen the
+CubeIDE project, Clean and Build so the new Core source/linker flag are loaded.
+Use the tested optimisation flags; a different compiler may overflow this margin.
+
+### Planned parity with the physical UI
+
+The user ideally wants a1:1 GUI but accepts staged implementation. This first
+version is Home control/status plus numeric settings reads. Remote setting drafts,
+validation/commit, colours/theme/contact toggles, setting current height/stale
+reference acceptance and guided calibration are planned. These must remain board
+validated/committed, with local/USB ownership rules, rather than being emulated by
+PC-side calculations. No opcode currently writes settings or starts calibration.
+
+## Previous delivery: timed calibration navigation and Home status (2026-12-01)
 
 Implementation source `133711c8ce92faa4f8e4e46b710e2d7bca758522`; the following documentation commit records it.
 **Implemented / offline-tested / actual ARM-linked; these UI changes are not yet
