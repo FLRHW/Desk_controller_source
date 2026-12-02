@@ -20,6 +20,8 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "usbd_cdc_if.h"
+#include "desk_usb.h"
+#include <string.h>
 
 /* USER CODE BEGIN INCLUDE */
 
@@ -152,6 +154,7 @@ USBD_CDC_ItfTypeDef USBD_Interface_fops_FS =
 static int8_t CDC_Init_FS(void)
 {
   /* USER CODE BEGIN 3 */
+  DeskUSB_Link(false);
   /* Set Application Buffers */
   USBD_CDC_SetTxBuffer(&hUsbDeviceFS, UserTxBufferFS, 0);
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, UserRxBufferFS);
@@ -166,6 +169,7 @@ static int8_t CDC_Init_FS(void)
 static int8_t CDC_DeInit_FS(void)
 {
   /* USER CODE BEGIN 4 */
+  DeskUSB_Link(false);
   return (USBD_OK);
   /* USER CODE END 4 */
 }
@@ -223,12 +227,13 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 
     break;
 
-    case CDC_GET_LINE_CODING:
-
-    break;
+    case CDC_GET_LINE_CODING: {
+      static const uint8_t coding[7]={0x00,0xC2,0x01,0x00,0,0,8}; /*1152008N1; virtual only. */
+      memcpy(pbuf,coding,sizeof coding);
+    } break;
 
     case CDC_SET_CONTROL_LINE_STATE:
-
+      DeskUSB_Link((((USBD_SetupReqTypedef *)pbuf)->wValue & 1U) != 0);
     break;
 
     case CDC_SEND_BREAK:
@@ -261,6 +266,7 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
+  DeskUSB_Receive(Buf, *Len);
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
   USBD_CDC_ReceivePacket(&hUsbDeviceFS);
   return (USBD_OK);
@@ -283,6 +289,7 @@ uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len)
   uint8_t result = USBD_OK;
   /* USER CODE BEGIN 7 */
   USBD_CDC_HandleTypeDef *hcdc = (USBD_CDC_HandleTypeDef*)hUsbDeviceFS.pClassData;
+  if (!hcdc || hUsbDeviceFS.dev_state != USBD_STATE_CONFIGURED) return USBD_FAIL;
   if (hcdc->TxState != 0){
     return USBD_BUSY;
   }
@@ -316,6 +323,19 @@ static int8_t CDC_TransmitCplt_FS(uint8_t *Buf, uint32_t *Len, uint8_t epnum)
 }
 
 /* USER CODE BEGIN PRIVATE_FUNCTIONS_IMPLEMENTATION */
+bool DeskUSB_TxIdle(void)
+{
+  USBD_CDC_HandleTypeDef *hcdc=hUsbDeviceFS.pClassData;
+  return !hcdc || hcdc->TxState==0;
+}
+bool DeskUSB_Transmit(uint8_t *bytes,unsigned count)
+{
+  uint32_t key=__get_PRIMASK();__disable_irq();
+  bool ok=CDC_Transmit_FS(bytes,count)==USBD_OK;
+  if(!key)__enable_irq();
+  return ok;
+}
+
 
 /* USER CODE END PRIVATE_FUNCTIONS_IMPLEMENTATION */
 
@@ -326,3 +346,4 @@ static int8_t CDC_TransmitCplt_FS(uint8_t *Buf, uint32_t *Len, uint8_t epnum)
 /**
   * @}
   */
+

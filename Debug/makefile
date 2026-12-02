@@ -65,7 +65,7 @@ main-build: Touch.elf secondary-outputs
 
 # Tool invocations
 Touch.elf Touch.map: $(OBJS) $(USER_OBJS) /mnt/Data/01_Engineering/01_Projects/93_Touch_display_test/Touch/STM32G431K8TX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -flto -o "Touch.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/mnt/Data/01_Engineering/01_Projects/93_Touch_display_test/Touch/STM32G431K8TX_FLASH.ld" --specs=nosys.specs -Wl,-Map="Touch.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+	arm-none-eabi-gcc -flto -flto-partition=one -o "Touch.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/mnt/Data/01_Engineering/01_Projects/93_Touch_display_test/Touch/STM32G431K8TX_FLASH.ld" --specs=nosys.specs -Wl,-Map="Touch.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 
@@ -96,3 +96,4 @@ warn-no-linker-script-specified:
 .PHONY: all clean dependents main-build fail-specified-linker-script-missing warn-no-linker-script-specified
 
 -include ../makefile.targets
+

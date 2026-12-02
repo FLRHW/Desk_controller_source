@@ -37,7 +37,7 @@ def main():
                 'Drivers/CMSIS/Include', 'Drivers/STM32G4xx_HAL_Driver/Inc/Legacy', 'USB_Device/App',
                 'USB_Device/Target', 'Middlewares/ST/STM32_USB_Device_Library/Core/Inc',
                 'Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc']
-    common = ['-mcpu=cortex-m4', '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard', '-mthumb', '--specs=nano.specs', '-flto']
+    common = ['-mcpu=cortex-m4', '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard', '-mthumb', '--specs=nano.specs', '-flto', '-flto-partition=one']
     objects = []
     for name in sorted(sources):
         source, obj = root / name, build / (name + '.o')
@@ -58,7 +58,7 @@ def main():
     text_size, data, bss = map(int, sized.splitlines()[-1].split()[:3])
     report = {
         'compiler': subprocess.check_output([compiler, '--version'], text=True).splitlines()[0],
-        'optimisation': '-Os with LTO, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4',
+        'optimisation': '-Os with single-partition LTO, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4',
         'flash_image_bytes': text_size + data, 'flash_region_bytes': 62 * 1024,
         'flash_free_bytes': 62 * 1024 - text_size - data,
         'ram_data_bss_bytes': data + bss, 'ram_region_bytes': 32 * 1024,
@@ -72,3 +72,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

@@ -29,6 +29,7 @@ void HAL_Delay(uint32_t);
 fixture = r'''
 #define _GNU_SOURCE
 #include "main.h"
+#include "desk_usb.h"
 #include "touch.h"
 #include "motor_io.h"
 #include "encoder.h"
@@ -108,6 +109,8 @@ static bool (*pressed_override)(void);
 static void (*label_override)(const char *);
 static TouchCalibration active;
 static const uint16_t target[5][2]={{24,24},{295,24},{24,215},{295,215},{159,119}};
+__attribute__((weak)) bool DeskUSB_TxIdle(void){return true;}
+__attribute__((weak)) bool DeskUSB_Transmit(uint8_t *bytes,unsigned count){return false;}
 uint32_t HAL_GetTick(void){return tick;}
 void HAL_Delay(uint32_t ms){
     for(uint32_t i=0;i<ms;++i){++tick;host_adc_tick();Motor_Tick1ms(tick);Encoder_Tick1ms(tick);}
@@ -227,7 +230,7 @@ def run_test(source=fixture, diagnostics=False):
                         *(['-DMOTOR_SOUND_DIAGNOSTICS'] if diagnostics else []),
                         '-Wno-pointer-to-int-cast', '-I'+tmp, '-I'+str(root/'Core/Inc'),
                         str(path/'fixture.c'), str(root/'Core/Src/touch_calibration.c'),
-                        str(root/'Core/Src/hmi.c'), str(root/'Core/Src/device_settings.c'),
+                        str(root/'Core/Src/hmi.c'), str(root/'Core/Src/desk_usb.c'), str(root/'Core/Src/device_settings.c'),
                         str(root/'Core/Src/motor_control.c'),str(root/'tests/sound_io_stub.c'), str(root/'Core/Src/encoder.c'),
                         '-Wl,--defsym=_touch_calibration_start=0x0800f800',
                         '-o', str(exe)], check=True)
@@ -254,4 +257,5 @@ def run_test(source=fixture, diagnostics=False):
 
 if __name__ == "__main__":
     run_test()
+
 

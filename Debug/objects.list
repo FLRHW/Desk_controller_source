@@ -2,6 +2,7 @@
 "./Core/Src/device_settings.o"
 "./Core/Src/fonts.o"
 "./Core/Src/hmi.o"
+"./Core/Src/desk_usb.o"
 "./Core/Src/main.o"
 "./Core/Src/stm32g4xx_hal_msp.o"
 "./Core/Src/stm32g4xx_it.o"
@@ -48,3 +49,4 @@
 "./Core/Src/motor_io.o"
 "./Core/Src/encoder.o"
 "./Core/Src/encoder_io.o"
+

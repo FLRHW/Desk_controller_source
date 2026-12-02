@@ -7,6 +7,7 @@
 #include "fonts.h"
 #include "motor_control.h"
 #include "encoder.h"
+#include "desk_usb.h"
 #include <string.h>
 
 
@@ -56,6 +57,8 @@ static void apply_theme(const DeviceSettings *s)
 }
 static uint32_t ui_last_touch;
 static bool ui_idle_enabled;
+static bool usb_home;
+static bool usb_prepare(void);
 /* A saver wake invalidates modal contents; rejected touches do not. */
 static bool ui_menu_invalidated;
 static bool editing_height, height_drawn, teaching_view;
@@ -76,6 +79,7 @@ static void menu_notice(const char *title,const char *line);
 static void ui_delay(uint32_t ms)
 {
     bool pressed=Touch_IsPressed();
+    DeskUSB_Poll(usb_home,pressed,&ui_settings,usb_prepare);
     if(pressed)limit_sound_releasing=false;
     else if(limit_sound_pending) {
         if(!limit_sound_releasing){limit_sound_releasing=true;limit_sound_released_at=HAL_GetTick();}
@@ -85,7 +89,7 @@ static void ui_delay(uint32_t ms)
         }
     }
     MotorSound_Service(pressed);
-    while(ms--){HAL_Delay(1);MotorSound_Service(Touch_IsPressed());}
+    while(ms--){HAL_Delay(1);DeskUSB_Poll(usb_home,Touch_IsPressed(),&ui_settings,usb_prepare);MotorSound_Service(Touch_IsPressed());}
 }
 /* Menu/flash transitions wait cooperatively for a requested user stop.
    Polling paths below request it without waiting, preserving fresh touch input. */
@@ -94,6 +98,11 @@ static void ui_stop_motion(void)
     Motor_UserStop();
     while(Motor_MovingTo() || MotorSound_Driving()){Motor_Service();ui_delay(1);}
     Motor_Stop(); /* Finalise status if timer OFF preceded the next SysTick. */
+}
+static __attribute__((noinline)) void draw_home_status(const char *text)
+{
+    ILI9341_FillRect(70,2,160,25,ui_background);
+    ILI9341_DrawStringNoDMA(70,2,text,ui_text,ui_background);
 }
 static void draw_fault_reset(void)
 {
@@ -105,8 +114,7 @@ static void draw_fault_reset(void)
         Motor_GetFault()==MOTOR_FAULT_SWITCH ? "LIMIT SWITCHES" :
         Motor_GetFault()==MOTOR_FAULT_RUN_TIME ? "RUN TIME" :
         Motor_GetFault()==MOTOR_FAULT_TIMEOUT ? "COMMAND TIMEOUT" : "MOTOR FAULT";
-    ILI9341_FillRect(70,2,160,25,ui_background);
-    ILI9341_DrawStringNoDMA(70,2,reason,ui_text,ui_background);
+    draw_home_status(reason);
     ILI9341_DrawRect(8,106,220,44,1,ui_box);
     ILI9341_DrawStringNoDMA(30,117,"RESET - HOLD 3s",ui_text,ui_background);
 }
@@ -381,6 +389,12 @@ static bool height_prepare_motion(void)
         return true;
     }
     return height_store(height, true, true);
+}
+
+static bool usb_prepare(void)
+{
+    bool ok=height_prepare_motion();
+    return ok && !Touch_IsPressed();
 }
 
 static bool height_prepare_manual(MotorDirection direction, unsigned percent)
@@ -854,8 +868,7 @@ static void run_preset(unsigned index)
     /* Initial drawing and the dirty-marker flash write run with PWM off. */
     draw_screen();
     char title[] = "MOVING TO M1"; title[11] = '1' + index;
-    ILI9341_FillRect(70,2,160,25,ui_background);
-    ILI9341_DrawStringNoDMA(70,2,title,ui_text,ui_background);
+    draw_home_status(title);
     ILI9341_DrawStringNoDMA(40, 125, "TOUCH TO STOP", ui_text, ui_background);
     if (!height_prepare_motion()) {
         message("PRESET NOT STARTED", "HEIGHT SAVE FAILED"); ui_delay(1500); return;
@@ -1872,6 +1885,7 @@ static void settings_menu(void)
 
 void hmi_main(void)
 {
+    usb_home=false;
     height_store_failed = height_observed = height_drawn = false;
     ui_menu_invalidated = limit_sound_pending = limit_sound_releasing = false;timed_jog_direction=MOTOR_STOP;
     height_attempt_at = HAL_GetTick() - 1000U;
@@ -1915,6 +1929,7 @@ void hmi_main(void)
     ui_last_touch = HAL_GetTick();
     ui_idle_enabled = true;
 
+    bool usb_shown=false;
     int highlighted = -1, candidate = -1;
     unsigned stable = 0, released = 0;
     int tap_origin = -1, tap_action = -1;
@@ -1924,6 +1939,7 @@ void hmi_main(void)
     uint32_t height_at = HAL_GetTick();
     while (1) {
         Motor_Service();
+        usb_home=false;
         if (idle_poll()) {
             ui_stop_motion();
             highlighted = candidate = -1; stable = released = 0;
@@ -1931,8 +1947,26 @@ void hmi_main(void)
             motor_fault_shown = false;
             continue;
         }
+        usb_home=!contact_active && !Touch_IsPressed();
+        DeskUSB_Poll(usb_home,Touch_IsPressed(),&ui_settings,usb_prepare);
+        bool remote=DeskUSB_Active();
+        if(remote!=usb_shown){
+            if(!remote && Touch_IsPressed()){usb_home=false;while(!wait_release(10000))ui_stop_motion();}
+            draw_ready_screen();usb_shown=remote;motor_fault_shown=false;
+            if(remote){
+                draw_home_status("USB");
+                ILI9341_DrawStringNoDMA(40,125,"TOUCH TO STOP",ui_text,ui_background);
+            }
+        }
+        if(remote){
+            if(Motor_GetFault() && !motor_fault_shown){draw_fault_reset();motor_fault_shown=true;}
+            ui_last_touch=HAL_GetTick();
+            if((uint32_t)(HAL_GetTick()-height_at)>=200U){draw_height();height_at=HAL_GetTick();}
+            ui_delay(10);continue;
+        }
         uint16_t x, y;
         bool touching = Touch_GetPoint(&x, &y);
+        usb_home=false; /* Local contacts and modal actions own the foreground. */
         int hit = touching ? button_at(x, y) : -1;
         if (hit != 7 || !touching || Motor_GetFault() == MOTOR_FAULT_NONE) reset_holding = false;
         else if (!reset_holding) { reset_at = HAL_GetTick(); reset_holding = true; }
@@ -2008,7 +2042,9 @@ void hmi_main(void)
             else if (height_store_failed) ILI9341_DrawStringNoDMA(8,130,"HEIGHT SAVE FAILED",RED,ui_background);
             motor_fault_shown = has_fault;
         }
+        usb_home=!contact_active && !Touch_IsPressed();
         ui_delay(10);
     }
 }
+
 
