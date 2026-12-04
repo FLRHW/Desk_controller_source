@@ -1952,9 +1952,14 @@ void hmi_main(void)
         bool remote=DeskUSB_Active();
         if(remote!=usb_shown){
             if(!remote && Touch_IsPressed()){usb_home=false;while(!wait_release(10000))ui_stop_motion();}
-            draw_ready_screen();usb_shown=remote;motor_fault_shown=false;
+            /* Home is already visible. A full repaint blocks foreground USB
+               for >131ms at 9.375MHz, after ACQUIRE has already replied. */
+            ILI9341_FillRect(8,106,220,44,ui_background);
+            ui_delay(0); /* Service a follow-up request between small LCD patches. */
+            draw_home_status(remote ? "USB" : "");
+            usb_shown=remote;motor_fault_shown=false;
+            if(!remote)height_drawn=false;
             if(remote){
-                draw_home_status("USB");
                 ILI9341_DrawStringNoDMA(40,125,"TOUCH TO STOP",ui_text,ui_background);
             }
         }

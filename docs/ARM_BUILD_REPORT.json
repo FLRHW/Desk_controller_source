@@ -1,19 +1,19 @@
 {
   "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
   "optimisation": "-Os with single-partition LTO, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4",
-  "flash_image_bytes": 62620,
+  "flash_image_bytes": 62464,
   "flash_region_bytes": 63488,
-  "flash_free_bytes": 868,
+  "flash_free_bytes": 1024,
   "ram_data_bss_bytes": 25000,
   "ram_region_bytes": 32768,
   "source_sha256": {
     "Core/Src/ILI9341_driver.c": "20161d4924e621149b5c6f83455e2782d98ccc91c6e875fa55de61ce8f57252a",
-    "Core/Src/desk_usb.c": "5608df23554a11e8076029fc3fd2d7e1d4436d84aab554c5c9ad3ceb2f4124cf",
+    "Core/Src/desk_usb.c": "6fc5ffd8f8cb655cef2634dc49890d74709122737a238fe4ad26f0e1e7208381",
     "Core/Src/device_settings.c": "d1677521c88dcb4031a8fd0bc9c5accbffbc96916c40956cb08a75c69c5f91ec",
     "Core/Src/encoder.c": "6ec740fb4ba505ee510edf4082804541e6aa581718d1981262f0263c22d70e45",
     "Core/Src/encoder_io.c": "e949f7a6238bd07f2b4968f1a77e9616e83a086029f0b627ba0342850d157772",
     "Core/Src/fonts.c": "1f061736e8aa50d09ea06c8cfd917fe665b26bee71f0663ac3f8bd170ec7da9a",
-    "Core/Src/hmi.c": "f435a1aca2542b6d82723b42a3507ecbb537c77ef126d0484cad774e7f419536",
+    "Core/Src/hmi.c": "2bba9ad5529b27a0782e40910e0be91f13ad9d77eab41964c534f52300e9a513",
     "Core/Src/main.c": "57f8e11576a503069525396b5ab0f5be007f3ebf24fd49a5868cdff4309abc6d",
     "Core/Src/motor_control.c": "3a6ebe8892bdd83876ecab4efc5736803eb222c69faa5018ed5290f6e80cde70",
     "Core/Src/motor_io.c": "adf93c889b3bb4df6439ba33dd97434fee601ff53bb974d84e44f9be3c6f720f",
@@ -60,46 +60,5 @@
     "USB_Device/Target/usbd_conf.c": "c81279e1dd8e26a0c4f396c83ea63d6e30a418228b56f1548929dbab432ecbf3"
   },
   "linker_script_sha256": "5a33ee4b5636eb6c1491e5fdaddc48937d069d1cf509e4353a58c867e6c63a8d",
-  "notes": "Target link/size evidence only; not hardware validation. RAM bss includes linker heap/stack reservation; inspect map and .su for alignment/stack details.",
-  "implementation_source_commit": "b10b922ff5890147cfdd821cd00accf3c5966bf5",
-  "source_header_sha256": {
-    "Core/Inc/ILI9341_driver.h": "79be93130d9f2cdfab141f19484fc9ebaf55e891426d0afb5eff7f28f6ca1c45",
-    "Core/Inc/desk_usb.h": "e5559350bd57ec0b0676b86e428e4223c302f58b9b49b0c85ca2ca27a9c8150a",
-    "Core/Inc/device_settings.h": "3839c2ff3acc4b7c5a6b4904cdde68e2f5a2bafd2e4b317cd5f8725de4cf0d30",
-    "Core/Inc/encoder.h": "5b39c7318be8412616e1b9ea7867d6c5657da97441abda9580ed812bec4efe91",
-    "Core/Inc/encoder_io.h": "d47c427800c651b23cdf229285923c735862949c8eb09652da020fc1e812c8f3",
-    "Core/Inc/fonts.h": "1a73fc62c04ae8a9ef40c97cc2a35108b8a58e8aefc0306e366603f94d9c262a",
-    "Core/Inc/hmi.h": "c9a379486aa5e8b1199dea0c7946666171a66556105f93e2ee8a98c92ac425ea",
-    "Core/Inc/main.h": "bbf0b30949fa9f13eb884274088a428677bea963b39da65a965696473a9c6071",
-    "Core/Inc/motor_control.h": "9f8dbee93163516762602c63d6133488c12c23fabe2e53186fa9b3b43b9db635",
-    "Core/Inc/motor_io.h": "4e1aea1b3e50365cd155bcce462d165079be8fc7aaffd8d044e4e323bfcae674",
-    "Core/Inc/shared.h": "32387956783379f4fe44fce6f9191cab93d3086f3c8769ba1232f95e6d5d6281",
-    "Core/Inc/stm32_assert.h": "0fb971dbee0fe2f9be640240bdc97f82921e5fa2ea4456c0289b3882ff5c2f17",
-    "Core/Inc/stm32g4xx_hal_conf.h": "143ea58e85dfc569d164a5e206984aebf0585b0419fb4b5c76ff82111dcdacd6",
-    "Core/Inc/stm32g4xx_it.h": "4ec3ae44c22eeb45f3ad15613311d0847f23ad0c3af0383eadcec92bd7e1bde8",
-    "Core/Inc/touch.h": "616ee7e8fb3d647367b93f73e43b5422e97a60507d6d18100e6ad7ea813e53ec",
-    "Core/Inc/touch_calibration.h": "71cdfd3c2d7832bf44b8ee5deac8b3338d8853115e8afc3533cb05100ff07b1c"
-  },
-  "cubeide_project_sha256": "8986e453a07f6ab415d8a19b7d4d59760caede47b3a26a2380e376be25d9f6c2",
-  "build_script_sha256": "dbafa19d215484840bf7532090773bf74a5d2d30e4b3ae6b1531e3e08b3fe5ce",
-  "ioc_sha256": "c1b647591de264ad1391e6c27c5c4dd87ec7781922f3ee736d1bf66801a61cb3",
-  "host_test_suites": 59,
-  "usb_transport_sha256": {
-    "USB_Device/App/usbd_cdc_if.c": "d8f1f0d6d714ba01c260f503396d708eef5840ef225ca23aa8ebd65bb7acc518",
-    "USB_Device/App/usbd_cdc_if.h": "014871e2aa6931af6c6a1896fd994ad8b55b9f47a6851525160e9363c61db6d8",
-    "USB_Device/App/usbd_desc.c": "8fec5236cd4bde7eac03f18a6ffa4effbc79c9a683a1e4fdcaa5852358f46a84",
-    "USB_Device/Target/usbd_conf.c": "c81279e1dd8e26a0c4f396c83ea63d6e30a418228b56f1548929dbab432ecbf3"
-  },
-  "ioc_path": "Desk_controller.ioc",
-  "project_name": "Desk_controller",
-  "firmware_output": "Desk_controller.elf",
-  "host_test_scope": "Full regression suite",
-  "font_asset_sha256": "fc3c52a12008b182583b0c48b422b9f5fd076671bf4df7b0fc303e21e8cdacb3",
-  "font_generator_sha256": "f3f3234799ed569050dffd6c9d3a97a577429db62c3ad215e8f13f44b228d31e",
-  "font_storage": {
-    "dictionary_bytes": 176,
-    "rle_bytes": 971,
-    "expanded_ram_bytes": 4370,
-    "original_row_digest": "691c856adb4e71a5d500f386d1a66176adef9ed9dbe7f8892cff2b90f8e57393"
-  }
+  "notes": "Target link/size evidence only; not hardware validation. RAM bss includes linker heap/stack reservation; inspect map and .su for alignment/stack details."
 }

@@ -105,6 +105,9 @@ static void status(const DeviceSettings *s,bool home,uint8_t op,uint16_t seq,uns
 }
 void DeskUSB_Poll(bool home,bool touched,const DeviceSettings *s,bool (*prepare)(void))
 {
+    /* Retire only after data AND ZLP completion, before inspecting the mailbox.
+       A host may have sent its next request since the previous foreground poll. */
+    if(pending && sent && DeskUSB_TxIdle())pending=false;
     uint32_t now=HAL_GetTick();
     uint8_t command[16];bool have=false,stop;
     uint32_t key=MotorIO_Lock();
@@ -171,8 +174,7 @@ void DeskUSB_Poll(bool home,bool touched,const DeviceSettings *s,bool (*prepare)
     }
     /* A reply buffer is immutable until the actual CDC completion, including ZLP. */
     if(pending){
-        if(sent){if(DeskUSB_TxIdle())pending=false;}
-        else if(linked && DeskUSB_Transmit(reply,sizeof response))sent=true;
-        else if(!linked)pending=false;
+        if(!sent && linked && DeskUSB_Transmit(reply,sizeof response))sent=true;
+        else if(!linked && !sent)pending=false;
     }
 }
