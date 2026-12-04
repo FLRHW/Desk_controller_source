@@ -9,6 +9,48 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## GUI notification cancellation fix — 2026-12-04
+
+GUI implementation `ea719bcd5378b8ee0c2fe829c6abd49e928f3631`; firmware regression source
+`640b08c023346b5b0c11a0ad41e6044c15590afa`. Firmware runtime remains e9057a15849e2a8d623f946015695bceb4751ff4.
+The following documentation commits record this delivery. **Implemented/offline-
+tested; new GUI notification behavior not yet hardware-validated.**
+
+User reports no target melody after GUI M1 arrival, and no Invalid melody when
+GUI Lower is pressed at Min. Traced both to automatic GUI STOP: Controller.tick
+sent it as soon as motor state became Stopped; Controller.start sent it immediately
+after RANGE/NOT_READY rejection. Firmware Motor_UserStop deliberately cancels
+queued/active sounds. The250ms audio guard explains why nothing was heard.
+Firmware already sets reply flag bit7 for pending OR active sound, before it
+acknowledges these events; no new protocol, notification or firmware fix is needed.
+
+GUI now keeps preset ownership/keepalives until motor is Stopped AND sound-busy
+clears, then performs normal STOP cleanup. A rejected RANGE/NOT_READY movement
+with a stopped, fault-free, same-session sound-busy reply enters a notification-
+only wait: only keepalives, never movement retries. After that confirmed rejection,
+the worker clears its held-jog marker so release/focus loss doesn't cancel the
+Invalid sound. A STOP already queued while delivery was uncertain is preserved.
+Explicit STOP, shutdown, transport failure, physical touch and firmware protections
+still cancel; accepted manual movement still stops on release/focus loss. A muted/
+suppressed sound takes the immediate cleanup path. Presets still continue when
+minimised/inactive.95ms cadence/75ms deadline/10ms spacing and300ms lease unchanged.
+
+GUI8/8 tests pass, including failing-before/fixed-after completion and rejection
+cases, worker held-state/queued STOP, focus, transport and no-retry behavior.
+New test_usb_sound.py executes real firmware USB/motion/audio scheduling: old GUI
+STOP reproduces both missing melodies before any note; waiting on actual reply
+bit7 completes Target3 notes and Invalid2 notes exactly once. Explicit STOP during
+a playing note still cancels; muted rejection is immediate. That suite plus the
+existing USB remote, motor sound and sound HMI suites pass. No Qt event-loop or
+hardware audio test executed by the agent. Firmware runtime/ARM build inputs are
+unchanged, so prior62-suite/ARM14 evidence is carried forward, not claimed as a
+fresh full63-suite run or rebuild. Prior ARM FLASH62532/63488B, RAM25000/32768B.
+
+Next: pull GUI main and restart it; **no firmware reflash is needed for this fix**
+when running e9057a1/cf2c86e. Verify M1 arrival and Lower at Min/ Raise at Max each
+play once (sound ON), and explicit STOP still cancels. Saver wake hardware status
+remains unconfirmed. Older dated sections below retain their original evidence.
+
 ## USB screensaver availability — 2026-12-04
 
 USB identity checked on request: firmware already advertises manufacturer

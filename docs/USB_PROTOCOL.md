@@ -100,6 +100,17 @@ counter; preserve the control counter. On uncertain delivery, do not blindly ret
 motion: send STOP, reacquire and verify status. Tokens distinguish sessions rather
 than authenticate users; access is through the host's serial-port permissions.
 
+Host cleanup must account for reply flag bit7 (sound pending OR active). After a
+preset reports Stopped, continue KEEPALIVE until bit7 clears before automatic
+STOP/session cleanup; STOP intentionally cancels audio even during its silent
+guard. For a rejected RANGE/NOT_READY start with stopped motor, no fault and the
+same session, bit7 can indicate its Invalid notification: the GUI may keep the
+session alive solely for audio, without retrying movement. A confirmed rejected
+jog is no longer a held movement. Explicit STOP, shutdown or transport uncertainty
+must still cancel; never discard a STOP queued before the rejection was known.
+Muted/suppressed audio needs no waiting. Physical touch and every safety gate
+remain authoritative. See latest SESSION_STATE.md for the GUI integration fix.
+
 A movement success reply means the request was accepted, not that it completed.
 Poll height/state/fault to track completion. Prohibited movement requests notify
 the on-board invalid melody once per accepted control sequence; normal sound
