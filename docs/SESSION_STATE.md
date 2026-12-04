@@ -1,12 +1,56 @@
 # Current session state
 
 Date: 2026-12-04. Repository: FLRHW/Desk_controller_source. Branch: `driver`
-(`main` tracks the published delivery).
-Current firmware source: `b10b922ff5890147cfdd821cd00accf3c5966bf5` (lossless font storage).
+(`main` remains the pre-timing-fix snapshot).
+Current firmware source: `d3d917986be46eecf4d256418b36599ea2bb9fa7` (USB foreground timing fix).
 Includes the existing USB v1/motion implementation and Desk_controller project rename.
 History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following documentation
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
+
+## USB foreground timing fix — 2026-12-04
+
+Implemented source `d3d917986be46eecf4d256418b36599ea2bb9fa7`; the following documentation commit
+records this delivery. **61/61 offline firmware suites and actual ARM14 build pass;
+new USB motion timing fix is NOT yet hardware-validated.** GUI main test revision
+`120b14fd0a2df3bd6f5a4cfb66898186a60d8f9d` passes four offline tests; GUI runtime
+remains30338ff. Firmware `driver` advances; `main` remains the earlier snapshot.
+
+- Hardware confirmed: enumeration/permissions, detection,600 STATUS polls at95ms,
+  earlier20 polls0.55–2.91ms (mean2.09ms), and telemetry during physical touch use.
+  GUI JOG still failed75ms after ACQUIRE with no motor movement before this fix;
+  occasional idle STATUS timeouts recover. These are user results on prior code.
+- Reproduced cause: ACQUIRE ACK precedes a blocking Home repaint (>131ms pixel
+  transfer alone). IRQ queues JOG10ms later but foreground cannot acknowledge it
+  within75ms; PWM stays OFF. Replace acquire/release full repaint with small
+  status patches and poll between them. Retire a completed CDC reply at poll entry
+  so a queued command does not need another poll. Buffer still waits for the ZLP.
+- Actual ST CDC class tests confirm data + ZLP completion and OUT rearm; no CDC
+  class/wrapper changes needed. Prior instant-LCD/flash and fake TX-completion
+  mocks hid the scheduling defect. New real HMI/NVM/controller timing tests give
+  JOG14ms with injected3ms programming,54ms with extra40ms erase. These are
+  synthetic timing scenarios, not measured board bounds or flash/IRQ-stall models.
+- Dirty-height preparation still precedes drive and ACK. The synchronous21-word
+  journal write/page rollover can independently exceed75ms on slow/error paths
+  (HAL timeout1000ms); there is no unconditional75ms firmware response guarantee.
+  Tests prove STOP/disconnect during80ms preparation and300ms preparation expiry
+  prevent a late start. No early movement ACK, persistence bypass or retry added.
+-300ms USB watchdog, independent motor lease, all protections and GUI75ms/95ms/
+  10ms timings unchanged. GUI scope is Home only. Raise/Lower stay on the right;
+  release/focus loss/minimise cancels held jog/reset, while preset keepalives
+  continue when inactive/minimised. Qt handlers are tested without Qt rendering.
+- ARM GNU14.3.1 -Os/single-partition LTO: FLASH62464/63488 (1024 free), RAM25000/
+  32768 (7768 free), text61960/data504/bss24496.156B less flash than prior delivery;
+  no RAM growth. ARM_BUILD_REPORT.json fingerprints this source. The older GCC13
+  report remains explicitly historical; GCC13 was not rebuilt for this fix.
+
+Details, timing limitations and bench plan: [USB_TIMING_INVESTIGATION.md](USB_TIMING_INVESTIGATION.md).
+Next: pull `driver` in SW_repo, Clean/Build/flash. Repeat STATUS then controlled
+GUI jog/release/focus, presets/minimise, local touch, STOP, unplug/watchdog, fault/
+reset and stopped persistence; repeat starts across NVM rollover. Do not claim
+hardware success until these checks are reported. If timeout persists, capture
+opcode/sequence/latency and flashed commit; never automatically retry movement.
+Earlier dated sections below are historical evidence, not current test status.
 
 ## Latest firmware update: GCC 14 flash fit — 2026-12-04
 

@@ -3,7 +3,8 @@
 Firmware repository: [FLRHW/Desk_controller_source](https://github.com/FLRHW/Desk_controller_source).
 Active branch: `driver`; the migration snapshot is also on `main`.
 
-Scope: firmware-side interface for a future PC GUI in a separate repository.
+Scope: firmware-side interface for the Home GUI in FLRHW/Desk_controller_GUI.
+Both software projects are developed together; hardware is read-only in FLRHW/Desk_controller.
 The board owns all motor logic, current envelopes, switches, limits, ramp/deceleration,
 position estimation/referencing, faults, melodies and flash persistence. A GUI sends
 requests and displays returned state; it must not implement another motion controller.
@@ -36,8 +37,10 @@ validation and committing still performed by the board. No GUI is included here.
 - During USB control, send a valid KEEPALIVE every100ms. The board revokes the
   session after300ms without an accepted keepalive/start/reset request. STATUS
   and FIELD reads do not renew motion. Stop sending keepalives immediately on
-  lost focus, a released jog button, GUI shutdown, transport error or uncertain
-  acknowledgement, and send STOP when possible. For a held jog, send JOG once,
+  a released jog button, GUI shutdown, transport error or uncertain
+  acknowledgement, and send STOP when possible. Focus loss/minimise cancels held
+  jog/reset controls; it must NOT cancel an automatic preset. Preset keepalives
+  continue while the window is inactive/minimised. For a held jog, send JOG once,
   renew while held, and STOP on release. A fresh acquisition is required afterwards.
 - Stop-and-wait reads/processing must finish comfortably within100ms. Suggested
   status polling is5–10Hz, interleaved with keepalives, never an unbounded stream.
@@ -219,5 +222,6 @@ prohibited targets and settings/menu exclusivity. Confirm the persisted position
 after clean stop/reboot and that current/switch protections still operate.
 
 Implementation and host/ARM testing are recorded in SESSION_STATE.md.
-USB enumeration, PC control and unplug/suspend behaviour still require hardware
-validation; passing host tests is not USB electrical/OS validation.
+USB enumeration and read-only polling/telemetry are user hardware-validated.
+Remote motion and the foreground timing fix still require hardware validation;
+passing host tests is not USB electrical/OS validation. See USB_TIMING_INVESTIGATION.md.
