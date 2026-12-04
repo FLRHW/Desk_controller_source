@@ -96,3 +96,13 @@ STOP, unplug/heartbeat loss, fault/reset and stopped-height persistence. Repeat
 starts enough times to cross a journal rollover. If timeouts persist, capture
 opcode/sequence and latency with the flashed commit, including whether the board
 was waking/redrawing or saving; do not automatically resend a movement request.
+
+## Subsequent hardware report and saver fix
+
+The user reports Raise/Lower and M buttons now work on the timing-fix delivery.
+Screensaver then left Home unavailable and GUI controls disabled. Firmware
+source e9057a15849e2a8d623f946015695bceb4751ff4 makes DTR wake/keep the display
+awake without granting motion ownership. Cooperative8-row Home/saver clears keep
+USB polling active during wake.62 firmware suites and ARM14 build pass; synthetic
+wake STATUS max8ms, not board latency. New wake behavior is hardware-pending.
+GUI5 tests pass; no runtime/timing/protocol change. See latest SESSION_STATE.md.

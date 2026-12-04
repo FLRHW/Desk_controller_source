@@ -46,8 +46,10 @@ validation and committing still performed by the board. No GUI is included here.
   status polling is5–10Hz, interleaved with keepalives, never an unbounded stream.
 - A local raw touch cancels USB control, consumes that stop contact and requires
   a new press before local movement. Settings/calibration, diagnostic motor tests,
-  startup recovery and the screensaver reject new USB acquisitions. Wake the board
-  locally before acquiring. Queries and global STOP are serviced cooperatively
+  startup recovery reject new USB acquisitions. Opening the CDC port with DTR
+  wakes a screensaver and keeps the display awake while connected; closing DTR
+  restores the ordinary inactivity timeout. Wait for the Home-available flag
+  after redraw before acquiring. DTR alone never authorizes or renews motion. Queries and global STOP are serviced cooperatively
   wherever the UI services its delay loop; USB cannot start motion in modal pages.
 - USB-controlled moves use the existing50ms user-stop taper on STOP, loss of
   heartbeat or local touch. Current/ADC/switch/other protection stop priorities

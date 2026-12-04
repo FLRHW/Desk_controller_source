@@ -2,11 +2,62 @@
 
 Date: 2026-12-04. Repository: FLRHW/Desk_controller_source. Branch: `driver`
 (`main` remains the pre-timing-fix snapshot).
-Current firmware source: `d3d917986be46eecf4d256418b36599ea2bb9fa7` (USB foreground timing fix).
+Current firmware source: `e9057a15849e2a8d623f946015695bceb4751ff4` (USB screensaver availability).
 Includes the existing USB v1/motion implementation and Desk_controller project rename.
 History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following documentation
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
+
+## USB screensaver availability — 2026-12-04
+
+USB identity checked on request: firmware already advertises manufacturer
+FLRHW / product Desk Controller (USB_Device/App/usbd_desc.c). No VID/PID or serial
+change is made. Reconnect after flashing to refresh host descriptors; a generic
+STM32 database label is not proof that the USB product string is wrong.
+
+Implemented firmware source `e9057a15849e2a8d623f946015695bceb4751ff4`; following documentation commit
+records this delivery. User now reports **GUI Raise, Lower and M buttons work** on
+the preceding USB timing fix. Do not infer focus-loss/unplug/fault safety or timed
+accuracy validation from that report. New finding: once the physical screensaver
+starts, the GUI is connected but movement buttons are disabled.
+
+Cause: the saver waits only for physical touch, while USB STATUS correctly marks
+Home unavailable. The GUI obeys that flag; reconnecting alone could not wake it.
+Implemented policy: an open CDC/DTR connection wakes the physical display and
+keeps it awake, even without an acquired motion session. Closing the GUI/DTR lets
+the configured inactivity period run again; saver settings are unchanged. This
+applies to idle display sleep in menus too, but remote movement is still rejected
+in settings, calibration, diagnostics, startup and during Home restoration.
+DTR presence is **not** ownership, authorization or a keepalive. All300ms session,
+independent motor lease, fault, current, switch, height and persistence gates stay.
+
+Home and saver clears now use8-row bands with foreground USB polling between
+bands; Home also polls between control groups. This avoids the old >131ms single
+clear during wake. The Home-available bit returns only after restoration; GUI
+runtime already re-enables the controls from that status, so no protocol/opcode,
+GUI runtime,75ms timeout,95ms cadence or10ms guard change was required.
+
+Offline: all62 firmware suites pass (full run61/62, then the one failed test's
+legacy full-screen-draw observer was updated to observe bands; its rerun passes).
+New real HMI/controller/NVM timing test opens DTR DURING the saver clear, sends
+STATUS until Home is ready, then ACQUIRE/JOG/STOP, remains connected idle beyond
+the saver timeout, closes DTR and verifies the saver resumes after a fresh timeout.
+Synthetic LCD wire-time/TX model gives maximum STATUS latency8ms; this is not a
+hardware measurement or general latency bound. Existing local-touch saver, fault
+Reset, modal rejection, ownership/watchdog and motion regressions pass. GUI5/5
+checks pass, including actual extracted render method disabling/re-enabling all
+movement buttons from Home availability. Qt rendering/event delivery and USB
+hardware were not executed by the agent.
+
+Actual ARM GNU14.3.1 -Os/single-partition LTO: FLASH62532/63488 (956 free),
+RAM25000/32768 (7768 free); text62028/data504/bss24496. Delta +68 FLASH, no RAM
+growth. ARM_BUILD_REPORT.json fingerprints this source. GCC13 not rebuilt.
+**This new wake/keep-awake policy is implemented/offline-tested/ARM-built, not yet
+hardware-validated.** Next: flash driver, open GUI while saver is already active,
+confirm wake and controls, leave connected idle past timeout, then close GUI and
+confirm saver resumes. Verify physical touch wake without GUI still works and
+modal pages still block remote movement. Previous slow-flash latency limitation
+and no automatic movement retry remain unchanged.
 
 ## USB foreground timing fix — 2026-12-04
 
