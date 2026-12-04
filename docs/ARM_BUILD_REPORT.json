@@ -61,7 +61,7 @@
   },
   "linker_script_sha256": "5a33ee4b5636eb6c1491e5fdaddc48937d069d1cf509e4353a58c867e6c63a8d",
   "notes": "Target link/size evidence only; not hardware validation. RAM bss includes linker heap/stack reservation; inspect map and .su for alignment/stack details.",
-  "implementation_source_commit": "d043384316630bf55af8a64b6d12dae802b655e5",
+  "implementation_source_commit": "30b51c695cea13e49ec4a3ee0450508d5d3847c2",
   "source_header_sha256": {
     "Core/Inc/ILI9341_driver.h": "79be93130d9f2cdfab141f19484fc9ebaf55e891426d0afb5eff7f28f6ca1c45",
     "Core/Inc/desk_usb.h": "e5559350bd57ec0b0676b86e428e4223c302f58b9b49b0c85ca2ca27a9c8150a",
@@ -80,14 +80,25 @@
     "Core/Inc/touch.h": "616ee7e8fb3d647367b93f73e43b5422e97a60507d6d18100e6ad7ea813e53ec",
     "Core/Inc/touch_calibration.h": "71cdfd3c2d7832bf44b8ee5deac8b3338d8853115e8afc3533cb05100ff07b1c"
   },
-  "cubeide_project_sha256": "dea5925b3023939c524431afc0645cd24f6cd4be510bbee739de09923f047584",
-  "build_script_sha256": "f7ce857fbcff300e8529924d6e99560f19bc763228e28f04768db41c57d4c97e",
-  "ioc_sha256": "9f0a838e44e37eb06fe53c5caec8f367f47b186dee61aa10ec2144305d803ace",
-  "host_test_suites": 58,
+  "cubeide_project_sha256": "8986e453a07f6ab415d8a19b7d4d59760caede47b3a26a2380e376be25d9f6c2",
+  "build_script_sha256": "dbafa19d215484840bf7532090773bf74a5d2d30e4b3ae6b1531e3e08b3fe5ce",
+  "ioc_sha256": "c1b647591de264ad1391e6c27c5c4dd87ec7781922f3ee736d1bf66801a61cb3",
+  "host_test_suites": 5,
   "usb_transport_sha256": {
     "USB_Device/App/usbd_cdc_if.c": "d8f1f0d6d714ba01c260f503396d708eef5840ef225ca23aa8ebd65bb7acc518",
     "USB_Device/App/usbd_cdc_if.h": "014871e2aa6931af6c6a1896fd994ad8b55b9f47a6851525160e9363c61db6d8",
     "USB_Device/App/usbd_desc.c": "8fec5236cd4bde7eac03f18a6ffa4effbc79c9a683a1e4fdcaa5852358f46a84",
     "USB_Device/Target/usbd_conf.c": "c81279e1dd8e26a0c4f396c83ea63d6e30a418228b56f1548929dbab432ecbf3"
-  }
+  },
+  "ioc_path": "Desk_controller.ioc",
+  "project_name": "Desk_controller",
+  "firmware_output": "Desk_controller.elf",
+  "host_test_scope": "Project rename targeted verification; previous full 58-suite runtime result carried forward; 59 suites available after adding project metadata coverage.",
+  "targeted_test_suites": [
+    "test_project_metadata.py",
+    "test_board_port.py",
+    "test_display_timing.py",
+    "test_usb_build_config.py",
+    "test_timed_build.py"
+  ]
 }

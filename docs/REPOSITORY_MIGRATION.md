@@ -44,10 +44,16 @@ commands. The migration changes documentation only, so it does not overwrite you
 palette or generated Debug files. Future firmware updates may touch those paths.
 Do not delete the old folder or drop stashes merely to change repository location.
 
-For a separate fresh checkout, use the clone command in README.md. STM32CubeIDE
-still calls the project Touch: use one copy per workspace, or remove the old
-project from the workspace without deleting its files before importing the new
-copy. Keep your local changes/stashes available until you have transferred them.
+For a separate fresh checkout, use the clone command in README.md. A later
+same-day cleanup renamed the active CubeIDE/CubeMX project to Desk_controller.
+Remove the old Touch project from the workspace without deleting its disk files,
+pull the rename, then import the SW_repo root directory as Desk_controller.
+Do not select the IOC file in the root-directory chooser. Keep your local changes
+and stashes until transferred. Clean and Build before debugging; select the shared
+Desk_controller Debug launcher. It targets Debug/Desk_controller.elf.
+The obsolete StrobeHMI launcher and tracked Debug/Touch.elf/map/list were removed;
+historical OLD_Debug files remain archival. The migration verification below
+records the move itself, before this later build-metadata rename.
 
 ## Verification and historical evidence
 

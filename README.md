@@ -18,11 +18,19 @@ git clone --branch driver https://github.com/FLRHW/Desk_controller_source.git
 cd Desk_controller_source
 ```
 
-Import the existing STM32CubeIDE project from this repository root. Its project,
-IOC and output names are still **Touch**; this avoids a firmware/build-system
-rename during the repository migration. If your workspace already contains the
-old Touch project, update that checkout's remote instead of importing a duplicate
-project name; see the migration instructions below.
+Import the existing STM32CubeIDE project from this repository root. Its project
+name is **Desk_controller**, its configuration is **Desk_controller.ioc**, and the
+built image is **Debug/Desk_controller.elf**. Spaces are avoided for build-tool
+compatibility. There is one shared launcher: **Desk_controller Debug.launch**.
+
+For the local checkout at
+`/mnt/Data/01_Engineering/01_Projects/16_Desk_controller/SW_repo`, select that
+**folder** in File -> Import -> General -> Existing Projects into Workspace.
+The directory chooser asks for the root directory, not the IOC file. Click Open,
+select Desk_controller, leave Copy projects into workspace unchecked, and Finish.
+If the old Touch project is already imported, remove it from the workspace using
+Delete with Delete project contents on disk **unchecked**, then import again.
+The folder name may remain SW_repo; it is separate from the Eclipse project name.
 
 After updating, reopen the project, **Clean**, **Build**, then program the board.
 Keep `-Os`, `-flto` and the linker flag `-flto-partition=one` enabled. The last
@@ -59,6 +67,6 @@ python3 scripts/desk_usb_probe.py /dev/ttyACM0
 - [Repository migration / updating an existing checkout](docs/REPOSITORY_MIGRATION.md)
 
 The carried-forward USB delivery passed 58 regression suites and an actual ARM
-build. USB operation on hardware remains unvalidated. The repository move changes
-only documentation and repository location; it is not a new firmware revision or
-hardware-validation result.
+build. USB operation on hardware remains unvalidated. The repository move and subsequent project-name cleanup do not change motor, UI,
+USB or NVM behaviour. The renamed ARM build passes with the same memory use;
+CubeIDE import/debug on the user workstation is still to be confirmed.
