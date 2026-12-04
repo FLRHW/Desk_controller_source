@@ -255,13 +255,23 @@ static void draw_lower_button(void)
 }
 
 
+/* Keep USB responsive while clearing Home or the idle display. Modal/home
+   authorization is unchanged; no nested polling inside the LCD driver. */
+static void clear_display(uint16_t colour)
+{
+    for(unsigned y=0;y<DISPHEIGHT;y+=8){
+        ILI9341_FillRect(0,y,DISPWIDTH,8,colour);
+        ui_delay(0);
+    }
+}
+
 static void draw_screen(void)
 {
     height_drawn = false;
     /*
      * Background
      */
-    ILI9341_FillScreen(ui_background);
+    clear_display(ui_background);
 
 
     /*
@@ -271,14 +281,14 @@ static void draw_screen(void)
 
 
     draw_height();
-
+    ui_delay(0);
 
     /*
      * Lift / Lower
      */
     draw_lift_button();
     draw_lower_button();
-
+    ui_delay(0);
 
     /*
      * Memory buttons
@@ -562,12 +572,12 @@ static void time_travel(unsigned frame,uint16_t colour)
 static void run_screensaver(void)
 {
     ui_stop_motion();
-    ILI9341_FillScreen(BLACK);
+    clear_display(BLACK);
     uint16_t saver_colour = Settings_Colour(ui_settings.colour_index);
     if (!saver_colour) saver_colour = WHITE;
     unsigned frame = 0;
     uint32_t last_frame = HAL_GetTick() - 80U;
-    while (!Touch_IsPressed()) {
+    while (!Touch_IsPressed() && !DeskUSB_Connected()) {
         uint32_t now = HAL_GetTick();
         if ((uint32_t)(now - last_frame) >= 80U) {
             last_frame = now;
@@ -617,7 +627,9 @@ static bool idle_poll(void)
     MotorSound_Service(Touch_IsPressed());
     if (ui_idle_enabled) height_checkpoint_poll();
     uint32_t now = HAL_GetTick();
-    if (Touch_IsPressed()) { ui_last_touch = now; return false; }
+    /* An open desktop remote keeps the display awake, even without a motion
+       session. Closing DTR restarts ordinary inactivity from this point. */
+    if (Touch_IsPressed() || DeskUSB_Connected()) { ui_last_touch = now; return false; }
     if (ui_idle_enabled && !MotorSound_Busy() && ui_settings.saver_seconds && Motor_GetState() == MOTOR_STOPPED && (uint32_t)(now - ui_last_touch) >= ui_settings.saver_seconds * 1000U) {
         run_screensaver();
         ui_menu_invalidated = true;

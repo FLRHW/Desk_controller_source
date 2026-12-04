@@ -78,6 +78,7 @@ void DeskUSB_Receive(const uint8_t *p,unsigned count)
     }
 }
 bool DeskUSB_Active(void){return owned;}
+bool DeskUSB_Connected(void){return linked;}
 
 static void status(const DeviceSettings *s,bool home,uint8_t op,uint16_t seq,unsigned result,unsigned field)
 {

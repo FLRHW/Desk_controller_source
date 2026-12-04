@@ -12,6 +12,7 @@ void DeskUSB_Link(bool dtr); /* USB ISR:drop session on close/reset/suspend. */
 void DeskUSB_Receive(const uint8_t *bytes,unsigned count); /* USB ISR; no motion/flash. */
 void DeskUSB_Poll(bool home,bool touched,const DeviceSettings *settings,bool (*prepare)(void));
 bool DeskUSB_Active(void);
+bool DeskUSB_Connected(void); /* DTR only; never authorizes or renews motion. */
 /* CDC transport, buffers retained until completion; implemented in usbd_cdc_if.c. */
 bool DeskUSB_TxIdle(void);
 bool DeskUSB_Transmit(uint8_t *bytes,unsigned count);

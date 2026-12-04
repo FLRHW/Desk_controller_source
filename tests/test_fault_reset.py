@@ -38,7 +38,10 @@ if __name__ == '__main__':
     source=fixture.replace('int main(void){','int calibration_suite_main(void){')
     source=source.replace('static uint16_t current_adc_raw;','static bool clear_sensor;\nstatic unsigned end_at,reset_hidden_at;\nstatic uint16_t current_adc_raw;')
     source=source.replace('void ILI9341_FillScreen(uint16_t c){}','void ILI9341_FillScreen(uint16_t c){if(tick>=3800 && tick<4100 && !Motor_GetFault() && Touch_IsPressed())reset_hidden_at=tick;}')
-    source=source.replace('    *raw=current_adc_raw;', '    *raw=current_adc_raw;')
+    # Home clears in cooperative bands; observe the first band as well as
+    # legacy full-screen clears when checking immediate Reset disappearance.
+    source=source.replace('    assert(x+w<=320 && y+h<=240);',
+        '    assert(x+w<=320 && y+h<=240);if(x==0 && y==0 && w==320 && h==8 && tick>=3800 && tick<4100 && !Motor_GetFault() && Touch_IsPressed())reset_hidden_at=tick;')
     source=source.replace('    assert(tick<120000);','    if(clear_sensor&&tick>600)current_adc_raw=0;\n    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
     extra=extra.replace('static bool clear_sensor;','').replace('count,end_at,reset_labels','count,reset_labels')
     run_test(source+extra)

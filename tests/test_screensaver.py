@@ -70,7 +70,7 @@ if __name__ == '__main__':
         'void ILI9341_FillScreen(uint16_t c){if(ready_count==1 && !saver_started && tick>=10000){assert(c==BLACK);saver_started=tick;}}')
     source = source.replace('void ILI9341_FillScreen(uint16_t c){', 'void ILI9341_FillScreen(uint16_t c){wake_background=c;')
     source = source.replace('    assert(x+w<=320 && y+h<=240);',
-        '    assert(x+w<=320 && y+h<=240);if(w==3 && (h==16 || h==4 || h==3))++animation_draws;'
+        '    assert(x+w<=320 && y+h<=240);if(x==0 && y==0 && w==320 && h==8){wake_background=c;if(ready_count==1 && !saver_started && tick>=10000){assert(c==BLACK);saver_started=tick;}}if(w==3 && (h==16 || h==4 || h==3))++animation_draws;'
         'if(w==3 && h==16 && c!=BLACK)for(unsigned row=y/40;row<=(y+h-1)/40;++row)'
         'for(unsigned col=x/40;col<=(x+w-1)/40;++col)rain_coverage|=1ULL<<(row*8+col);')
     source = source.replace('{assert(x+w<=320 && y+h<=240);}',
