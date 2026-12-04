@@ -1,6 +1,6 @@
 # Project backlog
 
-Updated: 2026-12-02. Firmware: FLRHW/Touch (`driver`). Hardware:
+Updated: 2026-12-04. Firmware: FLRHW/Desk_controller_source (`driver`). Hardware:
 FLRHW/Desk_controller. Statuses distinguish implemented/offline-tested work from pending requests;
 new features are not hardware-validated unless explicitly recorded. IDs are references, not priorities; no implementation order
 has been agreed. Keep this list and the handover documents current as work advances.
@@ -8,6 +8,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |
 | UI-38 | Firmware / timed UI | Physical bounds, explicit calibration save, preset status overlap | Min/Max hints and validation use active learned endpoints; endpoint entry independent of old calibration. Continue validates all adjustments; final timed review has Cancel/Save. Home status replaces ESTIMATED during preset travel; switch fault named explicitly. Source133711c8;53 suites and ARM link pass. | Implemented / offline-tested; new UI hardware pending |
+| REPO-01 | Repository / continuity | Move desk firmware from Touch | Imported complete driver and beep histories; main/driver working tree uses current firmware at root. Canonical links and handover/state updated; source/build inputs unchanged. Original destination revision retained in history/legacy dev. | Complete / Git integrity and tree equivalence verified |
 | USB-01 | Firmware / PC remote | Home controls/status over USB | DT v1 fixed binary CDC; Home-only sessions,300ms keepalive lease, local priority, existing board motion/NVM/protection logic; settings read-only. Codec and read-only probe included.58 suites/actual ARM build; protocol in USB_PROTOCOL.md. | Implemented / offline-tested; hardware pending |
 | USB-02 | Firmware + separate PC GUI |1:1 settings/calibration parity | GUI itself belongs in another repo/chat. Add explicit board-side settings draft/validate/commit and guided-calibration actions in stages; setting reference, theme/palette/contact options also remain local-only for now. No PC-side duplicate motion logic. | Planned |
 | BUILD-01 | Firmware / memory | Optional encoder-only and timed-only variants | User offered variants if needed; no selection/implementation yet. Shared sources/build-time mode selection would reclaim mode-specific logic/teach UI. Combined USB build has84B FLASH free; evaluate variants before further growth. Keep both variants tested if introduced; mode changes would require reflashing. | Discussed / planned decision |

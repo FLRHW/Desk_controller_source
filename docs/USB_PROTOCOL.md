@@ -1,5 +1,8 @@
 # USB desk control — DT protocol v1
 
+Firmware repository: [FLRHW/Desk_controller_source](https://github.com/FLRHW/Desk_controller_source).
+Active branch: `driver`; the migration snapshot is also on `main`.
+
 Scope: firmware-side interface for a future PC GUI in a separate repository.
 The board owns all motor logic, current envelopes, switches, limits, ramp/deceleration,
 position estimation/referencing, faults, melodies and flash persistence. A GUI sends

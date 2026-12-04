@@ -1,5 +1,10 @@
 # Historical development notes
 
+> Historical archive from FLRHW/Touch. Current firmware development is at
+> FLRHW/Desk_controller_source on driver. Names and branch/PR references below
+> describe their original dates; read PROJECT_HANDOVER.md and SESSION_STATE.md
+> for the current repository and status.
+
 Archived on 2026-11-28 from PROJECT_HANDOVER.md before ramp-up and two-point
 height calibration. Statements about the then-current implementation, planned
 features and approvals below are historical, and may be superseded. Read

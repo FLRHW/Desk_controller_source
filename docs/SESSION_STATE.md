@@ -1,10 +1,51 @@
 # Current session state
 
-Date: 2026-12-02. Repository: FLRHW/Touch. Branch: `driver`.
+Date: 2026-12-04. Repository: FLRHW/Desk_controller_source. Branch: `driver`
+(`main` also points to the initial migration delivery).
 Implementation source commit: `d043384316630bf55af8a64b6d12dae802b655e5`.
-A following documentation commit records this source; `git log -1` gives branch
-tip. Earlier04d5cab recorded hardware-confirmed production sounds. Draft PR #3 targets
-`port/desk-controller`; do not merge without user instruction.
+History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following documentation
+commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
+hardware-confirmed production sounds. The old Touch PR #3 is historical.
+
+## Repository migration — 2026-12-04
+
+Canonical firmware repository: **FLRHW/Desk_controller_source**. Active development
+branch: `driver`; `main` is the published migration snapshot. Both point to the
+migration documentation delivery initially; future development continues here.
+Hardware remains FLRHW/Desk_controller. Touch is retained as historical work, not
+the destination for further desk-controller firmware changes.
+
+History import commit: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; its tree is exactly
+Touch/driver `1e81921db8df00b3998c1d2e52843fe0f087045d`. The original139 driver commits,
+commit IDs, parents, authors, file bytes and modes are preserved. The separately
+hardware-tested `beep` branch is imported unchanged at
+`5861c76dbefd9cb67e29d9f80a42484cfbe8c911` (136 reachable commits). The destination's
+old initial commit91ffe250 is retained as a second import parent and on legacy
+`dev`; its old Desk_controller/ working tree is replaced on main/driver as requested.
+The one-off import branch/bundle parts removed themselves after successful import.
+
+The following documentation commit adds this migration record and root README.
+Use `git log -1` for the current branch tip; firmware implementation remains
+`d043384316630bf55af8a64b6d12dae802b655e5` (USB v1), with the prior documentation
+snapshot1e81921. Source/build inputs are unchanged. Firmware project name, target
+binary name and Touch.ioc remain Touch intentionally; no CubeIDE rename or NVM
+format/address change is part of moving the Git repository.
+
+**Verification:** verified the exported bundle SHA-256, original branch IDs and
+complete Git object integrity with git fsck. Compared every source-tree blob/mode;
+only the explicitly listed README/migration-document files differ in this delivery.
+No firmware code, generated build file, settings, UI or USB protocol changed.
+This is a repository/documentation-only move: no new regression/ARM build or
+hardware test was run. Carry forward the earlier58-suite/ARM evidence, not a new
+hardware-validation claim:63404/63488 FLASH (84 free),20632/32768 linker RAM.
+USB enumeration/control remains hardware-pending. Compiler-sensitive flash headroom
+and the proposed optional encoder/timed build variants remain unresolved as before.
+
+See [REPOSITORY_MIGRATION.md](REPOSITORY_MIGRATION.md) for branch mapping and local
+checkout instructions. GUI work should use this repository's USB_PROTOCOL.md,
+PROJECT_HANDOVER.md and SESSION_STATE.md. The earlier Touch draft PR #3 belongs to
+the old repository; do not treat it as a PR in this one. Historical sections below
+retain old names/commit references as dated evidence rather than current locations.
 
 ## Latest delivery: USB remote Home controls (2026-12-02)
 
