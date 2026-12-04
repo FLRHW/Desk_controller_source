@@ -288,9 +288,9 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['gcc', '-std=gnu11', '-O2', '-Wno-pointer-to-int-cast',
                     '-I'+str(root/'Core/Inc'), str(src), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=10)
-assert 'SPI_BAUDRATEPRESCALER_16' in (root/'Touch.ioc').read_text()
-assert 'SPI1.CalculateBaudRate=9.375 MBits/s' in (root/'Touch.ioc').read_text()
-ioc=(root/'Touch.ioc').read_text()
+assert 'SPI_BAUDRATEPRESCALER_16' in (root/'Desk_controller.ioc').read_text()
+assert 'SPI1.CalculateBaudRate=9.375 MBits/s' in (root/'Desk_controller.ioc').read_text()
+ioc=(root/'Desk_controller.ioc').read_text()
 pclk=int(re.search(r'^RCC.APB2Freq_Value=(\d+)', ioc, re.M)[1])
 divider=int(re.search(r'^SPI1.BaudRatePrescaler=SPI_BAUDRATEPRESCALER_(\d+)', ioc, re.M)[1])
 period_ns=1e9*divider/pclk

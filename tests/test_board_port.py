@@ -7,7 +7,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 header = (root / 'Core/Inc/main.h').read_text()
 source = (root / 'Core/Src/main.c').read_text()
-ioc = dict(line.split('=', 1) for line in (root / 'Touch.ioc').read_text().splitlines()
+ioc = dict(line.split('=', 1) for line in (root / 'Desk_controller.ioc').read_text().splitlines()
            if '=' in line)
 # U2 pads/nets independently checked against both the schematic and PCB at
 # FLRHW/Desk_controller commit 70f861a12ad334034ca384e208dea1e6696210c9.

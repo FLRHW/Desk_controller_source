@@ -50,10 +50,10 @@ def main():
         subprocess.run(cmd, check=True)
         objects.append(str(obj))
     subprocess.run([compiler, *common, '-fstack-usage', '-save-temps', '--specs=nosys.specs', '-static', '-T' + str(root / 'STM32G431K8TX_FLASH.ld'),
-                    '-Wl,--gc-sections', '-Wl,-Map=' + str(build / 'Touch.map'), '-Wl,--print-memory-usage',
-                    '-o', str(build / 'Touch.elf'), *objects, '-Wl,--start-group', '-lc', '-lm', '-Wl,--end-group'], check=True)
+                    '-Wl,--gc-sections', '-Wl,-Map=' + str(build / 'Desk_controller.map'), '-Wl,--print-memory-usage',
+                    '-o', str(build / 'Desk_controller.elf'), *objects, '-Wl,--start-group', '-lc', '-lm', '-Wl,--end-group'], check=True)
     size_tool = str(Path(compiler).with_name('arm-none-eabi-size'))
-    sized = subprocess.check_output([size_tool, str(build / 'Touch.elf')], text=True)
+    sized = subprocess.check_output([size_tool, str(build / 'Desk_controller.elf')], text=True)
     print(sized, end='')
     text_size, data, bss = map(int, sized.splitlines()[-1].split()[:3])
     report = {
