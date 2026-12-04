@@ -1,18 +1,18 @@
 {
-  "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.2.rel1 (Build arm-13.7)) 13.2.1 20231009",
+  "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
   "optimisation": "-Os with single-partition LTO, function/data sections, linker gc-sections, nano/newlib, hard-float Cortex-M4",
-  "flash_image_bytes": 63404,
+  "flash_image_bytes": 62620,
   "flash_region_bytes": 63488,
-  "flash_free_bytes": 84,
-  "ram_data_bss_bytes": 20632,
+  "flash_free_bytes": 868,
+  "ram_data_bss_bytes": 25000,
   "ram_region_bytes": 32768,
   "source_sha256": {
-    "Core/Src/ILI9341_driver.c": "68a698b1e8ec3e14df803b885b7c35988017d6a54b1a148003ba569d601bb642",
+    "Core/Src/ILI9341_driver.c": "20161d4924e621149b5c6f83455e2782d98ccc91c6e875fa55de61ce8f57252a",
     "Core/Src/desk_usb.c": "5608df23554a11e8076029fc3fd2d7e1d4436d84aab554c5c9ad3ceb2f4124cf",
     "Core/Src/device_settings.c": "d1677521c88dcb4031a8fd0bc9c5accbffbc96916c40956cb08a75c69c5f91ec",
     "Core/Src/encoder.c": "6ec740fb4ba505ee510edf4082804541e6aa581718d1981262f0263c22d70e45",
     "Core/Src/encoder_io.c": "e949f7a6238bd07f2b4968f1a77e9616e83a086029f0b627ba0342850d157772",
-    "Core/Src/fonts.c": "7128adf185adfa6627055e2c46d6c9ffa26b1ef5e4ce0b32d6a0a547bf3aae17",
+    "Core/Src/fonts.c": "1f061736e8aa50d09ea06c8cfd917fe665b26bee71f0663ac3f8bd170ec7da9a",
     "Core/Src/hmi.c": "f435a1aca2542b6d82723b42a3507ecbb537c77ef126d0484cad774e7f419536",
     "Core/Src/main.c": "57f8e11576a503069525396b5ab0f5be007f3ebf24fd49a5868cdff4309abc6d",
     "Core/Src/motor_control.c": "3a6ebe8892bdd83876ecab4efc5736803eb222c69faa5018ed5290f6e80cde70",
@@ -61,14 +61,14 @@
   },
   "linker_script_sha256": "5a33ee4b5636eb6c1491e5fdaddc48937d069d1cf509e4353a58c867e6c63a8d",
   "notes": "Target link/size evidence only; not hardware validation. RAM bss includes linker heap/stack reservation; inspect map and .su for alignment/stack details.",
-  "implementation_source_commit": "30b51c695cea13e49ec4a3ee0450508d5d3847c2",
+  "implementation_source_commit": "b10b922ff5890147cfdd821cd00accf3c5966bf5",
   "source_header_sha256": {
     "Core/Inc/ILI9341_driver.h": "79be93130d9f2cdfab141f19484fc9ebaf55e891426d0afb5eff7f28f6ca1c45",
     "Core/Inc/desk_usb.h": "e5559350bd57ec0b0676b86e428e4223c302f58b9b49b0c85ca2ca27a9c8150a",
     "Core/Inc/device_settings.h": "3839c2ff3acc4b7c5a6b4904cdde68e2f5a2bafd2e4b317cd5f8725de4cf0d30",
     "Core/Inc/encoder.h": "5b39c7318be8412616e1b9ea7867d6c5657da97441abda9580ed812bec4efe91",
     "Core/Inc/encoder_io.h": "d47c427800c651b23cdf229285923c735862949c8eb09652da020fc1e812c8f3",
-    "Core/Inc/fonts.h": "7d78ca921541050a77fe012a50940d6cfa14f6adbb44b0e4674885cc7ec8b3c5",
+    "Core/Inc/fonts.h": "1a73fc62c04ae8a9ef40c97cc2a35108b8a58e8aefc0306e366603f94d9c262a",
     "Core/Inc/hmi.h": "c9a379486aa5e8b1199dea0c7946666171a66556105f93e2ee8a98c92ac425ea",
     "Core/Inc/main.h": "bbf0b30949fa9f13eb884274088a428677bea963b39da65a965696473a9c6071",
     "Core/Inc/motor_control.h": "9f8dbee93163516762602c63d6133488c12c23fabe2e53186fa9b3b43b9db635",
@@ -83,7 +83,7 @@
   "cubeide_project_sha256": "8986e453a07f6ab415d8a19b7d4d59760caede47b3a26a2380e376be25d9f6c2",
   "build_script_sha256": "dbafa19d215484840bf7532090773bf74a5d2d30e4b3ae6b1531e3e08b3fe5ce",
   "ioc_sha256": "c1b647591de264ad1391e6c27c5c4dd87ec7781922f3ee736d1bf66801a61cb3",
-  "host_test_suites": 5,
+  "host_test_suites": 59,
   "usb_transport_sha256": {
     "USB_Device/App/usbd_cdc_if.c": "d8f1f0d6d714ba01c260f503396d708eef5840ef225ca23aa8ebd65bb7acc518",
     "USB_Device/App/usbd_cdc_if.h": "014871e2aa6931af6c6a1896fd994ad8b55b9f47a6851525160e9363c61db6d8",
@@ -93,12 +93,13 @@
   "ioc_path": "Desk_controller.ioc",
   "project_name": "Desk_controller",
   "firmware_output": "Desk_controller.elf",
-  "host_test_scope": "Project rename targeted verification; previous full 58-suite runtime result carried forward; 59 suites available after adding project metadata coverage.",
-  "targeted_test_suites": [
-    "test_project_metadata.py",
-    "test_board_port.py",
-    "test_display_timing.py",
-    "test_usb_build_config.py",
-    "test_timed_build.py"
-  ]
+  "host_test_scope": "Full regression suite",
+  "font_asset_sha256": "fc3c52a12008b182583b0c48b422b9f5fd076671bf4df7b0fc303e21e8cdacb3",
+  "font_generator_sha256": "f3f3234799ed569050dffd6c9d3a97a577429db62c3ad215e8f13f44b228d31e",
+  "font_storage": {
+    "dictionary_bytes": 176,
+    "rle_bytes": 971,
+    "expanded_ram_bytes": 4370,
+    "original_row_digest": "691c856adb4e71a5d500f386d1a66176adef9ed9dbe7f8892cff2b90f8e57393"
+  }
 }

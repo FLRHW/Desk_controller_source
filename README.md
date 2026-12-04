@@ -33,9 +33,18 @@ Delete with Delete project contents on disk **unchecked**, then import again.
 The folder name may remain SW_repo; it is separate from the Eclipse project name.
 
 After updating, reopen the project, **Clean**, **Build**, then program the board.
-Keep `-Os`, `-flto` and the linker flag `-flto-partition=one` enabled. The last
-ARM GNU 13.2.1 build used 63404 of 63488 firmware flash bytes: only 84 bytes remain.
-Another compiler/version may need further size work. The separate 2 KB persistent
+Keep `-Os`, `-flto` and the linker flag `-flto-partition=one` enabled. Verified
+ARM builds of the complete firmware use:
+
+| Toolchain | Firmware flash | Flash free | Linker RAM |
+| --- | --- | --- | --- |
+| Arm GNU 14.3.1 | 62620 / 63488 bytes | 868 bytes | 25000 / 32768 bytes |
+| Arm GNU 13.2.1 | 60288 / 63488 bytes | 3200 bytes | 25000 / 32768 bytes |
+
+The font is stored losslessly compressed in flash and expanded once into RAM
+at display startup; all original characters/pixels remain. This resolves the
+reported GCC 14 flash overflow. The ST-bundled compiler may give a slightly
+different size, so confirm the local clean build. The separate 2 KB persistent
 memory region must remain excluded from the firmware image.
 
 For the reproducible isolated ARM build:
@@ -66,7 +75,13 @@ python3 scripts/desk_usb_probe.py /dev/ttyACM0
 - [Firmware and hardware backlog](docs/BACKLOG.md)
 - [Repository migration / updating an existing checkout](docs/REPOSITORY_MIGRATION.md)
 
-The carried-forward USB delivery passed 58 regression suites and an actual ARM
-build. USB operation on hardware remains unvalidated. The repository move and subsequent project-name cleanup do not change motor, UI,
-USB or NVM behaviour. The renamed ARM build passes with the same memory use;
-CubeIDE import/debug on the user workstation is still to be confirmed.
+All 59 regression suites and actual GCC 14.3.1 / 13.2.1 ARM builds pass. The
+font optimization preserves every original glyph pixel and all controller
+features. Hardware confirmation of the new font startup and USB control remains
+pending; earlier hardware evidence is recorded separately in SESSION_STATE.md.
+
+## Font source
+
+The editable original bitmaps are in `assets/font11x23.json`. Run
+`python3 scripts/generate_font.py` to regenerate the packed C table, or append
+`--check` to verify it. `ILI9341_Init` expands the table before any text drawing.

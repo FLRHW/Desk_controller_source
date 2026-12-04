@@ -1,12 +1,75 @@
 # Current session state
 
 Date: 2026-12-04. Repository: FLRHW/Desk_controller_source. Branch: `driver`
-(`main` also points to the initial migration delivery).
-Project/build source commit: `30b51c695cea13e49ec4a3ee0450508d5d3847c2`.
-Runtime implementation: `d043384316630bf55af8a64b6d12dae802b655e5` (unchanged).
+(`main` tracks the published delivery).
+Current firmware source: `b10b922ff5890147cfdd821cd00accf3c5966bf5` (lossless font storage).
+Includes the existing USB v1/motion implementation and Desk_controller project rename.
 History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following documentation
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
+
+## Latest firmware update: GCC 14 flash fit — 2026-12-04
+
+Implementation source `b10b922ff5890147cfdd821cd00accf3c5966bf5`; the following documentation commit records it.
+**Implemented / all 59 offline suites pass / actual ARM builds pass with GCC 14.3.1
+and 13.2.1; new font startup has not yet been hardware-validated.** Both motion
+modes, all UI glyphs, USB and every existing protection remain included.
+
+### Report and cause
+
+The user imported Desk_controller in CubeIDE 2.2.0 and built at the new SW_repo
+path. Compilation/renamed link targets were recognized, but ST's bundled GCC14.3.1
+failed with FLASH overflow2168B. The prior verified GCC13.2.1 image had only84B
+free. Upstream Arm GNU14.3.1 reproduced overflow2252B (65740B required); the84B
+vendor/build-order difference means the upstream build is not an exact copy of the
+user's ST distribution. The .su/.cyclo peer-target notices are not the link failure.
+Compiler-flag trials did not provide a reliable fit and were not retained.
+
+### Implemented lossless storage change
+
+The original95 printable-ASCII glyphs contain2185 uint16 rows (4370B in flash).
+There are only88 distinct row values. The new representation stores a176B row
+dictionary and971B run-length/index stream, expanded into the same4370B matrix
+by Font_Init at the start of ILI9341_Init. Motor outputs are stopped at this
+initialization point. Glyph lookup pointers and rows stay stable afterwards;
+Font_Glyph still maps unsupported byte values to '?'. The array is now RAM-backed
+and treated as read-only after initialization. Do not draw text before Font_Init;
+normal display initialization calls it. No runtime decompression during drawing,
+heap allocation, per-glyph cache invalidation or ISR font access was introduced.
+
+Editable source bitmaps are in assets/font11x23.json. Run
+`python3 scripts/generate_font.py` after an intentional font change; --check verifies
+reproducibility. Core/Src/fonts.c is generated. The original row digest is preserved
+in the regression test; changing any pixel requires an explicit new expectation.
+No glyph, character, UI option, USB path, encoder/timed logic or NVM migration was
+removed. Motion/current/sound/switch code and compiler flags are unchanged.
+
+### Evidence and resources
+
+Tests decode and compare every one of the2185 rows against the original bitmap
+digest, check all256 byte lookup inputs, stable pointers, repeated initialization
+and host undefined/bounds sanitizers. Existing real polling/DMA/scaled display
+transfer tests pass, as do the entire59-suite motor/USB/NVM/UI regressions.
+
+| Toolchain | FLASH used /63488B | FLASH free | Linker RAM used /32768B | RAM free |
+| --- | --- | --- | --- | --- |
+| Arm GNU14.3.1 |62620B |868B |25000B |7768B |
+| Arm GNU13.2.1 |60288B |3200B |25000B |7768B |
+
+GCC14 net FLASH saving3120B versus the reproduced unchanged source; GCC13 saving
+3116B versus its63404B prior build. The glyph matrix adds4370B of static RAM;
+net linker RAM growth is4368B because of alignment. RAM bss includes the existing
+heap/stack reservation; free region space is not a proof of worst-case stack use.
+The62KB firmware /2KB persistent-page split is unchanged. Main build report now
+records GCC14; ARM_BUILD_REPORT_gcc13.json records the second verified toolchain.
+
+This fixes the reproduced GCC14 build without splitting encoder/timed variants.
+Variants remain a possible future size measure, not an implemented requirement.
+No board was programmed by the agent. Next: pull, Clean/Build with the user's ST
+GCC14 toolchain, flash, confirm text remains visually unchanged and exercise the
+existing controls/USB. That ST build and hardware confirmation are still pending;
+do not promote offline glyph identity or the prior hardware tests into validation
+of this new image. Handover/build fingerprints correspond to committed source.
 
 ## Latest project/build update — 2026-12-04
 

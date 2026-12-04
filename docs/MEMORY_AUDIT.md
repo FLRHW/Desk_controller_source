@@ -151,3 +151,13 @@ LTO layout also contribute; this is not isolated feature attribution.
 The reproducible script and CubeIDE link use -flto-partition=one. Both modes remain.
 Margin is compiler-sensitive; optional mode-specific builds are discussed, not
 implemented. No NVM region or safety feature was removed to achieve this fit.
+
+GCC14 fit delivery2026-12-04 source `b10b922ff5890147cfdd821cd00accf3c5966bf5`:
+font rows are losslessly dictionary/RLE encoded (176B+971B) and expanded into
+4370B RAM once in display initialization. All original95 glyphs/2185 rows remain
+bit-exact. Net FLASH savings3120B on GNU14 (65740 ->62620),3116B on GNU13
+(63404 ->60288). Net linker RAM+4368B to25000B (7768 free). GNU14 free FLASH868B;
+GNU13 free3200B. All59 suites and both actual ARM builds pass; hardware pending.
+No controller/USB/protection feature removed and no compiler-flag trial retained.
+The user ST14 source build failed by2168B, upstream14 baseline by2252B; compiler
+variant/build-order difference noted rather than claiming exact ST replication.
