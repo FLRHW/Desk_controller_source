@@ -180,6 +180,7 @@ void ILI9341_DrawRect(uint16_t x,
 
 // Display initialisation
 void ILI9341_Init(void) {
+    Font_Init(); /* Decode lossless packed font while all motion is stopped. */
 	// Set CS, DC, RST high initially
 	CS_HIGH();
 	DC_HIGH();

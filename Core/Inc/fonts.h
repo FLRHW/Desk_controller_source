@@ -17,7 +17,10 @@
 #define FONT_LAST_CHAR 126U
 #define FONT_GLYPH_COUNT (FONT_LAST_CHAR - FONT_FIRST_CHAR + 1U)
 
-extern const uint16_t font11x23[FONT_GLYPH_COUNT][CHARHEIGHT];
+/* Expanded once during LCD initialization, then treated as read-only.
+ * RAM is traded for flash; glyph dimensions, rows and lookup addresses stay stable. */
+extern uint16_t font11x23[FONT_GLYPH_COUNT][CHARHEIGHT];
+void Font_Init(void); /* Call before any glyph lookup; ILI9341_Init does this. */
 
 /* Accept unsigned bytes so signed char cannot index before the table.
  * Unsupported control/extended bytes render as '?' in every text path. */

@@ -21,7 +21,8 @@ mock = r'''
 #include "ILI9341_driver.h"
 #include "touch.h"
 #include "fonts.h"
-const uint16_t font11x23[FONT_GLYPH_COUNT][CHARHEIGHT] = {[65-FONT_FIRST_CHAR]={[0]=0x8000,[1]=0x4000}, ['?'-FONT_FIRST_CHAR]={[0]=0x2000}};
+uint16_t font11x23[FONT_GLYPH_COUNT][CHARHEIGHT] = {[65-FONT_FIRST_CHAR]={[0]=0x8000,[1]=0x4000}, ['?'-FONT_FIRST_CHAR]={[0]=0x2000}};
+void Font_Init(void){}
 uint8_t loopcnt;
 typedef struct { uint32_t DR; } SPI_TypeDef;
 typedef struct { uint32_t CCR; } DMA_TypeDef;
