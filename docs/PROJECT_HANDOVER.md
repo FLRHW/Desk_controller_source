@@ -9,6 +9,31 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+
+## Latest bench results — 2026-12-06
+
+User reports the following on the current delivered firmware (implementation
+`88d8eb76`) and GUI; no new executable was produced for this documentation update.
+
+| Check | Hardware observation |
+| --- | --- |
+| Maximum run time | Reducing the configured maximum causes a run-time fault. Fault occurrence is confirmed; this report does not measure the proportional budget or repeat its reset/restart checks. |
+| Interrupted power | Reconnecting power does not resume movement; CHECK HEIGHT appears. The warning is expected after an interrupted move because position may be stale. Exact mode-specific reference/consent recovery was not separately reported. |
+| Screensaver colour | Screensaver uses the intended Values colour. |
+| GUI and screensaver | GUI interrupts/wakes the active screensaver. Closing the GUI and measuring the subsequent saver timeout was not separately reported. |
+
+Previously reported current-envelope and taper checks remain hardware-passed.
+Encoder-loss/wrong-direction hardware tests remain explicitly deferred before
+the first release; their protections stay enabled. Timed mode remains under
+development. Sound at30% completed five repetitions;50% has the documented PSU
+shutdown limitation. These results do not establish a complete fault matrix.
+
+Next work is release preparation: identify exact firmware/GUI revisions, retain
+build/test and memory records, document known limitations and provide programming/
+installation instructions. No version tag or published release is created here.
+Source and protections are unchanged. Existing66-suite firmware/ARM and16-test
+GUI results are carried forward; no tests/build were rerun for these notes.
+
 ## Sound duty / PSU shutdown bench findings — 2026-12-06
 
 Following ab2ea49 (implementation88d8eb76), user tested50% sound duty with the
