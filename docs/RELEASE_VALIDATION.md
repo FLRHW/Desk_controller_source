@@ -7,6 +7,14 @@ mode/settings, load, observation and scope timing for each result. A prior basic
 success is not evidence for all fault/recovery cases. Do not retry movement
 commands automatically.
 
+## Release preparation — 2026-12-06
+
+The release-preparation rerun passes66/66 host suites and the actual Arm GNU14.3.1
+build: FLASH62932/63488B, RAM25008/32768B. Runtime source is unchanged. This
+checklist contains user-reported hardware results; remaining Not run rows are
+not silently promoted to PASS. See RELEASE_NOTES.md for the first-release scope
+and RELEASE_CANDIDATE.json for provenance. No tag, merge or release published.
+
 ## Latest bench results — 2026-12-06
 
 User reports the following on the current delivered firmware (implementation
@@ -127,23 +135,15 @@ work: explicit user acceptance before moving to both physical endpoint switches,
 full supervision, stop/cancel and review/save. No autonomous traversal on boot,
 a fault reset or watchdog reset is implemented.
 
-## Shared sound settings / saver update bench checks
+## Sound and screensaver validation scope
 
-Firmware e4347a01 is offline-tested/ARM-linked; these new behaviors are not yet
-hardware-validated. Verify v21 upgrade preserves settings/height/touch/encoder/
-timed calibration, shared duty defaults4%, current ceiling accepts8A without
-changing the saved/default limit, Sound duty saves/reloads at1..20%, all three
-playable motifs use the shared setting, Sounds OFF remains effective, and all
-four savers follow Values rather than Boxes. Existing protection gates remain.
-
-## Sounds submenu /50% extension delivery
-
-After prior delivery, user confirms sound audibility at20%, duty persistence
-after reboot and8-A maximum availability. New88d8eb76 submenu and>20% duties
-are not hardware-validated yet. Verify UI -> Sounds: ON/OFF top-left, Max current
-top-right, Duty bottom-left; old Envelope sound tiles absent; preserved saved
-20%/current, draft Cancel/Save and duty1..50 save/reload. Current/ADC protections
-remain enabled. Existing v22 storage and defaults4%/3A are unchanged.
+Current shared-duty range is1..50%, with0.1..8.0 A independent sound current.
+User confirms20% operation and reboot persistence,8-A selection availability,
+30% five-repeat operation, Values-coloured screensaver and GUI wake. Offline
+suites cover menu navigation, save/cancel, old-record migration, full duty range,
+waveform/current safety and all saver colour roles. Menu layout, every migration
+path and every sound-duty combination are not claimed individually hardware-tested.
+Defaults remain4%/3A; existing protection gates remain enabled.
 
 ## Setup-specific sound bench history
 

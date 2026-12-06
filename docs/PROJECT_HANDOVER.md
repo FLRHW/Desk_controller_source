@@ -10,6 +10,44 @@ project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
 
+
+## Release preparation — README review pending (2026-12-06)
+
+Prepared on driver from535d4dbbb1a49d5f3a6c78d636a221ad2e48de30. Runtime source
+remains88d8eb763006fa97a0fd675f3b7965b5f457e15f; only release documentation changes.
+Main remains181d4f403fd71975c9cec7376b1fce059a8546e3, a direct ancestor (no divergent
+main commits at preflight). No merge, version tag or published release is authorized
+by this preparation. User specifically requests README review before publication.
+
+FIRMWARE_ARCHITECTURE.md adds a current-source high-level guide with GitHub Mermaid
+diagrams and source links; README links it. It describes foreground/interrupt
+boundaries, timing/ownership, motion and stop policy, position/timed calibration,
+ADC tagging, flash dirty markers/journal limits, USB sessions and IWDG.
+README now describes operation, first setup, build/flash, USB Home semantics,
+settings and current boundaries. RELEASE_NOTES.md is an unversioned first-release
+summary; RELEASE_CANDIDATE.json records source provenance,66 suite names and
+checksums for the freshly built ELF/HEX/BIN/map. ARM_BUILD_REPORT.json is unchanged
+because a full build rerun matches its compiler, memory figures and fingerprints.
+
+Fresh validation:66/66 firmware host suites PASS; actual Arm GNU14.3.1 -Os with
+single-partition LTO PASS, FLASH62932/63488B (556free), RAM25008/32768B (7760free,
+including heap/stack reservation). Host tests took26.92s; no CI or hardware run by
+the agent. Earlier user hardware evidence is preserved in RELEASE_VALIDATION.md.
+GUI runtime3b19f732 is unchanged (compatible checkouta6561e0d); prior16-test result
+is historical, not rerun for firmware-only release preparation.
+
+Timed mode remains under development; encoder-loss/wrong-direction hardware tests
+are user-deferred with protections retained. Single-page flash rollover remains
+non-atomic. Setup-specific40/50% audio PSU trips remain bench history, not release
+limitations. Hardware-only end-switch gating is a future design discussion, not
+part of this board/firmware or an implemented safety claim.
+
+Next: user reviews README; revise as requested, then merge only on instruction.
+Choose a release version and verify the final main revision before tagging and
+publishing matching assets. Do not silently promote unrun matrix rows to PASS.
+Earlier dated sections below are delivery history; this section supersedes their
+pending-release/build status where it differs.
+
 ## Latest bench results — 2026-12-06
 
 User reports the following on the current delivered firmware (implementation
