@@ -39,11 +39,16 @@ int main(void){
  /* Save from a deep point keeps the old binary settings contract. */
  reset();envelope(0);number("4.2");tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==42&&loaded.lower_current_da==cfg.lower_current_da);
  reset();envelope(1);number("3.1");tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==42&&loaded.lower_current_da==31);
- /* Sound settings share the four-tile Envelope page; Sound ON/OFF is unchanged. */
- reset();motion();tap(60,140);tap(60,140);number("8.0");tap(240,140);number("20");tap(260,217);run();
- assert(TouchCal_LoadSettings(&loaded)&&loaded.sound_current_da==80&&loaded.sound_duty_pct==20&&!loaded.sound_muted);
+ /* Sound submenu has toggle/current/duty tiles and preserves save/cancel semantics. */
+ reset();root();tap(240,64);tap(240,140);tap(240,64);number("8.0");tap(60,140);number("50");tap(260,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&loaded.sound_current_da==80&&loaded.sound_duty_pct==50&&!loaded.sound_muted);
  DeviceSettings sound_saved=loaded;
- reset();motion();tap(60,140);tap(240,140);number("1");tap(40,217);tap(40,217);tap(40,217);run();
+ reset();root();tap(240,64);tap(240,140);tap(60,140);number("1");tap(40,217);tap(40,217);tap(40,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&sound_saved,sizeof loaded));
+ /* Former sound tiles in Envelope and unused Sounds tile are inert. */
+ reset();motion();tap(60,140);tap(60,140);tap(240,140);tap(260,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&sound_saved,sizeof loaded));
+ reset();root();tap(240,64);tap(240,140);tap(240,140);tap(260,217);run();
  assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&sound_saved,sizeof loaded));
  /* All 12 swatches and all four roles: persisted indices are unchanged. */
  for(unsigned role=0;role<4;++role)for(unsigned colour=0;colour<SETTINGS_COLOUR_COUNT;++colour){reset();palette(role);tap(43+colour%4*78,62+colour/4*50);tap(260,217);tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&Settings_ThemeIndex(&loaded,(ThemeRole)role)==colour);}
@@ -65,7 +70,7 @@ int main(void){
  /* Failed write retains the draft. Dismiss error and retry Save. */
  reset();envelope(0);number("4.3");tap(260,217);tap(40,217);tap(260,217);retry_save=true;fail_after=3;run();retry_save=false;assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==43&&locked);
  /* Results without calibration remains a notice; Sounds toggles in place. */
- reset();root();tap(240,140);tap(60,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(40,217);tap(260,217);run();assert(sounds_enabled>=1&&TouchCal_LoadSettings(&loaded)&&loaded.sound_muted);
+ reset();root();tap(240,140);tap(60,140);tap(40,217);tap(40,217);tap(240,64);tap(240,140);tap(60,64);tap(40,217);tap(260,217);run();assert(sounds_enabled>=1&&TouchCal_LoadSettings(&loaded)&&loaded.sound_muted);
  puts("PASS: real layered tiles/pages, all palettes/themes/savers, nested drafts/cancel/save/retry, direction-specific Point 3 and inert planned features");
 }
 '''

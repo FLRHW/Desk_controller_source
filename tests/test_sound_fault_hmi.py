@@ -26,9 +26,9 @@ int main(void){
  tap(275,190);next_at=900;tap(20,20);tap(60,140);tap(150,217);tap(240,140);tap(240,64);
  for(unsigned i=0;i<37;++i)events[n++]=(Event){2400+i*90,160,150};
  run();assert(!Motor_GetFault()&&source_rows>=2&&last_rows&&current_rows>=2&&!motor_runs);
- /* Sound limit is an ordinary numeric setting; Sounds tile remains a toggle. */
+ /* Sound limit editor lives under UI / Sounds. */
  assert(TouchCal_SaveSettings(&cal,&cfg));reset(4000);
- tap(20,20);tap(60,140);tap(60,140);tap(60,140);key(7);key(1);key(14);key(13);key(11);tap(260,217);run();
+ tap(20,20);tap(240,64);tap(240,140);tap(240,64);key(7);key(1);key(14);key(13);key(11);tap(260,217);run();
  assert(TouchCal_LoadSettings(&saved)&&saved.sound_current_da==20&&saved.raise_current_da==12&&saved.lower_current_da==12);
  puts("PASS: repeated bound presses with independent limit, sound-fault source/mean UI, retained after held Reset and editable sound-only setting");
 }

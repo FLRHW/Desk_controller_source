@@ -60,8 +60,8 @@ int main(void){
   advance(2000,true);assert(starts==counts[event]&&stats().completed[event]==1);
  }
  /* The one saved duty applies to every playable event at both range ends. */
- const unsigned shared[]={1,4,20};
- for(unsigned d=0;d<3;++d)for(unsigned event=0;event<MOTOR_SOUND_COUNT;++event)if(counts[event]){
+ const unsigned shared[]={1,4,20,50};
+ for(unsigned d=0;d<4;++d)for(unsigned event=0;event<MOTOR_SOUND_COUNT;++event)if(counts[event]){
   setup();cfg.sound_duty_pct=shared[d];Motor_Configure(&cfg);
   MotorSound_Notify((MotorSoundEvent)event);MotorSound_Service(false);advance(1300,true);
   assert(starts==counts[event]&&!Motor_GetFault()&&stats().completed[event]==1);

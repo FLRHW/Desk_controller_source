@@ -12,11 +12,11 @@ int main(void){
  _Static_assert(sizeof(DeviceSettings)==104&&offsetof(DeviceSettings,sound_duty_pct)==43,"No NVM growth");
  DeviceSettings cfg,loaded,expected;Settings_Default(&cfg);uint32_t value;
  assert(cfg.sound_current_da==30&&cfg.sound_duty_pct==4);
- for(unsigned duty=1;duty<=20;++duty){assert(Settings_Set(&cfg,SET_SOUND_DUTY,duty));assert(Settings_Get(&cfg,SET_SOUND_DUTY)==duty);}
- assert(!Settings_Set(&cfg,SET_SOUND_DUTY,0)&&!Settings_Set(&cfg,SET_SOUND_DUTY,21));
- assert(Settings_Parse(SET_SOUND_DUTY,"20",&value)&&value==20);
- assert(Settings_InputAllowed(SET_SOUND_DUTY,"20")&&!Settings_InputAllowed(SET_SOUND_DUTY,"200"));
- assert(!Settings_Parse(SET_SOUND_DUTY,"0",&value)&&!Settings_Parse(SET_SOUND_DUTY,"21",&value)&&!Settings_Parse(SET_SOUND_DUTY,"1.5",&value));
+ for(unsigned duty=1;duty<=50;++duty){assert(Settings_Set(&cfg,SET_SOUND_DUTY,duty));assert(Settings_Get(&cfg,SET_SOUND_DUTY)==duty);}
+ assert(!Settings_Set(&cfg,SET_SOUND_DUTY,0)&&!Settings_Set(&cfg,SET_SOUND_DUTY,51));
+ assert(Settings_Parse(SET_SOUND_DUTY,"50",&value)&&value==50);
+ assert(Settings_InputAllowed(SET_SOUND_DUTY,"50")&&!Settings_InputAllowed(SET_SOUND_DUTY,"500"));
+ assert(!Settings_Parse(SET_SOUND_DUTY,"0",&value)&&!Settings_Parse(SET_SOUND_DUTY,"51",&value)&&!Settings_Parse(SET_SOUND_DUTY,"1.5",&value));
  assert(Settings_Parse(SET_SOUND_CURRENT,"8.0",&value)&&value==80&&Settings_Set(&cfg,SET_SOUND_CURRENT,value));
  assert(!Settings_Parse(SET_SOUND_CURRENT,"8.1",&value)&&!Settings_InputAllowed(SET_SOUND_CURRENT,"8.1"));
  assert(!Settings_Set(&cfg,SET_SOUND_CURRENT,0)&&!Settings_Set(&cfg,SET_SOUND_CURRENT,81));
@@ -39,6 +39,12 @@ int main(void){
   assert(!memcmp(flash+128,legacy,168)); /* Successful append preserved original. */
   assert(TouchCal_Load(&check)&&!memcmp(&check,&cal,sizeof cal));
  }
+ /* An existing v22 record with the user's20%/8-A settings stays unchanged. */
+ DeviceSettings prior22=cfg;prior22.sound_duty_pct=20;prior22.sound_current_da=80;
+ uint8_t v22[168];record(v22,22,&cal,&prior22);memset(flash,255,2048);memcpy(flash+128,v22,168);
+ assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&prior22,sizeof loaded));
+ assert(Settings_Set(&loaded,SET_SOUND_DUTY,50)&&TouchCal_SaveSettings(&cal,&loaded));
+ assert(TouchCal_LoadSettings(&expected)&&expected.sound_duty_pct==50&&expected.sound_current_da==80&&expected.timed.status==1);
  /* Invalid latest v22 (CRC valid) cannot erase a previous usable configuration. */
  memset(flash,255,2048);expected=cfg;expected.sound_duty_pct=20;
  assert(TouchCal_SaveSettings(&cal,&expected));
@@ -46,8 +52,8 @@ int main(void){
  record(invalid,22,&cal,&bad);memcpy(flash+296,invalid,168);
  assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&expected,sizeof loaded));
  unsigned before=programs;assert(!TouchCal_SaveSettings(&cal,&bad)&&programs==before);
- bad.sound_duty_pct=21;assert(Settings_Error(&bad));bad=expected;bad.sound_current_da=81;assert(Settings_Error(&bad));
- puts("PASS: shared duty1..20/default4, audio current0.1..8/default3, v20/v21 migration, exact touch/encoder/timed/height preservation and invalid v22 fallback");
+ bad.sound_duty_pct=51;assert(Settings_Error(&bad));bad=expected;bad.sound_current_da=81;assert(Settings_Error(&bad));
+ puts("PASS: shared duty1..50/default4, audio current0.1..8/default3, v20/v21 migration, exact touch/encoder/timed/height preservation and invalid v22 fallback");
 }
 '''
 if __name__ == '__main__':

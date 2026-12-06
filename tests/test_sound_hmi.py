@@ -54,15 +54,15 @@ int main(void){
 
  /* Sound tile is a draft toggle, with ordinary Back/discard and Save semantics. */
  cfg.saver_seconds=0;cfg.sound_muted=0;assert(TouchCal_SaveSettings(&cal,&cfg));
- reset(2200);tap(20,20);tap(240,64);tap(240,140);tap(40,217);tap(40,217);run();
+ reset(2800);tap(20,20);tap(240,64);tap(240,140);tap(60,64);tap(40,217);tap(40,217);tap(40,217);run();
  assert(TouchCal_LoadSettings(&loaded)&&!loaded.sound_muted&&!starts);
- reset(2400);tap(20,20);tap(240,64);tap(240,140);tap(260,217);run();
+ reset(2700);tap(20,20);tap(240,64);tap(240,140);tap(60,64);tap(260,217);run();
  assert(TouchCal_LoadSettings(&loaded)&&loaded.sound_muted&&!starts);
  /* Reboot into OFF, reject invalid preset value silently. */
  reset(4500);editor();key(7);key(6);key(13);key(11);next_at=3300;key(12);tap(40,217);tap(40,217);run();
  assert(!starts&&!status().requested[0]&&TouchCal_LoadSettings(&loaded)&&loaded.sound_muted);
  /* ON + Save restores the normal confirmation melody and persists. */
- reset(2400);tap(20,20);tap(240,64);tap(240,140);tap(260,217);run();
+ reset(2700);tap(20,20);tap(240,64);tap(240,140);tap(60,64);tap(260,217);run();
  assert(starts==2&&TouchCal_LoadSettings(&loaded)&&!loaded.sound_muted);
 
  /* A long outward hold at either soft bound stays silent until release, then

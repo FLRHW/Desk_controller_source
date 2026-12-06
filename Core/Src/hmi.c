@@ -733,7 +733,7 @@ static void draw_editor(const DeviceSettings *draft, SettingField field, const c
     const char *unit = field_unit(field);
     unsigned unit_x = 8 + ((value[0] ? strlen(value) : 1) + 1) * CHARWIDTH;
     ILI9341_DrawStringNoDMA(unit_x, 27, unit, ui_value, ui_background);
-    const char *hint = field == SET_SOUND_DUTY ? "1-20% / STEP 1" : field == SET_SOUND_CURRENT ? "0.1-8.0 A / STEP 0.1" : field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-8.0 A / STEP 0.1" :
+    const char *hint = field == SET_SOUND_DUTY ? "1-50% / STEP 1" : field == SET_SOUND_CURRENT ? "0.1-8.0 A / STEP 0.1" : field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-8.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "0-100 PERCENT" : "0-180 cm";
     if(Settings_EnvelopeField(field))hint=Settings_EnvelopeTime(field)?"0-5000 ms / FROM START":
         Settings_EnvelopeUnlimited(field)?"0=UNLIMITED / 0.1-8 A":"0.1-8.0 A / STEP 0.1";
@@ -1210,7 +1210,7 @@ typedef enum {
     PAGE_MOTION, PAGE_SPEED, PAGE_DECEL, PAGE_SAVER, PAGE_ENVELOPE,
     PAGE_RAISE_ENV, PAGE_LOWER_ENV, PAGE_RAISE_P3, PAGE_LOWER_P3,
     PAGE_LIMITS, PAGE_OVERRIDES, PAGE_DIAGNOSTICS,
-    PAGE_RAISE_P1,PAGE_RAISE_P2,PAGE_LOWER_P1,PAGE_LOWER_P2, PAGE_COUNT
+    PAGE_RAISE_P1,PAGE_RAISE_P2,PAGE_LOWER_P1,PAGE_LOWER_P2, PAGE_SOUNDS, PAGE_COUNT
 } MenuPage;
 typedef enum { ITEM_PAGE, ITEM_FIELD, ITEM_COLOUR, ITEM_THEME, ITEM_SAVER_TYPE,
     ITEM_DIRECTIONS, ITEM_MODE, ITEM_TOUCH, ITEM_HEIGHT, ITEM_MOTOR,
@@ -1220,7 +1220,8 @@ typedef struct { const char *label; MenuAction action; unsigned value; } MenuIte
 #define FIELD(label,field) {label,ITEM_FIELD,field}
 #define PLANNED(label) {label,ITEM_UNFINISHED,0}
 static const MenuItem root_items[] = {LINK("HEIGHT PRESETS",PAGE_PRESETS),LINK("UI",PAGE_UI),LINK("MOTION CONTROL",PAGE_MOTION),LINK("CALIBRATION",PAGE_CALIBRATION)};
-static const MenuItem ui_items[] = {LINK("COLOURS",PAGE_COLOURS),{"THEME",ITEM_THEME,0},LINK("SCREENSAVER",PAGE_SAVER),{"SOUNDS",ITEM_SOUNDS,0}};
+static const MenuItem ui_items[] = {LINK("COLOURS",PAGE_COLOURS),{"THEME",ITEM_THEME,0},LINK("SCREENSAVER",PAGE_SAVER),LINK("SOUNDS",PAGE_SOUNDS)};
+static const MenuItem sound_items[] = {{"ON/OFF",ITEM_SOUNDS,0},FIELD("MAX CURRENT",SET_SOUND_CURRENT),FIELD("DUTY",SET_SOUND_DUTY)};
 static const MenuItem preset_items[] = {FIELD("M1",SET_M1),FIELD("M2",SET_M2),FIELD("M3",SET_M3)};
 static const MenuItem colour_items[] = {{"BOXES",ITEM_COLOUR,THEME_BOXES},{"TEXT",ITEM_COLOUR,THEME_TEXT},{"HIGHLIGHTS",ITEM_COLOUR,THEME_HIGHLIGHT},{"VALUES",ITEM_COLOUR,THEME_VALUES}};
 static const MenuItem calibration_items[] = {{"HEIGHT",ITEM_TEACH,0},{"TOUCH SCREEN",ITEM_TOUCH,0},{"RESULTS",ITEM_RESULTS,0},{"",ITEM_EMPTY,0}};
@@ -1228,7 +1229,7 @@ static const MenuItem motion_items[] = {LINK("SPEED PROFILE",PAGE_SPEED),{"DIREC
 static const MenuItem speed_items[] = {FIELD("LOWER SPEED",SET_LOWER),FIELD("RAISE SPEED",SET_RAISE),FIELD("RAMP UP TIME",SET_RAMP_UP),LINK("DECELERATION",PAGE_DECEL)};
 static const MenuItem decel_items[] = {FIELD("DISTANCE",SET_DECEL_DISTANCE),FIELD("MINIMUM PWM",SET_MIN_PWM)};
 static const MenuItem saver_items[] = {{"TYPE",ITEM_SAVER_TYPE,0},FIELD("TIME",SET_SAVER_TIME)};
-static const MenuItem envelope_items[] = {LINK("LOWER ENVELOPE",PAGE_LOWER_ENV),LINK("RAISE ENVELOPE",PAGE_RAISE_ENV),FIELD("SOUND LIMIT",SET_SOUND_CURRENT),FIELD("SOUND DUTY",SET_SOUND_DUTY)};
+static const MenuItem envelope_items[] = {LINK("LOWER ENVELOPE",PAGE_LOWER_ENV),LINK("RAISE ENVELOPE",PAGE_RAISE_ENV)};
 static const MenuItem raise_env_items[] = {LINK("POINT 1",PAGE_RAISE_P1),LINK("POINT 2",PAGE_RAISE_P2),LINK("POINT 3",PAGE_RAISE_P3)};
 static const MenuItem lower_env_items[] = {LINK("POINT 1",PAGE_LOWER_P1),LINK("POINT 2",PAGE_LOWER_P2),LINK("POINT 3",PAGE_LOWER_P3)};
 static const MenuItem raise_p3_items[] = {FIELD("STEADY CURRENT",SET_RAISE_CURRENT)};
@@ -1252,7 +1253,8 @@ static const MenuDefinition menu_definitions[PAGE_COUNT] = {
     MENU("HEIGHT LIMITS",limit_items,false),MENU("CALIBRATION OVERRIDES",override_items,true),
     MENU("DIAGNOSTICS",diagnostic_items,true),
     MENU("RAISE POINT 1",raise_p1_items,true),MENU("RAISE POINT 2",raise_p2_items,true),
-    MENU("LOWER POINT 1",lower_p1_items,true),MENU("LOWER POINT 2",lower_p2_items,true)
+    MENU("LOWER POINT 1",lower_p1_items,true),MENU("LOWER POINT 2",lower_p2_items,true),
+    MENU("SOUNDS",sound_items,true)
 };
 #undef MENU
 #undef LINK

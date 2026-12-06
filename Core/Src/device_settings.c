@@ -115,7 +115,7 @@ const char *Settings_Error(const DeviceSettings *s)
     }
     if (s->min_pwm_pct > 100) return "MIN PWM: 0-100%";
     if(s->sound_current_da<1 || s->sound_current_da>SETTINGS_CURRENT_MAX_DA)return "SOUND CURRENT: 0.1-8 A";
-    if(s->sound_duty_pct<1 || s->sound_duty_pct>SETTINGS_SOUND_DUTY_MAX)return "SOUND DUTY: 1-20%";
+    if(s->sound_duty_pct<1 || s->sound_duty_pct>SETTINGS_SOUND_DUTY_MAX)return "SOUND DUTY: 1-50%";
     if(s->sound_muted>1)return "INVALID SOUND SETTING";
     if (s->decel_distance_mm > 1800) return "DECEL: 0-180 cm";
     if (s->height_saved > 1 || s->height_dirty > 1 ||

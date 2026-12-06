@@ -29,10 +29,10 @@ int main(void){
  setup();clip_after_stop=true;MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);
  d=detail();assert(d.clipped&&d.sound_note>=1&&d.sound_note<=2&&!d.current_valid);
  /* The8-A ceiling remains a shutdown limit, including at the maximum duty. */
- setup();cfg.sound_current_da=80;cfg.sound_duty_pct=20;Motor_Configure(&cfg);adc_mode=7;
+ setup();cfg.sound_current_da=80;cfg.sound_duty_pct=50;Motor_Configure(&cfg);adc_mode=7;
  MotorSound_Notify(MOTOR_SOUND_TARGET);MotorSound_Service(false);advance(700,true);
  d=detail();assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&d.limit_milliamps==8000&&d.milliamps>8000&&!wave);
- setup();cfg.sound_current_da=80;cfg.sound_duty_pct=20;Motor_Configure(&cfg);adc_mode=2;
+ setup();cfg.sound_current_da=80;cfg.sound_duty_pct=50;Motor_Configure(&cfg);adc_mode=2;
  MotorSound_Notify(MOTOR_SOUND_TARGET);MotorSound_Service(false);advance(700,true);
  assert(Motor_GetFault()==MOTOR_FAULT_SENSE&&detail().clipped&&!wave);
  uint32_t v;Settings_Default(&cfg);assert(cfg.sound_current_da==30);
