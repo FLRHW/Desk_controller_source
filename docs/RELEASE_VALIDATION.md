@@ -34,7 +34,7 @@ normal build afterwards. Do not mistake frozen-debug operation for a watchdog te
 
 | ID | Test | Required observation | Result |
 | --- | --- | --- | --- |
-| W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | User PASS for halt/reset and display notice after updating local source to0f5909e; screenshot freeze0/PR3/RLR1999. User also confirms Home/menu respond after recovery. Reset timing, pin OFF levels and USB ownership remain unverified. |
+| W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | User PASS for halt/reset and display notice after updating local source to0f5909e; screenshot freeze0/PR3/RLR1999. User also confirms Home/menu respond after recovery. User confirms scoped PWM/INA/INB/SEL0 remain low during the instructed reset/startup test. Exact reset timing and USB ownership remain unverified. |
 | W2 | Controlled foreground stall with safety interrupts continuing | IWDG still resets; ISR progress alone never refreshes it. | Not run |
 | W3 | Controlled interrupt/safety-tick stall | IWDG resets; repeated foreground calls without new safety progress cannot refresh it. | Not run |
 | W4 | Normal startup, menu waits, long calibration waits, saver and flash save/rollover | No nuisance reset. Measure longest non-cooperative interval; host simulations are not a timing bound. | User PASS on updated IWDG firmware for requested normal-use/screensaver wake check: responsive, no unexpected watchdog notice. Long calibration waits, flash rollover and interval timing unverified. |

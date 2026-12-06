@@ -101,7 +101,11 @@ or extra NVM writes. These models do not prove physical reset/pin timing.
 Actual ARM build and full regression results are in SESSION_STATE.md. No board
 was programmed or production hardware tested by the agent. The user subsequently
 confirmed halt/reset and the recovery notice, with freeze0/PR3/RLR1999. This does
-not validate reset pin levels, exact expiry timing or motor/USB recovery. Keep RELEASE_VALIDATION
+not by itself validate reset pin levels, exact expiry timing or motor/USB recovery.
+In the subsequent scope check requested with motor power disconnected, user
+confirms PWM(PA15), INA(PB5), INB(PB4) and SEL0(PA1) remain low through reset/startup.
+No waveforms, measurement bandwidth or exact reset timing were supplied; this
+is a user-reported bench observation, not a guarantee for all fault conditions. Keep RELEASE_VALIDATION
 results separate from these offline tests.
 
 References:

@@ -20,8 +20,10 @@ old localcf2c86e, which contained no Watchdog_Init call.
 
 Hardware evidence: core-halt watchdog expiry/restart and reset-cause notice are
 user-confirmed. The nominal2s timeout has not been measured. Motor power was
-instructed disconnected; no scope validation of reset/startup pin levels or
-motor-powered recovery is claimed. User subsequently confirms Home and menus respond after the recovery step.
+instructed disconnected. In the subsequent requested scope check, user confirms
+PWM(PA15), INA(PB5), INB(PB4) and SEL0(PA1) remain low through watchdog reset/startup.
+No captured waveforms, bandwidth or exact timing were supplied. Motor-powered
+recovery and interrupted-motion behavior have not yet been tested. User subsequently confirms Home and menus respond after the recovery step.
 USB acquisition refusal and no stale command resumption have offline coverage
 but remain separate pending bench checks. W1 is passed for reset/notice only, not the full
 motor/USB safety matrix. Foreground-only and IRQ-only injected stalls remain
@@ -33,8 +35,11 @@ unexpected watchdog notice. This is a user-reported normal-use PASS on the
 updated IWDG firmware, superseding the old-checkout observation for that scope.
 Exact elapsed time, long calibration waits, flash rollover and maximum
 non-cooperative interval were not measured/reported; those W4 portions remain
-pending. Next: scope PWM/INA/INB/SEL0 through deliberate watchdog reset/startup,
-with motor power disconnected. Pin OFF behavior has not yet been validated.
+pending. Pin OFF levels now have the user-reported scope check above. Next:
+exit debugging, power-cycle normally, reconnect motor power and check short
+manual jog/release and one preset move under normal protections, without
+unexpected watchdog notices. This is normal-operation validation, not a request
+to halt the CPU with the motor powered or moving.
 Current runtime source/build is unchanged by this docs-only result update;
 previous65 host suites and ARM build remain the offline evidence, not rerun.
 
