@@ -8,6 +8,49 @@ History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following document
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
 
+## USB unplug validation and GUI reconnect fix — 2026-12-06
+
+Hardware report on the preceding GUI: unplugging USB during a GUI-launched
+preset stops travel; reconnecting does not resume the old move. The GUI remains
+unusable until closed/reopened; user confirms reopening restores status/control.
+Record the cable-loss stop/no-resume part of U4 as user PASS. Stop latency and
+separate missing-keepalive/suspend cases were not measured/tested by this report.
+
+Root cause: Worker.run exits after a transport exception. Its previous idle
+STATUS timeout path made only one reopen attempt; an absent device or a transport
+failure during motion ended the worker permanently. Reconnecting the cable could
+not restart a finished QThread. Firmware stop/lease behavior needs no change.
+
+GUI implementation: 3b19f732e16f038b3a02916faec858197a263cd8 on main.
+After a transport failure, clear live display, pending/held inputs and active
+session; attempt STOP on the old transport when an active mode is known, then
+close it/DTR. Continue connection attempts every500ms. Rediscover automatic
+by-id paths each attempt, refuse ambiguous discovery, or honor explicit --port.
+A successful new connection uses a new Controller and STATUS only. Fresh valid
+telemetry re-enables appropriate controls; only a fresh user action may ACQUIRE
+and start movement. Never replay JOG/PRESET/RESET, old keepalives or pending input.
+Close/shutdown also exits while the device is absent. Existing75ms request limit,
+95ms polling/10ms spacing, focus/release rules, sounds and firmware300ms lease
+are unchanged. Settings/calibration/watchdog-recovery pages still gate controls.
+
+Offline validation:16/16 GUI unittest tests pass. Five new tests execute the
+actual extracted Worker methods with real Python threads and substituted signals/
+transports: unplug/absent/ambiguous/new-path recovery; lost JOG acknowledgement
+with no replay and a fresh press using a new token; startup absence/failed STATUS;
+idle STATUS timeout recovery; prompt shutdown while absent. The lost-JOG
+reconnect regression fails against the previous Worker and passes with this fix.
+Existing PTY tests still exercise the real Linux serial backend/deadlines with
+DTR ioctls substituted; these are not physical USB or Qt event-loop validation.
+New auto-reconnect behavior is implemented/offline-tested, hardware validation
+pending. No new dependency. Firmware runtime e029c325 and prior ARM/host build
+results are unchanged; no firmware build/regression run is claimed for this GUI
+change. No protections, NVM, watchdogs or motion retries changed.
+
+Next: close GUI, pull GUI main and reopen once to load the fix. Leave it open,
+repeat a short preset/unplug/replug test. Expect automatic status recovery with
+no resumed travel; a fresh command should work. Also check idle unplug/replug
+and closing the window while disconnected. No firmware reflash required.
+
 ## GUI motion hardware checks — 2026-12-06
 
 User confirms the following on physical hardware with updated IWDG firmware:
@@ -24,7 +67,8 @@ runtime remains e029c325 (user updated local checkout to0f5909e and rebuilt).
 
 Next requested bench check: short GUI preset, unplug USB only while retaining
 board/motor power, verify stop and no old movement resumption after reconnect.
-Keep local touchscreen available for stop. This U4 check is pending.
+Keep local touchscreen available for stop. The subsequent U4 cable-loss test
+passed for stopping/no resumption; see the newer reconnect section above.
 
 Firmware watchdog evidence, recorded in its RELEASE_VALIDATION.md: user confirmed
 halt/reset and recovery notice with freeze0/PR3/RLR1999, Home/menu recovery,
