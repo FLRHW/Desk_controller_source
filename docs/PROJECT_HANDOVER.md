@@ -9,6 +9,33 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## GUI motion hardware checks — 2026-12-06
+
+User confirms the following on physical hardware with updated IWDG firmware:
+- Manual Raise/Lower stops on button release.
+- Manual movement stops when the GUI loses window focus.
+- M1-M3 preset travel continues when the GUI loses window focus.
+- The GUI Stop button works.
+
+Record user-reported hardware PASS for these specific U2/U3 cases. Separate
+minimise, GUI-close, arrival/prohibited melody, cable loss, keepalive expiry and
+reconnect/no-resume cases are not established by this report. Exact running GUI
+commit was not supplied; no GUI code changed during this test sequence. Firmware
+runtime remains e029c325 (user updated local checkout to0f5909e and rebuilt).
+
+Next requested bench check: short GUI preset, unplug USB only while retaining
+board/motor power, verify stop and no old movement resumption after reconnect.
+Keep local touchscreen available for stop. This U4 check is pending.
+
+Firmware watchdog evidence, recorded in its RELEASE_VALIDATION.md: user confirmed
+halt/reset and recovery notice with freeze0/PR3/RLR1999, Home/menu recovery,
+normal menu/screensaver responsiveness without unwanted resets, low PWM/INA/INB/
+SEL0 through reset/startup, then normal powered UI/movement. This does not cover
+exact expiry timing, separate foreground/IRQ injected stalls or watchdog reset
+during powered travel. Earlier purported edc9af4 normal-use evidence was actually
+old localcf2c86e; it was superseded by the subsequent updated-firmware tests.
+Docs-only update; no code/assets/settings change, new build or test suite run.
+
 ## Hardware watchdog halt/reset observed — 2026-12-06
 
 After pulling to local0f5909e (containing production source e029c325), rebuilding
@@ -45,7 +72,7 @@ untested and was not requested.
 
 Next user checks use the desktop GUI: manual release and loss of window focus
 must stop a jog; preset travel must continue on loss of focus. Use short moves
-within clear travel. These U2/U3 cases are pending until the user reports them.
+within clear travel. User has now reported these U2/U3 cases passing; see the GUI motion hardware checks section above.
 Current runtime source/build is unchanged by this docs-only result update;
 previous65 host suites and ARM build remain the offline evidence, not rerun.
 
