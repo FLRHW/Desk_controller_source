@@ -214,7 +214,7 @@ protocol extension. No write/draft/commit or calibration-start opcode exists yet
 |15,16,17,18 | Raise P1 current,T1,P2 current,T2 |0.1A,ms,0.1A,ms |
 |19,20,21,22 | Lower P1 current,T1,P2 current,T2 |0.1A,ms,0.1A,ms |
 |23 | Sound current ceiling (0.1..8.0 A) |0.1A |
-|24 | Shared sound duty (1..20%, default4%) |percent |
+|24 | Shared sound duty (1..50%, default4%) |percent |
 
 P1 current0 means Unlimited; startup clipping exception is a separate on-board
 setting and cannot be modified over USB. Use current units and constraints from

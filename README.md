@@ -38,7 +38,7 @@ ARM builds of the complete firmware use:
 
 | Toolchain | Firmware flash | Flash free | Linker RAM |
 | --- | --- | --- | --- |
-| Arm GNU 14.3.1 | 62908 / 63488 bytes | 580 bytes | 25008 / 32768 bytes |
+| Arm GNU 14.3.1 | 62932 / 63488 bytes | 556 bytes | 25008 / 32768 bytes |
 
 
 The font is stored losslessly compressed in flash and expanded once into RAM
@@ -78,7 +78,7 @@ python3 scripts/desk_usb_probe.py /dev/ttyACM0
 All66 firmware regression suites and an actual GCC14.3.1 ARM build pass.
 GCC13 figures are historical; it was not rebuilt for this delivery. Core GUI
 control/recovery and watchdog bench results are recorded in SESSION_STATE.md;
-new shared sound settings/screensaver colour require hardware confirmation.
+new Sounds submenu and duty above20% require hardware confirmation.
 
 ## Font source
 
@@ -95,8 +95,8 @@ confirmation; the release guide distinguishes remaining cases.
 
 ## Sound and screensaver settings
 
-Motion control -> Current envelope has Sound limit (0.1–8.0 A; default3.0 A) and
-Sound duty (1–20%,1% steps; shared default4%). Duty applies to prohibited-action,
-settings-saved and target-arrival melodies. UI -> Sounds remains ON/OFF.
+UI -> Sounds contains ON/OFF, Max current (0.1–8.0 A; default3.0 A) and Duty
+(1–50%,1% steps; shared default4%). Duty applies to prohibited-action,
+settings-saved and target-arrival melodies. Existing saved duty/current are retained.
 Screensavers use the configured Values colour. Existing settings/calibration
-are preserved when upgrading; the new shared duty initializes to4%.
+are preserved when upgrading; older records without a shared duty initialize to4%.

@@ -111,3 +111,12 @@ timed calibration, shared duty defaults4%, current ceiling accepts8A without
 changing the saved/default limit, Sound duty saves/reloads at1..20%, all three
 playable motifs use the shared setting, Sounds OFF remains effective, and all
 four savers follow Values rather than Boxes. Existing protection gates remain.
+
+## Sounds submenu /50% extension delivery
+
+After prior delivery, user confirms sound audibility at20%, duty persistence
+after reboot and8-A maximum availability. New88d8eb76 submenu and>20% duties
+are not hardware-validated yet. Verify UI -> Sounds: ON/OFF top-left, Max current
+top-right, Duty bottom-left; old Envelope sound tiles absent; preserved saved
+20%/current, draft Cancel/Save and duty1..50 save/reload. Current/ADC protections
+remain enabled. Existing v22 storage and defaults4%/3A are unchanged.

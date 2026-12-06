@@ -6,6 +6,53 @@ Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
 
+## UI / Sounds submenu and50% duty — 2026-12-06
+
+Firmware implementation `88d8eb763006fa97a0fd675f3b7965b5f457e15f` on driver; a following documentation
+commit records delivery. GUI runtime unchanged; no GUI update is needed.
+
+Hardware report following the previous ee9e260 delivery: user confirms sounds
+work at20%, duty persists after reboot, and the sound-current maximum is8A.
+Record audibility at20%, saved-duty persistence and8-A setting availability as
+user hardware PASS. This is not a measured8-A trip-threshold validation or a
+confirmation of the screensaver Values colour; do not infer those results.
+
+Implemented now: UI -> SOUNDS opens one four-position tile page:
+ON/OFF top-left, MAX CURRENT top-right, DUTY bottom-left; bottom-right unused.
+ON/OFF toggles the existing draft mute flag. Max current retains0.1..8.0 A
+in0.1-A steps; Duty is now1..50% in1% steps. Both retain existing numeric
+editors and global draft Back/Cancel/Save behavior. Current Envelope now has
+only Lower/ Raise envelopes, with former sound tile locations non-actionable.
+Existing saved duty/current are not reset: a saved20%/8-A configuration remains
+20%/8A. Defaults remain4%/3A. Settings version22/layout/record size, calibration,
+height, timed profile and USB FIELD IDs remain unchanged. FIELD24 is still duty
+in percent, now accepting/readable up to50. No settings writes added over USB.
+
+Bipolar waveform, frequencies/durations,30-ms note gaps, once-only notifications,
+ADC acquisition-start classification, current/clip/limit/latched-fault gates,
+TIM2 ownership, IWDG and command leases are unchanged. The dead fault melody
+remains removed; old wire event1 remains reserved.
+
+Validation:66/66 firmware host suites pass. Extended real-HMI tests exercise
+submenu navigation, mute/save/cancel and removed/unused tile hits; parser/NVM
+checks cover1..50, rejection of0/51/extra digits, exact old v22 saved20%/8A
+preservation and50% save/reload. Scheduler tests play all three motifs at1/4/20/50;
+actual PWM2 backend tests include50% cycle completion/restore/safety aborts;
+current/clipping shutdown tests also run with maximum duty50. No physical board
+or Qt GUI was exercised by the agent. GUI code is unchanged; prior16-test result
+is carried forward, not claimed as a new run.
+
+Actual Arm GNU14.3.1 -Os/single-partition LTO: FLASH62932/63488B,556B free;
+RAM25008/32768B,7760B free (text62428,data504,bss24504). Delta:+24FLASH/no RAM
+versus previous delivery. ARM_BUILD_REPORT.json fingerprints match built sources.
+GCC13/CI not run. New menu and duty above20% are hardware-pending.
+
+Next: pull driver, Refresh/Clean/Build/flash. Check UI -> Sounds contains the three
+options, old motion-envelope sound tiles are absent, saved duty/current survive,
+ON/OFF/Save/Cancel work and edited duty survives reboot. Start at the already
+working20% before incrementally trying higher duty if desired. No recalibration
+or GUI update is required by this change.
+
 ## Screensaver Values / shared sound settings delivery — 2026-12-06
 
 Firmware implementation: `e4347a01e07ed3848a70790cacfcae3ce7258ae8` on driver. The following
