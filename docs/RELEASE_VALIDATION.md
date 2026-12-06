@@ -37,7 +37,7 @@ normal build afterwards. Do not mistake frozen-debug operation for a watchdog te
 | W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | Not run |
 | W2 | Controlled foreground stall with safety interrupts continuing | IWDG still resets; ISR progress alone never refreshes it. | Not run |
 | W3 | Controlled interrupt/safety-tick stall | IWDG resets; repeated foreground calls without new safety progress cannot refresh it. | Not run |
-| W4 | Normal startup, menu waits, long calibration waits, saver and flash save/rollover | No nuisance reset. Measure longest non-cooperative interval; host simulations are not a timing bound. | Not run |
+| W4 | Normal startup, menu waits, long calibration waits, saver and flash save/rollover | No nuisance reset. Measure longest non-cooperative interval; host simulations are not a timing bound. | User reports normal-operation exercise passed on edc9af4, no reboot/notice; flash rollover and interval timing not measured |
 | W5 | Reset while a move has a committed dirty marker | Motor stays OFF on boot; no preset or old USB request resumes. Encoder height is unreferenced; timed mode retains its existing explicit stale-estimate consent, never silent trust. | Not run |
 | W6 | Reset while stopped with a clean height checkpoint | Clean reference can restore, but WATCHDOG RESET still needs local acknowledgement before Home/USB acquisition. Fresh command required. | Not run |
 

@@ -9,6 +9,30 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## Reported normal-operation check / sound backlog — 2026-12-06
+
+User confirms firmware **edc9af4** is flashed and running, with responsive
+operation throughout and no reboot or WATCHDOG RESET notice during the requested
+normal-operation exercise. Record this as a **user-reported hardware pass for
+normal operation without nuisance watchdog resets**. It does not validate forced
+watchdog expiry, reset/pin timing, flash rollover or the remaining protection/USB
+fault matrix. Those checks remain pending in RELEASE_VALIDATION.md. Runtime
+firmware remains e029c325fb0689816d43ddec0a6dbe0e231c9b6a.
+
+Two new requests are backlog-only:
+- FW-23: increase the selectable sound-current ceiling maximum from3A to8A,
+  matching the motor's configurable maximum. Keep the sound ceiling independent;
+  no limit/default/protection changes are made now.
+- FW-24: user-adjustable sound loudness through PWM duty cycle. Range/step,
+  global versus per-event controls and menu placement remain to be agreed.
+  Existing accepted4% Invalid/Fault and10% Saved/Target parameters remain current;
+  new duty choices will need hardware validation.
+
+No firmware or GUI code, assets, NVM format, limits or duty cycles changed in
+this documentation delivery. No new build/regression run was needed. Next:
+deliberate IWDG reset with motor power disconnected, then record W1 separately;
+motor-protection and USB/GUI bench checks follow the prepared checklist.
+
 ## IWDG and first-release validation — 2026-12-06
 
 Firmware implementation `e029c325fb0689816d43ddec0a6dbe0e231c9b6a`; GUI timed-development label
