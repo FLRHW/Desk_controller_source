@@ -3,6 +3,7 @@
 "./Core/Src/fonts.o"
 "./Core/Src/hmi.o"
 "./Core/Src/desk_usb.o"
+"./Core/Src/watchdog.o"
 "./Core/Src/main.o"
 "./Core/Src/stm32g4xx_hal_msp.o"
 "./Core/Src/stm32g4xx_it.o"

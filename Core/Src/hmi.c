@@ -8,6 +8,7 @@
 #include "motor_control.h"
 #include "encoder.h"
 #include "desk_usb.h"
+#include "watchdog.h"
 #include <string.h>
 
 
@@ -89,7 +90,8 @@ static void ui_delay(uint32_t ms)
         }
     }
     MotorSound_Service(pressed);
-    while(ms--){HAL_Delay(1);DeskUSB_Poll(usb_home,Touch_IsPressed(),&ui_settings,usb_prepare);MotorSound_Service(Touch_IsPressed());}
+    Watchdog_Service();
+    while(ms--){HAL_Delay(1);DeskUSB_Poll(usb_home,Touch_IsPressed(),&ui_settings,usb_prepare);MotorSound_Service(Touch_IsPressed());Watchdog_Service();}
 }
 /* Menu/flash transitions wait cooperatively for a requested user stop.
    Polling paths below request it without waiting, preserving fresh touch input. */
@@ -1324,7 +1326,7 @@ static void draw_layered_menu(MenuPage id, unsigned page, const DeviceSettings *
             if(item->action==ITEM_SOUNDS)detail=draft->sound_muted?"OFF":"ON";
             if(item->action==ITEM_CLIP)detail=(draft->startup_clip_flags&(1U<<item->value))?"ALLOW (DEV)":"FAULT";
             if(item->action==ITEM_THEME)detail=draft->light_mode?"LIGHT":"DARK";
-            if(item->action==ITEM_MODE)detail=draft->timed.mode?"TIMED":"ENCODER";
+            if(item->action==ITEM_MODE)detail=draft->timed.mode?"TIMED (DEV)":"ENCODER";
             if(item->action==ITEM_SCALE)detail=draft->cal_valid&&!draft->scale_manual?"CAL":"MAN";
             if(item->action==ITEM_RESTORE&&!draft->cal_valid)detail="NO CAL";
             tile_label(x,y,item->label,detail);
@@ -1926,6 +1928,7 @@ void hmi_main(void)
         if (Touch_IsPressed()) ready = false;
     }
     while (!ready) ready = calibrate_touch();
+    if(Watchdog_WasReset())menu_notice("WATCHDOG RESET","CHECK BEFORE MOVING");
     if(ui_settings.timed.mode && ui_settings.height_saved && ui_settings.height_dirty) {
         char line[28],number[SETTINGS_TEXT_CAPACITY];
         int32_t saved=ui_settings.saved_height_centi_cm;

@@ -28,6 +28,7 @@
 #include "motor_control.h"
 #include "motor_io.h"
 #include "encoder.h"
+#include "watchdog.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -200,6 +201,7 @@ void SysTick_Handler(void)
   /* USER CODE BEGIN SysTick_IRQn 1 */
   Motor_Tick1ms(HAL_GetTick());
   Encoder_Tick1ms(HAL_GetTick());
+  Watchdog_Tick();
 
   /* USER CODE END SysTick_IRQn 1 */
 }
