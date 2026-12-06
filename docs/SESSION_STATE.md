@@ -21,15 +21,15 @@ old localcf2c86e, which contained no Watchdog_Init call.
 Hardware evidence: core-halt watchdog expiry/restart and reset-cause notice are
 user-confirmed. The nominal2s timeout has not been measured. Motor power was
 instructed disconnected; no scope validation of reset/startup pin levels or
-motor-powered recovery is claimed. USB acquisition refusal, no stale command
-resumption and local acknowledgement recovery have offline coverage but remain
-separate pending bench checks. W1 is passed for reset/notice only, not the full
+motor-powered recovery is claimed. User subsequently confirms Home and menus respond after the recovery step.
+USB acquisition refusal and no stale command resumption have offline coverage
+but remain separate pending bench checks. W1 is passed for reset/notice only, not the full
 motor/USB safety matrix. Foreground-only and IRQ-only injected stalls remain
 offline-tested, hardware-pending.
 
-Next user checks: Resume if paused, acknowledge the notice locally, confirm Home
-responds, then repeat several minutes of normal menu/screensaver use on this
-updated firmware without nuisance resets. Keep motor power disconnected during
+Recovery follow-up: user confirms Home and menu respond after the requested
+acknowledgement/recovery step. Next: several minutes of normal menu/screensaver
+use on this updated firmware without nuisance resets. Keep motor power disconnected during
 this phase. W4 still pending: earlier normal-use report was from the old checkout.
 Current runtime source/build is unchanged by this docs-only result update;
 previous65 host suites and ARM build remain the offline evidence, not rerun.
