@@ -48,11 +48,16 @@ The latter brief report does not separately establish exact repeat count,
 sound-OFF behavior, Raise at Max or explicit Stop during the melody.
 No current-limit, duty, notification or other runtime changes are made.
 
-Next: during short manual movement, actuate the corresponding physical limit
-switch by hand if accessible; verify stop, release the movement control, then
-verify a fresh command away from the active switch permits retreat. Repeat the
-other direction. This P1 switch/retreat check remains pending. Existing guided
-timed calibration endpoint evidence does not establish the full switch matrix.
+User confirms movement stops when a limit switch is reached and movement away
+is allowed: user-reported hardware PASS for basic P1 stop/retreat behavior.
+Exact switch/direction coverage and stop timing were not specified. This does
+not establish the full switch matrix (mapping/polarity, preset/calibration,
+contact bounce and held-command latch behavior).
+
+Next, if a switch can be actuated by hand during a short manual move: keep the
+movement control held after the switch stops motion, then release the switch.
+Motor must stay stopped until the movement control is released and pressed
+again. This P1 held-command release/bounce check is pending.
 Docs-only update; no code/build/test rerun for this record.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
