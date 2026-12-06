@@ -8,7 +8,7 @@ has been agreed. Keep this list and the handover documents current as work advan
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |
 | FW-23 | Firmware / sound settings | Raise selectable sound-current maximum to8A | Independent0.1..8.0 A in0.1-A steps; preserve saved/default limit. User confirms8-A setting availability. Now under UI -> Sounds -> Max current (88d8eb76). | Implemented /66 suites + ARM14;8-A availability hardware-confirmed, new menu pending |
-| FW-24 | Firmware / sound settings | Shared sound duty and Sounds submenu | Shared1..50% in1% steps, default4%; UI -> Sounds has ON/OFF, Max current and Duty, unused fourth position. Preserve old20%/8A record; v22 unchanged. User confirms20% sounds/persistence. 88d8eb76. | Implemented /66 suites + ARM14;20% persistence and30% five-repeat hardware PASS;50% PSU shutdown limitation |
+| FW-24 | Firmware / sound settings | Shared sound duty and Sounds submenu | Shared1..50% in1% steps, default4%; UI -> Sounds has ON/OFF, Max current and Duty, unused fourth position. Preserve old20%/8A record; v22 unchanged. User confirms20% sounds/persistence. 88d8eb76. | Implemented /66 suites + ARM14;20% persistence and30% five-repeat hardware PASS;40/50% PSU trips retained as setup-specific bench history, not a release limitation |
 | FW-19 | Firmware / recovery | Independent hardware watchdog | Two-second nominal IWDG, early OFF GPIO/start before clock waits, foreground plus completed safety-tick refresh, local reset acknowledgement and unchanged position/session protections. See WATCHDOG.md and RELEASE_VALIDATION.md. | Implemented /65 offline suites + ARM14 build; user hardware PASS: halt/reset/notice, low pins and normal operation; remaining cases in RELEASE_VALIDATION.md |
 | FW-20 | Firmware / robustness | Bounded peripheral wait audit | Replace indefinite SPI/ADC/clock waits with bounded failure/stop paths where appropriate; IWDG currently provides last-resort recovery. User requested explanation; not implemented in this delivery. | Planned |
 | FW-21 | Firmware / persistence | Power-loss recovery policy | Re-reference/recalibrate height after interrupted movement is acceptable. Dirty-marker policy retained; separate single-page rollover loss of settings/calibration remains documented. No two-page redesign or NVM change now. | Existing recovery retained; user hardware PASS2026-12-06: interrupted power gives CHECK HEIGHT and no movement resumes |
@@ -269,12 +269,13 @@ overcurrent taper mitigation does not establish all audio/PSU combinations work.
 
 Hardware results:20% previously reported working with reboot persistence;
 30% subsequently completed five repetitions;50% caused a PSU shutdown in the
-reported trial. Record30% as a five-repetition bench PASS for the user's tested
+reported trial. The user subsequently reports that40% can also trip the PSU. Record30% as a five-repetition bench PASS for the user's tested
 setup/melody, not universal/load/PSU validation or proof that all duties below50
 will succeed. Other melodies/conditions were not specified for those repetitions.
-No additional immediate test requested. Use a reported working setting for
-normal operation;50% remains configurable per user request, not endorsed as a
-validated operating choice.
+These PSU trips are specific to the user's motor/driver/supply combination.
+Per user decision, retain them as engineering bench history, not a general
+firmware defect, release limitation or release blocker. The configurable1..50%
+range and default4% remain unchanged. No additional immediate test requested.
 
 No source/protection/limit/default/NVM/GUI change is made here. Keep ADC clipping
 and sound current protection enabled; do not bypass them or add movement retries.

@@ -24,8 +24,8 @@ User reports the following on the current delivered firmware (implementation
 Previously reported current-envelope and taper checks remain hardware-passed.
 Encoder-loss/wrong-direction hardware tests remain explicitly deferred before
 the first release; their protections stay enabled. Timed mode remains under
-development. Sound at30% completed five repetitions;50% has the documented PSU
-shutdown limitation. These results do not establish a complete fault matrix.
+development. These results do not establish a complete fault matrix.
+Sound/PSU observations below are specific bench history, not release limitations.
 
 Next work is release preparation: identify exact firmware/GUI revisions, retain
 build/test and memory records, document known limitations and provide programming/
@@ -52,12 +52,13 @@ overcurrent taper mitigation does not establish all audio/PSU combinations work.
 
 Hardware results:20% previously reported working with reboot persistence;
 30% subsequently completed five repetitions;50% caused a PSU shutdown in the
-reported trial. Record30% as a five-repetition bench PASS for the user's tested
+reported trial. The user subsequently reports that40% can also trip the PSU. Record30% as a five-repetition bench PASS for the user's tested
 setup/melody, not universal/load/PSU validation or proof that all duties below50
 will succeed. Other melodies/conditions were not specified for those repetitions.
-No additional immediate test requested. Use a reported working setting for
-normal operation;50% remains configurable per user request, not endorsed as a
-validated operating choice.
+These PSU trips are specific to the user's motor/driver/supply combination.
+Per user decision, retain them as engineering bench history, not a general
+firmware defect, release limitation or release blocker. The configurable1..50%
+range and default4% remain unchanged. No additional immediate test requested.
 
 No source/protection/limit/default/NVM/GUI change is made here. Keep ADC clipping
 and sound current protection enabled; do not bypass them or add movement retries.
