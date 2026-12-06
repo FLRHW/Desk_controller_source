@@ -55,10 +55,16 @@ Exact switch/direction coverage and stop timing were not specified. This does
 not establish the full switch matrix (mapping/polarity, preset/calibration,
 contact bounce and held-command latch behavior).
 
-Next, if a switch can be actuated by hand during a short manual move: keep the
-movement control held after the switch stops motion, then release the switch.
-Motor must stay stopped until the movement control is released and pressed
-again. This P1 held-command release/bounce check is pending.
+User confirms the held-command switch-release test: motor stays stopped until
+the movement button is released and pressed again. Record P1 held-command latch
+behavior as user-reported hardware PASS. No switch-release timing/bounce waveform
+was measured; do not claim the full polarity/mapping/preset/calibration matrix.
+
+Next, when a fault is available, check the GUI held Reset: early release keeps
+the fault latched; a full3-second hold can clear a healthy resettable fault but
+must not resume movement. Do not induce a mechanical stall for this check.
+This GUI reset check is pending; local reset's earlier hardware report remains
+separate. No firmware or GUI runtime change is made here.
 Docs-only update; no code/build/test rerun for this record.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
