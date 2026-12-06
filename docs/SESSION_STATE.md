@@ -8,6 +8,27 @@ History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following document
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
 
+## Watchdog pause/resume follow-up — 2026-12-06
+
+User reports Home responds normally after leaving the core paused and resuming;
+no WATCHDOG RESET / CHECK BEFORE MOVING message appears. W1 is still unvalidated:
+the previous possibility of a reset caught before UI execution has no supporting
+observation after resume. Do not diagnose a firmware failure or a debugger freeze
+as confirmed without live register evidence.
+
+Next, motor power disconnected, check the active CubeIDE debugger watchdog setting.
+After running to responsive Home and suspending, read DBGMCU_APB1FZR1 bit12
+(address0xE0042008, mask0x1000), IWDG_PR (0x40003004, expected3) and IWDG_RLR
+(0x40003008, expected1999). Addresses/fields verified against the repository's ST
+stm32g431xx.h CMSIS header. A set freeze bit explains paused watchdog operation;
+the programmed PR/RLR support initialization but alone do not prove the counter
+is running. If the bit is clear, continue investigating live startup/build,
+reset flags and debugger behavior before changing production watchdog code.
+The tracked launch setting is not proof of the user's active debugger settings.
+
+Docs-only report; normal-operation no-nuisance-reset pass remains valid.
+No new firmware build, runtime change or hardware-expiry pass is claimed.
+
 ## Watchdog halt check inconclusive — 2026-12-06
 
 After the normal-operation pass on flashed edc9af4, the user reports that
