@@ -30,9 +30,14 @@ physical Raise/Lower contact: motion stays stopped throughout that contact.
 Releasing and pressing again permits local movement. Record U5 touch stop,
 contact consumption and fresh-press local takeover as user-reported hardware
 PASS; no stop latency measured. This does not establish all USB/protection cases.
-Next: open a board settings/calibration menu while GUI is connected; verify
-remote movement unavailable there and restored only after returning to Home.
-This U6 menu-availability check remains pending; no calibration change required.
+User confirms the requested board-menu availability test: GUI movement controls
+become unavailable in the board menu and return after exiting to Home. Record
+U6 menu gating/restoration as user-reported hardware PASS. Exact pages were not
+specified; diagnostic motor-test and watchdog-recovery acquisition gates remain
+separate pending checks. No calibration change was requested.
+Next: during a short GUI preset minimise the window; travel should continue,
+then restore and Stop. Separately minimise during a held manual jog, which must
+stop. These minimise cases are pending, distinct from passed focus-loss tests.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
 ## USB unplug validation and GUI reconnect fix — 2026-12-06
