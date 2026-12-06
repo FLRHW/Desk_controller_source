@@ -67,11 +67,19 @@ hardware PASS. Fault type and unhealthy-sensor refusal cases were not supplied;
 do not claim the entire reset matrix. Local reset's earlier report remains
 separate.
 
-Next: with motor stopped, wait about1second, power-cycle board normally and
-verify saved height restores without movement. This clean stopped-height
-persistence check is pending; it does not test dirty interrupted-movement
-recovery or watchdog-specific clean checkpoint acknowledgement (W6).
-No firmware or GUI runtime change is made here.
+User confirms saved height returns without movement after the requested clean
+stopped power cycle: clean stopped-height persistence user-reported hardware
+PASS. This does not test dirty interrupted-movement recovery, journal rollover
+interruption, or watchdog-specific clean checkpoint acknowledgement (W6).
+
+Next test requested GUI SIGSTOP while a preset has travel remaining, retaining
+USB/board power, followed by SIGCONT after1second. User reports "desk stops after
+kill": record a user-reported stop with GUI execution/keepalives paused. Exact
+stop latency and300ms lease/50ms taper timings were not measured. Do not mark
+post-SIGCONT no-resume or control recovery passed yet.
+Next: after SIGCONT verify motion stays stopped, status/controls recover and
+only a fresh button press permits movement. No automatic movement retry allowed.
+No firmware or GUI runtime change, build or test-suite rerun is made here.
 Docs-only update; no code/build/test rerun for this record.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
