@@ -60,11 +60,18 @@ the movement button is released and pressed again. Record P1 held-command latch
 behavior as user-reported hardware PASS. No switch-release timing/bounce waveform
 was measured; do not claim the full polarity/mapping/preset/calibration matrix.
 
-Next, when a fault is available, check the GUI held Reset: early release keeps
-the fault latched; a full3-second hold can clear a healthy resettable fault but
-must not resume movement. Do not induce a mechanical stall for this check.
-This GUI reset check is pending; local reset's earlier hardware report remains
-separate. No firmware or GUI runtime change is made here.
+User confirms GUI fault-reset behavior: release before3seconds leaves the
+fault latched; full3-second hold clears a healthy fault without movement
+restarting. Record GUI reset hold/cancellation/no-restart as user-reported
+hardware PASS. Fault type and unhealthy-sensor refusal cases were not supplied;
+do not claim the entire reset matrix. Local reset's earlier report remains
+separate.
+
+Next: with motor stopped, wait about1second, power-cycle board normally and
+verify saved height restores without movement. This clean stopped-height
+persistence check is pending; it does not test dirty interrupted-movement
+recovery or watchdog-specific clean checkpoint acknowledgement (W6).
+No firmware or GUI runtime change is made here.
 Docs-only update; no code/build/test rerun for this record.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
