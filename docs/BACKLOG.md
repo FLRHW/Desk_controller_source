@@ -249,3 +249,38 @@ new timed behaviour remains hardware-pending.
 | ID | Area | Requested change | Scope / decisions still needed | Status |
 | --- | --- | --- | --- | --- |
 | HW-03 | Hardware / ADC protection | Address ~4-V shutdown MOT_CS input | Shutdown scope evidence is consistent with off-state diagnostics; later95% Raise/ramp0 startup trace also appears to exceed3.3V (~3.8-4V by eye). Timed startup clipping permission changes software response only; native per-conversion tagging records off clips but cannot make PA0 overvoltage safe. Review input protection/clamping/current-sense accuracy and driver diagnostic behaviour. Earlier40-V reading was a probe attenuation error. | Unresolved hardware concern; no circuit change |
+
+## Sound duty / PSU shutdown bench findings — 2026-12-06
+
+Following ab2ea49 (implementation88d8eb76), user tested50% sound duty with the
+Lower-at-minimum Invalid melody. First interruption required a physical Home
+fault reset. A retry interrupted the sound and left Raise/Lower apparently
+inoperative without a Home fault/reset indication. Diagnostics showed:
+"No motor fault", retained "Last: SND INVALID N2", elapsed9ms,
+"I/LIM: ADC CLIP /4.00 A". This is a retained snapshot, not proof of a currently
+latched motor fault or a numeric current measurement during clipping.
+
+User then identified a PSU shutdown and confirms resetting the PSU restores
+functionality. No firmware fault-reset/display defect is established by this
+incident: loss of motor supply explains no movement while MCU/UI stay alive.
+The cause of the supply protection (inrush, shutdown transient, regeneration,
+other) was not measured; do not assign one without evidence. The prior ordinary
+overcurrent taper mitigation does not establish all audio/PSU combinations work.
+
+Hardware results:20% previously reported working with reboot persistence;
+30% subsequently completed five repetitions;50% caused a PSU shutdown in the
+reported trial. Record30% as a five-repetition bench PASS for the user's tested
+setup/melody, not universal/load/PSU validation or proof that all duties below50
+will succeed. Other melodies/conditions were not specified for those repetitions.
+No additional immediate test requested. Use a reported working setting for
+normal operation;50% remains configurable per user request, not endorsed as a
+validated operating choice.
+
+No source/protection/limit/default/NVM/GUI change is made here. Keep ADC clipping
+and sound current protection enabled; do not bypass them or add movement retries.
+If this compatibility issue is pursued later, capture supply/waveform/current
+and termination timing before proposing an audio taper, parameter limit or
+supply-fault UI. No such feature is implemented/approved by recording this report.
+Firmware runtime88d8eb76,66-suite/ARM build and GUI runtime/test evidence unchanged;
+this is a docs-only hardware observation update, with no rebuild/test rerun.
+
