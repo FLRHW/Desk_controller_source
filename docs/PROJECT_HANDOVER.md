@@ -25,9 +25,12 @@ it currently uses. Firmware backlog UI-39 is authoritative. Verify current
 mapping when implementing; do not change firmware in this docs-only delivery.
 Keep screensaver selection, timing, wake behavior and theme handling intact.
 
-Next user check: during a short GUI preset move, touch an empty area of the
-physical Home screen. Verify remote motion stops and that same contact is consumed
-without triggering another local action. This U5 check is pending.
+User confirms physical touch stops the GUI-launched preset in the requested
+empty-Home-area test. Record U5 stop behavior as user-reported hardware PASS;
+the brief report does not separately establish action-tile contact consumption.
+Next: during a short GUI preset, touch and hold physical Raise/Lower. It must
+stop and remain stopped for that contact; release and press again to start
+local motion. Held-contact consumption/fresh-press takeover remain pending.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
 ## USB unplug validation and GUI reconnect fix — 2026-12-06
