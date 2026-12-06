@@ -34,6 +34,7 @@ int main(void){
  Motor_Init();Encoder_Init();Motor_CurrentInit();Motor_Configure(&cfg);MotorSound_Init(prepare);assert(Motor_SetHeight(90));
  unsigned session=acquire();assert(session&&DeskUSB_Active());
  assert(request(DESK_FIELD,42,SET_SOUND_CURRENT,0)==DESK_OK&&received[48]==30);
+ assert(request(DESK_FIELD,43,SET_SOUND_DUTY,0)==DESK_OK&&received[48]==4);
  assert(request(DESK_JOG,11,MOTOR_RAISE,session)==DESK_OK&&prepares==1);cycle(20);assert(motor_output);
  assert(request(DESK_KEEPALIVE,11,0,session)==DESK_SEQUENCE); /* Replays do not renew. */
  cycle(200);assert(motor_output);assert(request(DESK_KEEPALIVE,12,0,session)==DESK_OK);

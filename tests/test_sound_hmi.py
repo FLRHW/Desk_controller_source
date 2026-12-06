@@ -35,7 +35,7 @@ int main(void){
   if(mode==0){assert(status().requested[3]==1&&status().completed[3]==1&&starts==3);assert(TouchCal_LoadSettings(&loaded)&&loaded.height_saved&&!loaded.height_dirty&&loaded.saved_height_centi_cm>=7500);}
   if(mode==1)assert(status().requested[3]==1&&!status().completed[3]&&!starts);
   if(mode==2)assert(!status().requested[3]&&!starts);
-  if(mode==3)assert(status().requested[1]==1&&!status().completed[1]&&!starts&&Motor_GetFault()==MOTOR_FAULT_SENSE);
+  if(mode==3)assert(status().requested[1]==0&&!status().completed[1]&&!starts&&Motor_GetFault()==MOTOR_FAULT_SENSE);
  }
  /* User-approved policy: notifications at Min=M1; translation limits stay. */
  cfg.min_cm=74;cfg.memory_cm[0]=74;cfg.saved_height_centi_cm=7400;assert(TouchCal_SaveSettings(&cal,&cfg));

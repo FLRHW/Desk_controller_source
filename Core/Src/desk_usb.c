@@ -33,7 +33,7 @@ _Static_assert(offsetof(Response,counts)==20 && offsetof(Response,state)==28 &&
     offsetof(Response,session)==34 && offsetof(Response,mode)==46 &&
     offsetof(Response,field_value)==48 && offsetof(Response,checksum)==63,"DT v1 offsets");
 _Static_assert(SET_RAISE_CURRENT==0 && SET_MIN==3 && SET_M1==7 &&
-    SET_RAISE_I1==15 && SET_SOUND_CURRENT==23 && SET_COUNT==24,"DT v1 field IDs");
+    SET_RAISE_I1==15 && SET_SOUND_CURRENT==23 && SET_SOUND_DUTY==24 && SET_COUNT==25,"DT v1 field IDs");
 static Response response;
 #define reply ((uint8_t *)&response)
 static bool pending,sent,owned,resetting;

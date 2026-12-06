@@ -108,7 +108,8 @@ void Motor_Tick1ms(uint32_t now);
 MotorState Motor_GetState(void);
 MotorFault Motor_GetFault(void);
 /* Production notifications use the existing motor, never a separate output. */
-typedef enum { MOTOR_SOUND_INVALID, MOTOR_SOUND_FAULT, MOTOR_SOUND_SAVED,
+/* Preserve USB fault-detail event IDs; former Fault ID1 is reserved/unplayable. */
+typedef enum { MOTOR_SOUND_INVALID=0, MOTOR_SOUND_SAVED=2,
                MOTOR_SOUND_TARGET, MOTOR_SOUND_COUNT } MotorSoundEvent;
 typedef enum {
     MOTOR_SOUND_IDLE, MOTOR_SOUND_QUEUED, MOTOR_SOUND_PLAYING, MOTOR_SOUND_DONE,

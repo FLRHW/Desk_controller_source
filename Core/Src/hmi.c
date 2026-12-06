@@ -575,7 +575,7 @@ static void run_screensaver(void)
 {
     ui_stop_motion();
     clear_display(BLACK);
-    uint16_t saver_colour = Settings_Colour(ui_settings.colour_index);
+    uint16_t saver_colour = Settings_Colour(ui_settings.value_colour_index);
     if (!saver_colour) saver_colour = WHITE;
     unsigned frame = 0;
     uint32_t last_frame = HAL_GetTick() - 80U;
@@ -696,7 +696,7 @@ static const char *field_names[SET_COUNT] = {
     "RAISE STEADY CURRENT", "LOWER STEADY CURRENT", "ENCODER SCALE", "MIN HEIGHT", "MAX HEIGHT", "LOWER SPEED", "RAISE SPEED",
     "M1 HEIGHT", "M2 HEIGHT", "M3 HEIGHT", "SCREENSAVER TIME", "DECEL DISTANCE", "MIN PWM", "MAX RUN TIME", "RAMP UP TIME",
     "RAISE P1 CURRENT", "RAISE P1 END TIME", "RAISE P2 CURRENT", "RAISE P2 END TIME",
-    "LOWER P1 CURRENT", "LOWER P1 END TIME", "LOWER P2 CURRENT", "LOWER P2 END TIME", "SOUND CURRENT LIMIT"
+    "LOWER P1 CURRENT", "LOWER P1 END TIME", "LOWER P2 CURRENT", "LOWER P2 END TIME", "SOUND CURRENT LIMIT", "SOUND DUTY"
 };
 
 static const char *field_unit(SettingField field)
@@ -705,7 +705,7 @@ static const char *field_unit(SettingField field)
     return (field==SET_SAVER_TIME||field==SET_MAX_RUN_TIME||field==SET_RAMP_UP)?"s":
            field==SET_ENCODER_SCALE?"cnt/cm":field==SET_DECEL_DISTANCE?"cm":
            Settings_Decimals(field)==1?"A":
-           (field==SET_LOWER||field==SET_RAISE||field==SET_MIN_PWM)?"%":"cm";
+           (field==SET_SOUND_DUTY||field==SET_LOWER||field==SET_RAISE||field==SET_MIN_PWM)?"%":"cm";
 }
 /* Physical taught travel bounds the operational editors. Endpoint measurement
    itself deliberately keeps0..180, independent of any older calibration. */
@@ -733,7 +733,7 @@ static void draw_editor(const DeviceSettings *draft, SettingField field, const c
     const char *unit = field_unit(field);
     unsigned unit_x = 8 + ((value[0] ? strlen(value) : 1) + 1) * CHARWIDTH;
     ILI9341_DrawStringNoDMA(unit_x, 27, unit, ui_value, ui_background);
-    const char *hint = field == SET_SOUND_CURRENT ? "0.1-3.0 A / STEP 0.1" : field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-8.0 A / STEP 0.1" :
+    const char *hint = field == SET_SOUND_DUTY ? "1-20% / STEP 1" : field == SET_SOUND_CURRENT ? "0.1-8.0 A / STEP 0.1" : field == SET_RAMP_UP ? "0-5 s / STEP 0.1" : field == SET_MAX_RUN_TIME ? "FULL TRAVEL: 1-3600 s" : field == SET_MIN_PWM ? "0-100% / 0=OFF" : field == SET_DECEL_DISTANCE ? "0-180 cm / 0=OFF" : field == SET_SAVER_TIME ? "0=OFF / 10-300 s" : field == SET_ENCODER_SCALE ? "0.10-1000000 / STEP 0.01" : Settings_Decimals(field) == 1 ? "0.1-8.0 A / STEP 0.1" :
                        (field == SET_LOWER || field == SET_RAISE || field == SET_MIN_PWM) ? "0-100 PERCENT" : "0-180 cm";
     if(Settings_EnvelopeField(field))hint=Settings_EnvelopeTime(field)?"0-5000 ms / FROM START":
         Settings_EnvelopeUnlimited(field)?"0=UNLIMITED / 0.1-8 A":"0.1-8.0 A / STEP 0.1";
@@ -1228,7 +1228,7 @@ static const MenuItem motion_items[] = {LINK("SPEED PROFILE",PAGE_SPEED),{"DIREC
 static const MenuItem speed_items[] = {FIELD("LOWER SPEED",SET_LOWER),FIELD("RAISE SPEED",SET_RAISE),FIELD("RAMP UP TIME",SET_RAMP_UP),LINK("DECELERATION",PAGE_DECEL)};
 static const MenuItem decel_items[] = {FIELD("DISTANCE",SET_DECEL_DISTANCE),FIELD("MINIMUM PWM",SET_MIN_PWM)};
 static const MenuItem saver_items[] = {{"TYPE",ITEM_SAVER_TYPE,0},FIELD("TIME",SET_SAVER_TIME)};
-static const MenuItem envelope_items[] = {LINK("LOWER ENVELOPE",PAGE_LOWER_ENV),LINK("RAISE ENVELOPE",PAGE_RAISE_ENV),FIELD("SOUND LIMIT",SET_SOUND_CURRENT)};
+static const MenuItem envelope_items[] = {LINK("LOWER ENVELOPE",PAGE_LOWER_ENV),LINK("RAISE ENVELOPE",PAGE_RAISE_ENV),FIELD("SOUND LIMIT",SET_SOUND_CURRENT),FIELD("SOUND DUTY",SET_SOUND_DUTY)};
 static const MenuItem raise_env_items[] = {LINK("POINT 1",PAGE_RAISE_P1),LINK("POINT 2",PAGE_RAISE_P2),LINK("POINT 3",PAGE_RAISE_P3)};
 static const MenuItem lower_env_items[] = {LINK("POINT 1",PAGE_LOWER_P1),LINK("POINT 2",PAGE_LOWER_P2),LINK("POINT 3",PAGE_LOWER_P3)};
 static const MenuItem raise_p3_items[] = {FIELD("STEADY CURRENT",SET_RAISE_CURRENT)};
@@ -1769,7 +1769,7 @@ static void draw_fault_page(bool blocked)
             const char *label;
             if(row==0){label=Motor_GetFault()?(detail.sound_note?"Source:":"Stage:"):"Last:";
                 if(detail.sound_note){
-                    static const char *const events[]={"INVALID","FAULT","SAVE","TARGET"};
+                    static const char *const events[]={"INVALID","","SAVE","TARGET"};
                     strcpy(value,"SND ");strcat(value,events[detail.sound_event<4?detail.sound_event:0]);strcat(value," N");
                 } else strcpy(value,detail.direction==MOTOR_RAISE?"RAISE P":"LOWER P");
                 unsigned n=strlen(value);value[n]='0'+(detail.sound_note?detail.sound_note:detail.point);value[n+1]=0;}

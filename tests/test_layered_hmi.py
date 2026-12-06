@@ -39,6 +39,12 @@ int main(void){
  /* Save from a deep point keeps the old binary settings contract. */
  reset();envelope(0);number("4.2");tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==42&&loaded.lower_current_da==cfg.lower_current_da);
  reset();envelope(1);number("3.1");tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&loaded.raise_current_da==42&&loaded.lower_current_da==31);
+ /* Sound settings share the four-tile Envelope page; Sound ON/OFF is unchanged. */
+ reset();motion();tap(60,140);tap(60,140);number("8.0");tap(240,140);number("20");tap(260,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&loaded.sound_current_da==80&&loaded.sound_duty_pct==20&&!loaded.sound_muted);
+ DeviceSettings sound_saved=loaded;
+ reset();motion();tap(60,140);tap(240,140);number("1");tap(40,217);tap(40,217);tap(40,217);run();
+ assert(TouchCal_LoadSettings(&loaded)&&!memcmp(&loaded,&sound_saved,sizeof loaded));
  /* All 12 swatches and all four roles: persisted indices are unchanged. */
  for(unsigned role=0;role<4;++role)for(unsigned colour=0;colour<SETTINGS_COLOUR_COUNT;++colour){reset();palette(role);tap(43+colour%4*78,62+colour/4*50);tap(260,217);tap(260,217);run();assert(TouchCal_LoadSettings(&loaded)&&Settings_ThemeIndex(&loaded,(ThemeRole)role)==colour);}
  /* Local palette Back restores the preview, and root Cancel drops accepted choices. */

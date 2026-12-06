@@ -431,7 +431,6 @@ static void trip(MotorFault reason, uint32_t now)
            cannot treat the taper as already stopped. */
     } else stop_at(now);
     fault = reason; state = MOTOR_FAULT;
-    if(fresh)MotorSound_Notify(MOTOR_SOUND_FAULT);
 }
 
 void Motor_ReadFaultDetail(MotorFaultDetail *out)
@@ -787,11 +786,10 @@ const char *Motor_FaultText(void)
 
 /* Parameters accepted on beep5861c76d; generator remains PWM2 bipolar. */
 typedef struct {uint16_t hz,ms;} SoundNote;
-static const SoundNote sound_notes[4][4]={
-    {{160,55},{110,55}},{{200,150},{130,180},{200,150},{130,180}},
-    {{1200,55},{1600,65}},{{900,90},{1200,90},{1600,180}}
+static const SoundNote sound_notes[]={
+    {160,55},{110,55},{1200,55},{1600,65},{900,90},{1200,90},{1600,180}
 };
-static const uint8_t sound_lengths[]={2,4,2,3},sound_duties[]={4,4,10,10};
+static const uint8_t sound_first[]={0,0,2,4},sound_lengths[]={2,0,2,3};
 enum {SOUND_IDLE,SOUND_GUARD,SOUND_SETUP,SOUND_RUN,SOUND_GAP,SOUND_TAIL,SOUND_CLEANUP};
 static volatile unsigned sound_phase,sound_pending,sound_event,sound_note;
 static volatile bool sound_owned;
@@ -835,7 +833,7 @@ void MotorSound_Init(bool (*prepare)(void))
 }
 void MotorSound_Notify(MotorSoundEvent event)
 {
-    if((unsigned)event>=MOTOR_SOUND_COUNT || config.sound_muted)return;
+    if((unsigned)event>=MOTOR_SOUND_COUNT || !sound_lengths[event] || config.sound_muted)return;
     uint32_t key=MotorIO_Lock();SOUND_RECORD(++sound_stats.requested[event]);
     SOUND_RECORD(sound_stats.last_event=event);
     /* All current latched faults are unsafe/unverified excitation conditions. */
@@ -981,7 +979,7 @@ static void sound_tick(uint32_t now)
     }
     if(sound_phase==SOUND_RUN) {
         unsigned result=MotorIO_SoundResult();
-        if(result==2 || (uint32_t)(now-sound_started)>=sound_notes[sound_event][sound_note].ms+22U) {
+        if(result==2 || (uint32_t)(now-sound_started)>=sound_notes[sound_first[sound_event]+sound_note].ms+22U) {
             sound_trip(MOTOR_FAULT_TIMEOUT,now,MOTOR_SOUND_TIMING,0);return;
         }
         if(result==3){MotorSound_Cancel();return;}
@@ -998,8 +996,8 @@ static void sound_tick(uint32_t now)
               (sound_phase==SOUND_GAP && (uint32_t)(now-sound_at)>=28U)) {
         MotorIO_SoundDirection();sound_started=now;sound_phase=SOUND_SETUP;
     } else if(sound_phase==SOUND_SETUP && (uint32_t)(now-sound_started)>=2U) {
-        const SoundNote *note=&sound_notes[sound_event][sound_note];
-        MotorIO_SoundStart(note->hz,note->ms,sound_duties[sound_event]);
+        const SoundNote *note=&sound_notes[sound_first[sound_event]+sound_note];
+        MotorIO_SoundStart(note->hz,note->ms,config.sound_duty_pct);
         sound_started=now;sound_sum=sound_samples=0;sound_excess=false;
         sound_phase=SOUND_RUN;SOUND_RECORD(++sound_stats.notes_started);SOUND_RECORD(sound_stats.last_reason=MOTOR_SOUND_PLAYING);
     }
