@@ -27,10 +27,14 @@ but remain separate pending bench checks. W1 is passed for reset/notice only, no
 motor/USB safety matrix. Foreground-only and IRQ-only injected stalls remain
 offline-tested, hardware-pending.
 
-Recovery follow-up: user confirms Home and menu respond after the requested
-acknowledgement/recovery step. Next: several minutes of normal menu/screensaver
-use on this updated firmware without nuisance resets. Keep motor power disconnected during
-this phase. W4 still pending: earlier normal-use report was from the old checkout.
+Recovery follow-up: user confirms Home and menu respond after recovery, then
+confirms the requested normal-use/screensaver check stays responsive with no
+unexpected watchdog notice. This is a user-reported normal-use PASS on the
+updated IWDG firmware, superseding the old-checkout observation for that scope.
+Exact elapsed time, long calibration waits, flash rollover and maximum
+non-cooperative interval were not measured/reported; those W4 portions remain
+pending. Next: scope PWM/INA/INB/SEL0 through deliberate watchdog reset/startup,
+with motor power disconnected. Pin OFF behavior has not yet been validated.
 Current runtime source/build is unchanged by this docs-only result update;
 previous65 host suites and ARM build remain the offline evidence, not rerun.
 
