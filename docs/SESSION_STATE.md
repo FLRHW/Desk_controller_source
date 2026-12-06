@@ -35,11 +35,16 @@ unexpected watchdog notice. This is a user-reported normal-use PASS on the
 updated IWDG firmware, superseding the old-checkout observation for that scope.
 Exact elapsed time, long calibration waits, flash rollover and maximum
 non-cooperative interval were not measured/reported; those W4 portions remain
-pending. Pin OFF levels now have the user-reported scope check above. Next:
-exit debugging, power-cycle normally, reconnect motor power and check short
-manual jog/release and one preset move under normal protections, without
-unexpected watchdog notices. This is normal-operation validation, not a request
-to halt the CPU with the motor powered or moving.
+pending. Pin OFF levels now have the user-reported scope check above.
+After the requested exit-debug/normal-power-cycle and short manual/preset checks,
+user reports "UI and movements behave normally." Record this as a basic
+powered-operation PASS on the updated IWDG firmware; no detailed timing or
+broader fault matrix is implied. Watchdog reset during powered movement remains
+untested and was not requested.
+
+Next user checks use the desktop GUI: manual release and loss of window focus
+must stop a jog; preset travel must continue on loss of focus. Use short moves
+within clear travel. These U2/U3 cases are pending until the user reports them.
 Current runtime source/build is unchanged by this docs-only result update;
 previous65 host suites and ARM build remain the offline evidence, not rerun.
 
