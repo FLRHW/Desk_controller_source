@@ -62,6 +62,11 @@ validation and committing still performed by the board. No GUI is included here.
   command source and may renew after a global user stop; USB does not latch out
   physical controls. Remote-owned commands cannot resume after session revocation.
 
+After an IWDG reset, the local WATCHDOG RESET notice must be acknowledged on the
+physical screen before Home availability/ACQUIRE. RESET opcode only acknowledges
+ordinary motor faults; it cannot dismiss watchdog recovery. Old sessions/moves
+never resume across MCU reset. See WATCHDOG.md and RELEASE_VALIDATION.md.
+
 ## Request:16 bytes
 
 Unsigned fields are little-endian; integers only, no floats/JSON/text parsing.

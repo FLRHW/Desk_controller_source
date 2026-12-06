@@ -2,12 +2,83 @@
 
 Repository: FLRHW/Desk_controller_source. Active branch: `driver`; historical
 published snapshot: `main`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Firmware source: `e9057a15849e2a8d623f946015695bceb4751ff4` (2026-12-04).
-Includes USB v1 and the Desk_controller project rename; latest change fixes USB screensaver availability.
+Firmware source: `e029c325fb0689816d43ddec0a6dbe0e231c9b6a` (2026-12-06).
+Includes USB v1 and the Desk_controller project rename; latest change adds supervised IWDG and first-release validation scope.
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
+
+## IWDG and first-release validation — 2026-12-06
+
+Firmware implementation `e029c325fb0689816d43ddec0a6dbe0e231c9b6a`; GUI timed-development label
+`75af42cd6c596bf8727e67c3f05e52f3117e5d7e`. Following documentation commits record this delivery.
+**Implemented /65 firmware offline suites and11 GUI tests pass / actual ARM14
+build passes. IWDG reset/pin timing and the new labels are NOT hardware-validated.**
+Firmware driver advances; main remains historical. No board was programmed by
+the agent. The separate hardware-validation tests require user bench observations.
+
+### Implemented and accepted decisions
+
+- New independent hardware watchdog starts in main USER CODE after HAL_Init and
+  before clock/peripheral waits, after preloading motor PWM/SEL0/INA/INB OFF and
+  making them outputs. Software-started CMSIS/LL implementation, no additional
+  HAL module or generated initializer. Existing IOC mapping/LSI nominal value
+  unchanged. Preserve watchdog.c and USER CODE hooks on regeneration.
+- Prescaler32/reload1999/window disabled: nominal2s, about1.882–2.170s using the
+  datasheet LSI range. Starting before the register-update wait also covers an
+  initialization hang; that pre-configuration deadline can differ. Default Debug
+  builds keep IWDG running during core halt. WATCHDOG_DEBUG_FREEZE is opt-in bench
+  only. No ISR ever refreshes IWDG.
+- Completed motor+encoder SysTick progress is counted. The foreground ui_delay
+  reloads only after observing new completed safety progress. Either foreground
+  stall OR missing safety ticks causes expiry. Menus/calibration/saver user waits
+  continue normal cooperative servicing. The50ms motor and300ms USB leases and
+  every motion/current/switch/audio/reference guard are unchanged.
+- RCC IWDG reset cause is captured before clearing flags and retained for the boot.
+  WATCHDOG RESET / CHECK BEFORE MOVING requires local acknowledgement before Home
+  and USB acquisition. Reset never resumes an old motor/sound/USB command. Clean
+  checkpoint restore and dirty-position handling remain unchanged; timed stale
+  estimate still requires its existing explicit consent.
+- User accepts height re-reference/recalibration after power loss during movement.
+  No NVM layout/page change. This is not a claim of atomic single-page rollover:
+  interruption of its erase can also lose settings/calibration. That limitation
+  remains documented; no unrequested two-page redesign was made.
+- Timed mode is low priority/under development for the first release: MODE shows
+  TIMED (DEV), GUI shows Timed / estimated (under development). Existing guided
+  profile calibration/lockout/protections stay. Future user-approved automatic
+  traversal to physical Min/Max switches is FW-22 backlog, not implemented. It
+  must not happen autonomously after power-up/fault/watchdog reset.
+- Priorities4 (motor protections) and6 (USB/GUI) are accepted for bench validation.
+  RELEASE_VALIDATION.md contains W/P/U IDs, expected observations and pending
+  result fields. Basic historical successes are distinguished from untested
+  combinations. Priority3 means bounded SPI/ADC/clock waits; that separate audit
+  remains planned. IWDG provides recovery but does not replace those checks.
+
+### Evidence and resource limits
+
+New actual-module register/timer-model tests cover early OFF order, watchdog keys,
+reset cause, clock-range timing, no ISR feed, both progress-stall modes, bounded
+pauses and a stuck startup-update wait. Actual HMI/NVM/controller test covers long
+local acknowledgement waits with foreground service, STATUS but refused ACQUIRE,
+clean checkpoint restore and dirty/unreferenced position with no motion or extra
+NVM writes. Existing65-suite motor/USB/touch/saver/calibration/audio tests all pass.
+GUI11/11 tests pass; its actual render-method test includes the development label.
+These models are not physical IWDG, GPIO reset or USB latency measurements.
+
+Actual upstream ARM GNU14.3.1, -Os/single-partition LTO: FLASH62848/63488B,
+**640B free**; linker RAM25008/32768B,7760B free. text62344/data504/bss24504.
+Versus previous ARM image: +316 FLASH/+8 RAM. ARM_BUILD_REPORT.json fingerprints
+all built C/assembly sources. Reserved2KB calibration region unchanged; GCC13 was
+not rebuilt. Margin is still compiler-sensitive; no modes/protections were removed.
+
+Read [WATCHDOG.md](WATCHDOG.md) and [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md).
+Next: pull driver in SW_repo, Clean/Build/flash and run normally; first check OFF
+pins/reset with motor power disconnected, then ordinary menus/calibration/saver
+waits without nuisance reset. Report those observations before controlled motion/
+fault/USB tests. Pull GUI main for its timed-development label. Normal Debug core
+halt now allows watchdog expiry; no blind main/ISR refresh or motor retry should
+be added to make a failing test pass. Older dated sections below are history.
 
 ## GUI notification cancellation fix — 2026-12-04
 

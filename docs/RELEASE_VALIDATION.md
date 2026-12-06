@@ -1,0 +1,96 @@
+# First-release bench validation
+
+Created 2026-12-06. Firmware `driver`, GUI `main`; exact source commits and offline
+results are in SESSION_STATE.md. This checklist is prepared, **not executed on
+hardware by the agent**. Record the flashed firmware and running GUI commit,
+mode/settings, load, observation and scope timing for each result. A prior basic
+success is not evidence for all fault/recovery cases. Do not retry movement
+commands automatically.
+
+## Start here: normal watchdog operation
+
+1. Pull firmware driver, Clean/Build in CubeIDE, flash and reconnect USB. The IWDG
+   starts before crystal/peripheral waits, after forcing motor control pins low.
+   Nominal timeout is2s; datasheet LSI range implies about1.882–2.170s. Existing
+  50ms motor command and300ms USB leases are unchanged.
+2. With the motor stopped, exercise Home, menus, colour editor, diagnostics,
+   screensaver and normal calibration screens for several minutes. No unexpected
+   reset is expected. Waiting for a user is normal healthy foreground execution.
+3. Perform a short manual jog/release and one preset under the usual protections.
+   Record whether the board remains stable and height/current continue updating.
+4. Watchdog expiry is a recovery reset, not a controlled50ms user-stop taper.
+   Verify motor-control pins remain OFF through reset and initialization before
+   testing reset with motor power present. The MCU cannot taper a stopped CPU.
+
+No special motor-driving USB test command or production fault-injection menu was
+added. The watch/reset rows below need a controlled bench/debug setup; begin
+with motor power removed. IWDG is deliberately NOT frozen by ordinary DEBUG builds.
+Halting the core for longer than its timeout should therefore reset it unless the
+debugger itself changes freeze settings. WATCHDOG_DEBUG_FREEZE is an explicit
+bench-only compile flag, never a production default. If it is used, restore the
+normal build afterwards. Do not mistake frozen-debug operation for a watchdog test.
+
+## IWDG and reset tests
+
+| ID | Test | Required observation | Result |
+| --- | --- | --- | --- |
+| W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | Not run |
+| W2 | Controlled foreground stall with safety interrupts continuing | IWDG still resets; ISR progress alone never refreshes it. | Not run |
+| W3 | Controlled interrupt/safety-tick stall | IWDG resets; repeated foreground calls without new safety progress cannot refresh it. | Not run |
+| W4 | Normal startup, menu waits, long calibration waits, saver and flash save/rollover | No nuisance reset. Measure longest non-cooperative interval; host simulations are not a timing bound. | Not run |
+| W5 | Reset while a move has a committed dirty marker | Motor stays OFF on boot; no preset or old USB request resumes. Encoder height is unreferenced; timed mode retains its existing explicit stale-estimate consent, never silent trust. | Not run |
+| W6 | Reset while stopped with a clean height checkpoint | Clean reference can restore, but WATCHDOG RESET still needs local acknowledgement before Home/USB acquisition. Fresh command required. | Not run |
+
+User accepts the need to re-reference/recalibrate height after power loss during
+movement. That does not make the single-page NVM journal power-fail atomic: loss
+during a rollover erase can also lose stored settings/calibration. Record settings
+before deliberate power-interruption tests. No new storage format/page allocation
+is included in this version. If settings/calibration are lost, re-commission them.
+
+## Motor protection checks (previous priority4)
+
+Prefer low speed, clear travel and temporary low current thresholds to test
+current cutoffs; do not deliberately drive against mechanical stops to create a
+fault. Restore normal settings after each check. Use the usual immediate Stop/
+release for ordinary bench movement; do not bypass a fault to continue a test.
+
+| ID | Test | Required observation | Result |
+| --- | --- | --- | --- |
+| P1 | Each physical switch during manual movement, preset and calibration | Stops toward the asserted endpoint; retreat is possible. First assertion stops; bounce/release cannot restart a still-held command. | Basic NO endpoints previously observed in guided timed calibration; broader cases not run |
+| P2 | Independent switch role swap and NO/NC behaviour | LOWER/UPPER diagnostics and permitted retreat match physical wiring in both mappings. Opening an NC circuit asserts its endpoint. A broken NO wire cannot be inferred as an asserted switch. | Not run |
+| P3 | Raise/lower envelope P1, P2, P3 using low test limits | Intended ceiling/phase trips, fault detail shows correct direction/point/time/current, correct1ms ordinary-overcurrent cutoff. Check actual current against displayed value. | Basic envelope/8A setting availability previously reported working; threshold/phase matrix not run |
+| P4 | Encoder absent, lost, stopped or wrong sign in encoder mode | Relevant no-progress/wrong-direction/encoder fault stops motion; fault is retained; correcting input alone does not resume the old move. | Not run |
+| P5 | Configured Min/Max, M1–M3 and distance deceleration | Bounds enforced, approach slows, minimum PWM floor does not permit overtravel, no movement toward an already reached bound. | Basic GUI jog/presets reported working; full matrix not run |
+| P6 | Short preset timeout with deliberately small full-travel runtime | Proportional budget/overhead applies; runtime fault stops with50ms taper and remains independent of progress/current protection. Manual max-runtime behaviour is unchanged. | Not run |
+| P7 | Healthy fault reset versus held/invalid/uncorrected inputs |3s on-screen reset highlights and disappears on successful acknowledgement; no automatic restart. Failed health checks stay stopped. | Basic reset/highlight previously reported working; matrix not run |
+| P8 | Release during ramp, steady travel and deceleration; abrupt faults | Ordinary release uses50ms taper from the applied duty, including below minimum PWM. Hard fault takes priority. Scope cutoff and check PSU remains available. | Not run |
+
+## USB/GUI checks (previous priority6)
+
+| ID | Test | Required observation | Result |
+| --- | --- | --- | --- |
+| U1 | Idle STATUS and live telemetry during local touchscreen use | Correct height/current validity/presets/state; record any timeout with opcode/sequence, firmware/GUI commits and activity. |600 consecutive95ms STATUS polls and basic live telemetry previously passed |
+| U2 | Held GUI Raise/Lower, release, focus loss/minimise | Accepted manual motion stops on release/focus loss. No queued/automatic movement retry. | Basic Raise/Lower reported working; focus/release matrix not run |
+| U3 | GUI M1–M3, focus loss/minimise, explicit STOP and GUI close | Presets continue while inactive/minimised; explicit STOP/close stops. Arrival melody plays once; cleanup waits for sound. | Basic presets reported working; new sound cleanup and focus/close matrix not run |
+| U4 | Stop keepalives with connection still open, then unplug/suspend | Stale session cannot renew/resume. USB expiry300ms invokes normal user stop; allow its50ms taper. Physical link loss also revokes control. Reconnect requires fresh acquisition. | Not run |
+| U5 | Local raw touch during GUI-controlled movement | Stops remote motion; whole stop contact is consumed before permitting a fresh local command. | Not run |
+| U6 | GUI acquisition while settings, calibration, diagnostic motor tests or watchdog recovery are open | Remains unavailable; read-only status cannot grant motion ownership or acknowledge the local watchdog notice. | Not run |
+| U7 | Open GUI while saver is already running; connected idle; then close GUI | Display wakes, controls return only when Home is ready; DTR keeps display awake, closing restarts saver timeout. | New fix hardware-pending |
+| U8 | Lower at Min / Raise at Max, sound ON/OFF and explicit STOP during melody | Outward motion is refused; Invalid once if permitted. No early automatic cleanup cancels sound; explicit STOP still cancels immediately. | New GUI cleanup hardware-pending |
+| U9 | Repeated ACQUIRE/start/stop and starts spanning NVM journal rollover | No repeat of ownership-redraw JOG timeout; dirty marker precedes drive. Measure actual flash latency against GUI75ms deadline. Aborted/uncertain delivery never retries automatically. | Timing fix basic movement confirmed; rollover/latency matrix not run |
+| U10 | KDE launcher, running icon and pinning | Correct desk icon; one matching taskbar application entry; normal live operation after menu launch. | Installer/Qt offscreen tested; KDE presentation not run |
+
+Existing firmware uses a one-slot command mailbox and retains replies through the
+CDC data/ZLP completion. Preserve the one-outstanding-request rule. Do not extend
+its300ms lease or add motion retries to mask a timing issue. GUI idle STATUS can
+recover independently; errors during uncertain movement cancel/close instead.
+
+## First-release boundary
+
+Encoder operation is the primary validation target. Timed mode remains usable
+but marked TIMED (DEV) / under development: calibration, profile lockout and
+protections remain active; load-dependent accuracy/accumulated drift tests are
+low priority for this release. Later automatic timed recalibration is backlog
+work: explicit user acceptance before moving to both physical endpoint switches,
+full supervision, stop/cancel and review/save. No autonomous traversal on boot,
+a fault reset or watchdog reset is implemented.

@@ -85,3 +85,9 @@ pending; earlier hardware evidence is recorded separately in SESSION_STATE.md.
 The editable original bitmaps are in `assets/font11x23.json`. Run
 `python3 scripts/generate_font.py` to regenerate the packed C table, or append
 `--check` to verify it. `ILI9341_Init` expands the table before any text drawing.
+
+The firmware includes an independent hardware watchdog with supervised refresh
+and a local recovery notice after expiry. See [watchdog design](docs/WATCHDOG.md)
+and [release bench checks](docs/RELEASE_VALIDATION.md). Timed operation is marked
+under development for the first release; automatic endpoint recalibration is
+future work. New watchdog hardware validation is pending.
