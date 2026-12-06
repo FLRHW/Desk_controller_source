@@ -15,8 +15,9 @@ User confirms the updated GUI behavior: movement stops on unplug; status and
 controls return automatically after reconnect; movement stays stopped until a
 fresh command. Record user-reported hardware PASS for that reconnect scenario
 following GUI main513b15f (implementation3b19f732). Exact reconnect/stop latency
-was not measured. Missing-keepalive-only expiry, suspend and GUI-close cases
-remain separate tests. Existing16 offline GUI tests are unchanged, not rerun.
+was not measured. Missing-keepalive-only expiry and suspend remain separate tests.
+User additionally confirms GUI close stops movement and reopening does not restart
+it: user-reported U3 close/reopen hardware PASS. No stop latency was measured. Existing16 offline GUI tests are unchanged, not rerun.
 
 New request is queued for the next firmware build: screensaver drawing should
 use the configured Values colour, rather than the Boxes colour the user believes
@@ -24,8 +25,9 @@ it currently uses. Firmware backlog UI-39 is authoritative. Verify current
 mapping when implementing; do not change firmware in this docs-only delivery.
 Keep screensaver selection, timing, wake behavior and theme handling intact.
 
-Next user check: close the GUI during a short preset move; verify it stops and
-reopening leaves movement stopped until a fresh command. This check is pending.
+Next user check: during a short GUI preset move, touch an empty area of the
+physical Home screen. Verify remote motion stops and that same contact is consumed
+without triggering another local action. This U5 check is pending.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
 ## USB unplug validation and GUI reconnect fix — 2026-12-06
