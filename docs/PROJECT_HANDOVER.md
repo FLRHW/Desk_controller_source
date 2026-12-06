@@ -72,13 +72,20 @@ stopped power cycle: clean stopped-height persistence user-reported hardware
 PASS. This does not test dirty interrupted-movement recovery, journal rollover
 interruption, or watchdog-specific clean checkpoint acknowledgement (W6).
 
-Next test requested GUI SIGSTOP while a preset has travel remaining, retaining
-USB/board power, followed by SIGCONT after1second. User reports "desk stops after
-kill": record a user-reported stop with GUI execution/keepalives paused. Exact
-stop latency and300ms lease/50ms taper timings were not measured. Do not mark
-post-SIGCONT no-resume or control recovery passed yet.
-Next: after SIGCONT verify motion stays stopped, status/controls recover and
-only a fresh button press permits movement. No automatic movement retry allowed.
+GUI keepalive-loss test: requested SIGSTOP during a preset while retaining
+USB/board power, then SIGCONT after1second. User confirms desk stops while GUI
+execution/keepalives pause, stays stopped after SIGCONT, status/controls recover
+and a fresh command works. Record user-reported hardware PASS for keepalive-loss
+stop, stale-session no-resume, GUI recovery and fresh-command operation.
+Exact stop latency and300ms lease/50ms taper timings were not measured; host
+suspend remains separate. No automatic movement retry is introduced.
+
+The principal GUI control/recovery checks in this bench sequence now pass for
+the reported cases. No additional immediate test is requested. Broader pending
+release items retain their individual status in firmware RELEASE_VALIDATION.md;
+this is not a blanket full-release or fault-matrix validation. Next firmware
+delivery must include queued UI-39 (screensaver uses Values colour). FW-23/24
+sound ceiling8A and adjustable duty remain backlog-only.
 No firmware or GUI runtime change, build or test-suite rerun is made here.
 Docs-only update; no code/build/test rerun for this record.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
