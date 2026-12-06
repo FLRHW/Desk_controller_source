@@ -9,6 +9,32 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## Confirmed stale local checkout — 2026-12-06
+
+User terminal output identifies local driver HEAD as cf2c86e ("Record working
+USB controls and screensaver wake fix validation"), predating the IWDG source
+implementation e029c325. git grep Watchdog_Init -- Core/Src/main.c produces no
+match. This confirms the tested local source was not the watchdog implementation;
+it explains the absent initialization and invalidates attribution of the earlier
+normal-operation report to edc9af4. No watchdog firmware defect is established.
+PR0/RLR4095 and no reset are consistent with this old build. Running-binary
+identity should still be verified after pulling/rebuilding/flashing.
+
+Local changes listed are build outputs/generated Debug makefiles, language
+settings and the debug launch configuration, with untracked build artifacts.
+User was instructed to terminate debugging, preserve these using a path-scoped
+git stash push -u for Debug, .settings/language.settings.xml and
+"Desk_controller Debug.launch", then git pull --ff-only. Keep that stash
+unapplied during validation to avoid restoring obsolete build metadata.
+Verify main.c now calls Watchdog_Init, refresh the CubeIDE project, Clean/Build,
+flash the new ELF, run to Home, verify PR3/RLR1999 and repeat the halt test with
+motor power disconnected. Recheck active watchdog-suspension setting after the
+launch configuration changes; Disable is appropriate for this halt test.
+
+W1 and watchdog-enabled normal-operation validation remain pending. The prior
+responsive/no-reboot observation remains valid only for the old local firmware.
+Docs-only update; no production source change or new build/test run.
+
 ## Live watchdog register evidence / build identity — 2026-12-06
 
 User confirms watchdog suspension was set to Disable and the debug session
