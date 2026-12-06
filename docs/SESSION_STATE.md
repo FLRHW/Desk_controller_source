@@ -24,12 +24,14 @@ it currently uses. Firmware backlog UI-39 is authoritative. Verify current
 mapping when implementing; do not change firmware in this docs-only delivery.
 Keep screensaver selection, timing, wake behavior and theme handling intact.
 
-User confirms physical touch stops the GUI-launched preset in the requested
-empty-Home-area test. Record U5 stop behavior as user-reported hardware PASS;
-the brief report does not separately establish action-tile contact consumption.
-Next: during a short GUI preset, touch and hold physical Raise/Lower. It must
-stop and remain stopped for that contact; release and press again to start
-local motion. Held-contact consumption/fresh-press takeover remain pending.
+User confirms physical touch stops the GUI-launched preset, including a held
+physical Raise/Lower contact: motion stays stopped throughout that contact.
+Releasing and pressing again permits local movement. Record U5 touch stop,
+contact consumption and fresh-press local takeover as user-reported hardware
+PASS; no stop latency measured. This does not establish all USB/protection cases.
+Next: open a board settings/calibration menu while GUI is connected; verify
+remote movement unavailable there and restored only after returning to Home.
+This U6 menu-availability check remains pending; no calibration change required.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
 ## USB unplug validation and GUI reconnect fix — 2026-12-06
