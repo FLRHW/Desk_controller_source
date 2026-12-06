@@ -9,6 +9,25 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## Reconnect hardware PASS / next firmware UI request — 2026-12-06
+
+User confirms the updated GUI behavior: movement stops on unplug; status and
+controls return automatically after reconnect; movement stays stopped until a
+fresh command. Record user-reported hardware PASS for that reconnect scenario
+following GUI main513b15f (implementation3b19f732). Exact reconnect/stop latency
+was not measured. Missing-keepalive-only expiry, suspend and GUI-close cases
+remain separate tests. Existing16 offline GUI tests are unchanged, not rerun.
+
+New request is queued for the next firmware build: screensaver drawing should
+use the configured Values colour, rather than the Boxes colour the user believes
+it currently uses. Firmware backlog UI-39 is authoritative. Verify current
+mapping when implementing; do not change firmware in this docs-only delivery.
+Keep screensaver selection, timing, wake behavior and theme handling intact.
+
+Next user check: close the GUI during a short preset move; verify it stops and
+reopening leaves movement stopped until a fresh command. This check is pending.
+Firmware runtime remains e029c325; no reflash, code change or new build here.
+
 ## USB unplug validation and GUI reconnect fix — 2026-12-06
 
 Hardware report on the preceding GUI: unplugging USB during a GUI-launched
@@ -42,8 +61,9 @@ idle STATUS timeout recovery; prompt shutdown while absent. The lost-JOG
 reconnect regression fails against the previous Worker and passes with this fix.
 Existing PTY tests still exercise the real Linux serial backend/deadlines with
 DTR ioctls substituted; these are not physical USB or Qt event-loop validation.
-New auto-reconnect behavior is implemented/offline-tested, hardware validation
-pending. No new dependency. Firmware runtime e029c325 and prior ARM/host build
+New auto-reconnect behavior is implemented/offline-tested; subsequent user
+hardware PASS for automatic status/control recovery and no resumed movement is
+recorded in the newer section above. Other reconnect edge cases remain pending. No new dependency. Firmware runtime e029c325 and prior ARM/host build
 results are unchanged; no firmware build/regression run is claimed for this GUI
 change. No protections, NVM, watchdogs or motion retries changed.
 
