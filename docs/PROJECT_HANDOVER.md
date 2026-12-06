@@ -35,9 +35,16 @@ become unavailable in the board menu and return after exiting to Home. Record
 U6 menu gating/restoration as user-reported hardware PASS. Exact pages were not
 specified; diagnostic motor-test and watchdog-recovery acquisition gates remain
 separate pending checks. No calibration change was requested.
-Next: during a short GUI preset minimise the window; travel should continue,
-then restore and Stop. Separately minimise during a held manual jog, which must
-stop. These minimise cases are pending, distinct from passed focus-loss tests.
+User confirms preset movement continues while the GUI is minimised: U3
+minimised-preset hardware PASS. The held-mouse manual-jog minimise test cannot
+be performed with the user's normal mouse interaction, so it is not exercised,
+not failed and not claimed passed. Manual release/focus-loss hardware PASS and
+offline hide-event stop coverage remain separate evidence; no further awkward
+minimise test is required now.
+
+Next: with sound enabled, verify a GUI-launched preset arrival plays Target once
+and a GUI Lower press at minimum height plays Invalid once without movement.
+These audio checks remain pending. No code/build/test rerun for this record.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
 ## USB unplug validation and GUI reconnect fix — 2026-12-06
