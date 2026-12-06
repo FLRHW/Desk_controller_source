@@ -8,6 +8,27 @@ History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following document
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
 
+## Watchdog halt check inconclusive — 2026-12-06
+
+After the normal-operation pass on flashed edc9af4, the user reports that
+nothing visibly happens after clicking Suspend in CubeIDE. This is an
+inconclusive W1 attempt, not a verified watchdog expiry and not proof of an
+IWDG failure. Pause duration, actual core location/reset catch and live freeze
+register state have not yet been established. A halted display cannot itself
+show whether the debugger caught a reset before recovery UI execution.
+
+Source inspection: Watchdog_Init explicitly unfreezes IWDG unless the bench-only
+WATCHDOG_DEBUG_FREEZE flag is defined. The tracked Desk_controller Debug.launch
+has stlink.watchdog_config="none" and stop-at-main enabled. These tracked settings
+do not establish the user's active launch configuration or live register state.
+
+Next check, motor power disconnected: Resume and confirm Home responds, Suspend
+for at least five seconds after startup, then Resume again and report whether
+WATCHDOG RESET / CHECK BEFORE MOVING appears. If absent, inspect the live IWDG
+configuration and DBGMCU freeze state before changing runtime code or claiming
+the watchdog is validated. Normal-operation pass remains separate.
+Documentation-only update; firmware, protection settings and build are unchanged.
+
 ## Reported normal-operation check / sound backlog — 2026-12-06
 
 User confirms firmware **edc9af4** is flashed and running, with responsive

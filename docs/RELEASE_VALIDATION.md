@@ -34,7 +34,7 @@ normal build afterwards. Do not mistake frozen-debug operation for a watchdog te
 
 | ID | Test | Required observation | Result |
 | --- | --- | --- | --- |
-| W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | Not run |
+| W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | Inconclusive: user sees no visible change after Suspend; duration, reset catch and live freeze state not established. Resume-after-halt check pending. |
 | W2 | Controlled foreground stall with safety interrupts continuing | IWDG still resets; ISR progress alone never refreshes it. | Not run |
 | W3 | Controlled interrupt/safety-tick stall | IWDG resets; repeated foreground calls without new safety progress cannot refresh it. | Not run |
 | W4 | Normal startup, menu waits, long calibration waits, saver and flash save/rollover | No nuisance reset. Measure longest non-cooperative interval; host simulations are not a timing bound. | User reports normal-operation exercise passed on edc9af4, no reboot/notice; flash rollover and interval timing not measured |
