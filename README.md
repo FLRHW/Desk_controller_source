@@ -38,8 +38,8 @@ ARM builds of the complete firmware use:
 
 | Toolchain | Firmware flash | Flash free | Linker RAM |
 | --- | --- | --- | --- |
-| Arm GNU 14.3.1 | 62620 / 63488 bytes | 868 bytes | 25000 / 32768 bytes |
-| Arm GNU 13.2.1 | 60288 / 63488 bytes | 3200 bytes | 25000 / 32768 bytes |
+| Arm GNU 14.3.1 | 62908 / 63488 bytes | 580 bytes | 25008 / 32768 bytes |
+
 
 The font is stored losslessly compressed in flash and expanded once into RAM
 at display startup; all original characters/pixels remain. This resolves the
@@ -75,10 +75,10 @@ python3 scripts/desk_usb_probe.py /dev/ttyACM0
 - [Firmware and hardware backlog](docs/BACKLOG.md)
 - [Repository migration / updating an existing checkout](docs/REPOSITORY_MIGRATION.md)
 
-All 59 regression suites and actual GCC 14.3.1 / 13.2.1 ARM builds pass. The
-font optimization preserves every original glyph pixel and all controller
-features. Hardware confirmation of the new font startup and USB control remains
-pending; earlier hardware evidence is recorded separately in SESSION_STATE.md.
+All66 firmware regression suites and an actual GCC14.3.1 ARM build pass.
+GCC13 figures are historical; it was not rebuilt for this delivery. Core GUI
+control/recovery and watchdog bench results are recorded in SESSION_STATE.md;
+new shared sound settings/screensaver colour require hardware confirmation.
 
 ## Font source
 
@@ -90,4 +90,13 @@ The firmware includes an independent hardware watchdog with supervised refresh
 and a local recovery notice after expiry. See [watchdog design](docs/WATCHDOG.md)
 and [release bench checks](docs/RELEASE_VALIDATION.md). Timed operation is marked
 under development for the first release; automatic endpoint recalibration is
-future work. New watchdog hardware validation is pending.
+future work. Watchdog halt/reset, recovery and normal operation have user hardware
+confirmation; the release guide distinguishes remaining cases.
+
+## Sound and screensaver settings
+
+Motion control -> Current envelope has Sound limit (0.1–8.0 A; default3.0 A) and
+Sound duty (1–20%,1% steps; shared default4%). Duty applies to prohibited-action,
+settings-saved and target-arrival melodies. UI -> Sounds remains ON/OFF.
+Screensavers use the configured Values colour. Existing settings/calibration
+are preserved when upgrading; the new shared duty initializes to4%.

@@ -58,12 +58,12 @@ release for ordinary bench movement; do not bypass a fault to continue a test.
 | --- | --- | --- | --- |
 | P1 | Each physical switch during manual movement, preset and calibration | Stops toward the asserted endpoint; retreat is possible. First assertion stops; bounce/release cannot restart a still-held command. | User confirms movement stops when limit switch is reached and movement away is allowed. User also confirms releasing the switch while movement is held does not restart the motor; release/fresh press of movement is required. Exact switch/direction coverage, contact-bounce timing, preset and calibration matrix not separately verified. |
 | P2 | Independent switch role swap and NO/NC behaviour | LOWER/UPPER diagnostics and permitted retreat match physical wiring in both mappings. Opening an NC circuit asserts its endpoint. A broken NO wire cannot be inferred as an asserted switch. | Not run |
-| P3 | Raise/lower envelope P1, P2, P3 using low test limits | Intended ceiling/phase trips, fault detail shows correct direction/point/time/current, correct1ms ordinary-overcurrent cutoff. Check actual current against displayed value. | Basic envelope/8A setting availability previously reported working; threshold/phase matrix not run |
-| P4 | Encoder absent, lost, stopped or wrong sign in encoder mode | Relevant no-progress/wrong-direction/encoder fault stops motion; fault is retained; correcting input alone does not resume the old move. | Not run |
+| P3 | Raise/lower envelope P1, P2, P3 using low test limits | Intended ceiling/phase trips, fault detail shows correct direction/point/time/current, correct1ms ordinary-overcurrent cutoff. Check actual current against displayed value. | User explicitly reports current envelope tested and validated2026-12-06. This new delivery changes audio settings only; no new electrical captures supplied. |
+| P4 | Encoder absent, lost, stopped or wrong sign in encoder mode | Relevant no-progress/wrong-direction/encoder fault stops motion; fault is retained; correcting input alone does not resume the old move. | User deferred hardware testing before first release2026-12-06. Offline protection regressions pass; safeguards remain enabled. |
 | P5 | Configured Min/Max, M1–M3 and distance deceleration | Bounds enforced, approach slows, minimum PWM floor does not permit overtravel, no movement toward an already reached bound. | Basic GUI jog/presets reported working; full matrix not run |
 | P6 | Short preset timeout with deliberately small full-travel runtime | Proportional budget/overhead applies; runtime fault stops with50ms taper and remains independent of progress/current protection. Manual max-runtime behaviour is unchanged. | Not run |
 | P7 | Healthy fault reset versus held/invalid/uncorrected inputs |3s on-screen reset highlights and disappears on successful acknowledgement; no automatic restart. Failed health checks stay stopped. | Local reset/highlight previously reported working. GUI user PASS: early release leaves fault latched; full3s hold clears a healthy fault with no movement restart. Fault type, unhealthy-sensor refusal and full input/drag-off matrix not separately verified. |
-| P8 | Release during ramp, steady travel and deceleration; abrupt faults | Ordinary release uses50ms taper from the applied duty, including below minimum PWM. Hard fault takes priority. Scope cutoff and check PSU remains available. | Not run |
+| P8 | Release during ramp, steady travel and deceleration; abrupt faults | Ordinary release uses50ms taper from the applied duty, including below minimum PWM. Hard fault takes priority. Scope cutoff and check PSU remains available. | User reports taper timings fine2026-12-06. No new captures/timing numbers supplied; retain this as user hardware validation. |
 
 ## USB/GUI checks (previous priority6)
 
@@ -102,3 +102,12 @@ low priority for this release. Later automatic timed recalibration is backlog
 work: explicit user acceptance before moving to both physical endpoint switches,
 full supervision, stop/cancel and review/save. No autonomous traversal on boot,
 a fault reset or watchdog reset is implemented.
+
+## Shared sound settings / saver update bench checks
+
+Firmware e4347a01 is offline-tested/ARM-linked; these new behaviors are not yet
+hardware-validated. Verify v21 upgrade preserves settings/height/touch/encoder/
+timed calibration, shared duty defaults4%, current ceiling accepts8A without
+changing the saved/default limit, Sound duty saves/reloads at1..20%, all three
+playable motifs use the shared setting, Sounds OFF remains effective, and all
+four savers follow Values rather than Boxes. Existing protection gates remain.

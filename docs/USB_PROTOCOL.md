@@ -11,7 +11,7 @@ requests and displays returned state; it must not implement another motion contr
 This is a semantic interface, not screen pixels or injected touchscreen coordinates.
 
 The first implementation covers Home: status, held Raise/Lower, M1–M3, arbitrary
-whole-cm targets, Stop and the held fault reset. It exposes all24 numeric settings
+whole-cm targets, Stop and the held fault reset. It exposes all25 numeric settings
 read-only. Settings writes, colour/theme/contact configuration and remote guided
 calibration are **planned**, not implemented. The physical UI remains fully usable. Setting current height, accepting a stale
 saved estimate and commissioning remain physical-UI operations in v1.
@@ -87,7 +87,7 @@ CRC(`123456789`)=0xF4. The checksum covers every preceding frame byte.
 | Opcode | Name | Argument and behaviour |
 | --- | --- | --- |
 |0 | STATUS | Argument/session0. Read a snapshot without acquiring/renewing control. |
-|1 | FIELD | Argument0..23 from table below; session0. Returns its value at reply48. |
+|1 | FIELD | Argument0..24 from table below; session0. Returns its value at reply48. |
 |2 | ACQUIRE | Argument/session0. Requires awake idle Home, no touch, stopped outputs, no sound, no existing owner. May acquire with a latched fault to permit Reset; cannot bypass it. Returns a new nonzero16-bit token. |
 |3 | KEEPALIVE | Argument0, current token. Renews the300ms lease. During reset use RESET instead. |
 |4 | JOG | Argument1 Raise,2 Lower, current token. Uses the saved directional speed/profile. |
@@ -159,7 +159,7 @@ packet), even if another request, stop or disconnect occurs meanwhile.
 |48 |4 | FIELD value, otherwise0 |
 |52 |1 | Last fault envelope point1..3 (sound note!=0 takes precedence) |
 |53 |1 | Last fault sound note,0 ordinary motion or1-based sound note |
-|54 |1 | Last fault sound event:0 Invalid,1 Fault,2 Saved,3 Target |
+|54 |1 | Last fault sound event:0 Invalid,1 reserved,2 Saved,3 Target |
 |55 |1 | Fault-detail flags: bit0 clipped, bit1 measured current valid |
 |56 |2 | Last trip current mA, meaningful only when bit1 set |
 |58 |2 | Last trip limit mA,0 Unlimited |
@@ -193,7 +193,8 @@ Use user-facing descriptions; avoid requiring raw numbers in the GUI.
 
 ## Read-only numeric settings
 
-FIELD IDs are frozen for v1; do not serialize the C/NVM structure. Physical bounds,
+Existing FIELD IDs are frozen for v1; new fields are appended without renumbering.
+ do not serialize the C/NVM structure. Physical bounds,
 calibration metadata, colours/theme and other future options need an explicit
 protocol extension. No write/draft/commit or calibration-start opcode exists yet.
 
@@ -212,7 +213,8 @@ protocol extension. No write/draft/commit or calibration-start opcode exists yet
 |14 | Ramp up time |0.1s |
 |15,16,17,18 | Raise P1 current,T1,P2 current,T2 |0.1A,ms,0.1A,ms |
 |19,20,21,22 | Lower P1 current,T1,P2 current,T2 |0.1A,ms,0.1A,ms |
-|23 | Sound current ceiling |0.1A |
+|23 | Sound current ceiling (0.1..8.0 A) |0.1A |
+|24 | Shared sound duty (1..20%, default4%) |percent |
 
 P1 current0 means Unlimited; startup clipping exception is a separate on-board
 setting and cannot be modified over USB. Use current units and constraints from
