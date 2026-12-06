@@ -34,7 +34,7 @@ normal build afterwards. Do not mistake frozen-debug operation for a watchdog te
 
 | ID | Test | Required observation | Result |
 | --- | --- | --- | --- |
-| W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | Not run on IWDG firmware: local HEAD confirmed cf2c86e, no Watchdog_Init call. Pull/rebuild/flash and repeat; earlier PR0/RLR4095 observation belongs to old source. |
+| W1 | Halt core with motor power disconnected and default watchdog freeze disabled | MCU resets; WATCHDOG RESET / CHECK BEFORE MOVING appears. No automatic motion or USB owner. | User PASS for halt/reset and display notice after updating local source to0f5909e; screenshot freeze0/PR3/RLR1999. Reset timing, pin OFF levels, USB ownership and post-ack recovery not yet bench-verified. |
 | W2 | Controlled foreground stall with safety interrupts continuing | IWDG still resets; ISR progress alone never refreshes it. | Not run |
 | W3 | Controlled interrupt/safety-tick stall | IWDG resets; repeated foreground calls without new safety progress cannot refresh it. | Not run |
 | W4 | Normal startup, menu waits, long calibration waits, saver and flash save/rollover | No nuisance reset. Measure longest non-cooperative interval; host simulations are not a timing bound. | Pending on IWDG firmware: earlier responsiveness report was from local cf2c86e without Watchdog_Init, not confirmed edc9af4. Repeat after update; rollover/interval timing unmeasured |

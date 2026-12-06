@@ -2,8 +2,9 @@
 
 Decision/implementation date:2026-12-06. IWDG is the STM32 independent hardware
 watchdog. Production implementation is Core/Src/watchdog.c/.h. Actual source,
-build and test commits are recorded in SESSION_STATE.md. Hardware validation is
-pending; see RELEASE_VALIDATION.md for the board tests and result fields.
+build and test commits are recorded in SESSION_STATE.md. User has hardware-confirmed core-halt reset and the recovery notice after updating
+the old local checkout (2026-12-06); remaining hardware checks are pending.
+See RELEASE_VALIDATION.md for the board tests and result fields.
 
 ## Startup and timing
 
@@ -98,7 +99,9 @@ USB acquisition refusal and clean versus dirty restored position without motion
 or extra NVM writes. These models do not prove physical reset/pin timing.
 
 Actual ARM build and full regression results are in SESSION_STATE.md. No board
-was programmed or production hardware tested by the agent. Keep RELEASE_VALIDATION
+was programmed or production hardware tested by the agent. The user subsequently
+confirmed halt/reset and the recovery notice, with freeze0/PR3/RLR1999. This does
+not validate reset pin levels, exact expiry timing or motor/USB recovery. Keep RELEASE_VALIDATION
 results separate from these offline tests.
 
 References:

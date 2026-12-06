@@ -9,6 +9,32 @@ files after important changes/hardware tests; conversation history is not the
 project record. DEVELOPMENT_HISTORY.md preserves superseded snapshots and
 historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
+## Hardware watchdog halt/reset observed — 2026-12-06
+
+After pulling to local0f5909e (containing production source e029c325), rebuilding
+and restarting the debugger, user reports the watchdog message now appears on
+the physical display during the instructed halt/resume test. Screenshot shows
+freeze-bit expression0, IWDG_PR3 and IWDG_RLR1999; source locations now match
+main.c109 and ui_delay at hmi.c94. User had explicitly disabled debugger watchdog
+suspension and restarted the session. This supersedes the failed attempts with
+old localcf2c86e, which contained no Watchdog_Init call.
+
+Hardware evidence: core-halt watchdog expiry/restart and reset-cause notice are
+user-confirmed. The nominal2s timeout has not been measured. Motor power was
+instructed disconnected; no scope validation of reset/startup pin levels or
+motor-powered recovery is claimed. USB acquisition refusal, no stale command
+resumption and local acknowledgement recovery have offline coverage but remain
+separate pending bench checks. W1 is passed for reset/notice only, not the full
+motor/USB safety matrix. Foreground-only and IRQ-only injected stalls remain
+offline-tested, hardware-pending.
+
+Next user checks: Resume if paused, acknowledge the notice locally, confirm Home
+responds, then repeat several minutes of normal menu/screensaver use on this
+updated firmware without nuisance resets. Keep motor power disconnected during
+this phase. W4 still pending: earlier normal-use report was from the old checkout.
+Current runtime source/build is unchanged by this docs-only result update;
+previous65 host suites and ARM build remain the offline evidence, not rerun.
+
 ## Confirmed stale local checkout — 2026-12-06
 
 User terminal output identifies local driver HEAD as cf2c86e ("Record working
