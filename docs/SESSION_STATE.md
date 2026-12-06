@@ -8,6 +8,36 @@ History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following document
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
 
+## Live watchdog register evidence / build identity — 2026-12-06
+
+User confirms watchdog suspension was set to Disable and the debug session
+restarted. Paused screenshot shows freeze-bit expression=0, IWDG_PR=0 and
+IWDG_RLR=4095 (expressions truncated visually; interpretation assumes they are
+the three expressions supplied). Expected initialized values are0,3,1999.
+Home resumes normally, no watchdog recovery notice. Running Expressions showing
+"Target not available" are debugger read availability, not evidence of an MCU fault.
+
+These observations indicate the expected watchdog configuration was not present
+at the paused Home path; they do not demonstrate a working watchdog or establish
+why initialization was absent. An older/different executable is strongly
+suspected: screenshot maps hmi_main call to main.c107 and ui_delay/HAL_Delay to
+hmi.c92; current committed source has hmi_main call at109 and cooperative delay
+at94 with Watchdog_Service at93/94. Optimized debug line attribution alone is not
+proof, but the register readings corroborate the mismatch.
+The current main includes Watchdog_Init at83 before SystemClock_Config; tracked
+.cproject has no explicit source exclusion / WATCHDOG_DEBUG_FREEZE occurrence.
+
+Next: verify local branch, git log, main.c Watchdog_Init call, watchdog.c presence
+and CubeIDE project location; terminate debugging, refresh project, Clean/Build
+and flash that freshly linked ELF. Recheck PR/RLR before repeating halt expiry.
+Do not replace source or discard local edits merely to fix a stale binary.
+
+Correction to earlier evidence: normal responsiveness/no reboot remains a
+user-reported observation, but edc9af4 running-binary identity and watchdog-enabled
+normal-operation validation are unconfirmed pending rebuild/register verification.
+W1 and watchdog-specific W4 remain pending; no hardware expiry pass.
+Docs-only update, no production source/protection/build change or tests run.
+
 ## Watchdog pause/resume follow-up — 2026-12-06
 
 User reports Home responds normally after leaving the core paused and resuming;
