@@ -42,9 +42,19 @@ not failed and not claimed passed. Manual release/focus-loss hardware PASS and
 offline hide-event stop coverage remain separate evidence; no further awkward
 minimise test is required now.
 
-Next: with sound enabled, verify a GUI-launched preset arrival plays Target once
-and a GUI Lower press at minimum height plays Invalid once without movement.
-These audio checks remain pending. No code/build/test rerun for this record.
+User confirms a GUI-launched preset arrival plays its melody once: Target
+notification/cleanup hardware PASS. User also confirms pressing GUI Lower at
+minimum height plays a sound: prohibited-action audibility hardware PASS.
+The latter brief report does not separately establish exact repeat count,
+sound-OFF behavior, Raise at Max or explicit Stop during the melody.
+No current-limit, duty, notification or other runtime changes are made.
+
+Next: during short manual movement, actuate the corresponding physical limit
+switch by hand if accessible; verify stop, release the movement control, then
+verify a fresh command away from the active switch permits retreat. Repeat the
+other direction. This P1 switch/retreat check remains pending. Existing guided
+timed calibration endpoint evidence does not establish the full switch matrix.
+Docs-only update; no code/build/test rerun for this record.
 Firmware runtime remains e029c325; no reflash, code change or new build here.
 
 ## USB unplug validation and GUI reconnect fix — 2026-12-06
