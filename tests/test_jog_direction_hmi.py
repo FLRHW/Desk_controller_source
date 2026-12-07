@@ -11,7 +11,7 @@ static void label(const char*s){
  if(!strcmp(s,"WRONG DIRECTION")){++wrong_labels;assert(!motor_output);}
  if(!strcmp(s,"RESET - HOLD 3s"))++reset_labels;
  if(!strcmp(s,"MOTOR TEST"))++test_labels;
- if(!strcmp(s,"ENC/HEIGHT OFF"))++bypass_labels;
+ if(!strcmp(s,"HEIGHT LIMITS OFF"))++bypass_labels;
 }
 static void tap(unsigned t,unsigned x,unsigned y){contacts[n++]=(Contact){t,t+90,x,y};}
 static void run(unsigned end){
@@ -67,6 +67,6 @@ if __name__ == '__main__':
     source = source.replace('static bool motor_output;', 'static int injected_delta;\nstatic unsigned end_at;\nstatic bool motor_output;')
     source = source.replace('for(uint32_t i=0;i<ms;++i){++tick;', 'for(uint32_t i=0;i<ms;++i){if(motor_output)encoder_counter=(uint16_t)(encoder_counter+injected_delta);++tick;')
     source = source.replace('    assert(tick<120000);', '    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
-    source = source.replace('    if(label_override)label_override(s);', '    if(!strcmp(s,\"ENC/HEIGHT OFF\")){assert(x==130&&y==205);assert(x+strlen(s)*11<=320&&y+23<=240);}\n    if(label_override)label_override(s);')
+    source = source.replace('    if(label_override)label_override(s);', '    if(!strcmp(s,\"HEIGHT LIMITS OFF\")){assert(x==125&&y==2);assert(x+strlen(s)*11<=320&&y+23<=240);}\n    if(label_override)label_override(s);')
     extra = extra.replace('n,end_at,wrong_labels', 'n,wrong_labels').replace('static int injected_delta=-4;', '')
     run_test(source + extra)

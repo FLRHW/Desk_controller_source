@@ -970,7 +970,7 @@ static void format_signed(int64_t value, char text[24])
 
 static void value_area(uint16_t x,uint16_t y,const char *text,uint16_t colour,unsigned area)
 {
-    const char *shown=strlen(text)*CHARWIDTH>area?(area<198?"OUT OF RANGE":"COUNT OVERFLOW"):text;
+    const char *shown=strlen(text)*CHARWIDTH>area?(area<198?"OVERFLOW":"COUNT OVERFLOW"):text;
     unsigned width=strlen(shown)*CHARWIDTH;
     /* Paint glyph backgrounds directly and erase only unused tail, never units. */
     ILI9341_DrawStringNoDMA(x,y,shown,colour,ui_background);
@@ -1061,7 +1061,7 @@ static void motor_test_poll(MotorTestTouch *touch)
     }
 }
 
-static void motor_test_status(const MotorStatus *motor, const EncoderSnapshot *encoder, char text[48])
+static void motor_test_status(const MotorStatus *motor, char text[48])
 {
     if (motor->fault != MOTOR_FAULT_NONE) {
         strcpy(text, Motor_FaultText());
@@ -1072,14 +1072,13 @@ static void motor_test_status(const MotorStatus *motor, const EncoderSnapshot *e
         strcat(text, motor->command == MOTOR_RAISE ? "RAISE 0%" : "LOWER 0%");
     } else if (motor->state == MOTOR_STOPPING) {
         char duty[SETTINGS_TEXT_CAPACITY];Settings_Format(SET_RAISE,motor->duty_percent,duty);
-        strcpy(text,"PWM STOPPING ");strcat(text,duty);strcat(text,"%");
+        strcpy(text,"STOPPING ");strcat(text,duty);strcat(text,"%");
     } else if (motor->state == MOTOR_RAISING || motor->state == MOTOR_LOWERING) {
         char duty[SETTINGS_TEXT_CAPACITY]; Settings_Format(SET_RAISE, motor->duty_percent, duty);
-        strcpy(text, motor->state == MOTOR_RAISING ? "PWM RAISE " : "PWM LOWER ");
+        strcpy(text, motor->state == MOTOR_RAISING ? "RAISE " : "LOWER ");
         strcat(text, duty); strcat(text, "%");
-    } else strcpy(text, "PWM OFF 0%");
-    strcat(text, ui_settings.timed.mode ? " EST" : encoder->fault ? " ENC FAULT" : encoder->direction > 0 ? " ENC POS" :
-                 encoder->direction < 0 ? " ENC NEG" : " ENC IDLE");
+    } else strcpy(text, "OFF 0%");
+    if(ui_settings.timed.mode)strcat(text," EST");
 }
 
 /* Combined motor/encoder diagnostic. With no held jog it also supports passive
@@ -1091,15 +1090,15 @@ static void motor_test(void)
     bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
     ILI9341_FillScreen(ui_background);
     ILI9341_DrawStringNoDMA(8,2,"MOTOR TEST",ui_text,ui_background);
-    ILI9341_DrawStringNoDMA(14,28,"COUNT",ui_text,ui_background);
-    ILI9341_DrawStringNoDMA(14,53,"CURRENT",ui_text,ui_background);
-    ILI9341_DrawStringNoDMA(14,78,"HEIGHT",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(125,2,"HEIGHT LIMITS OFF",ui_value,ui_background);
+    static const char *const labels[]={"COUNT","CURRENT","HEIGHT","A","B","ENC"};
+    static const uint8_t rows[]={28,53,78,28,53,78};
+    for(unsigned i=0;i<6;++i)
+        ILI9341_DrawStringNoDMA(i<3?14:231,rows[i],labels[i],ui_text,ui_background);
     text_button(166,130,150,58,"RAISE",ui_box);
     text_button(4,130,150,58,"LOWER",ui_box);
     text_button(4,194,100,46,"BACK",ui_box);
-    ILI9341_DrawStringNoDMA(130,205,"ENC/HEIGHT OFF",ui_highlight,ui_background);
-    char old_count[24]="",old_current[24]="",old_height[24]="";
-    char old_inputs[24]="",old_status[48]="";
+    char old_values[6][24]={{0}},old_status[48]="";
     int old_raise=-1,old_lower=-1;
     MotorTestTouch touch={.candidate=TEST_NONE,.origin=TEST_NONE,.action=TEST_NONE};
     uint32_t refreshed_at=HAL_GetTick()-100U;
@@ -1111,11 +1110,11 @@ static void motor_test(void)
         if((uint32_t)(HAL_GetTick()-refreshed_at)<100U){ui_delay(10);continue;}
         refreshed_at=HAL_GetTick();
         EncoderSnapshot encoder;Encoder_Read(&encoder);
-        char count[24],current[24],height_text[24],inputs[]="A:0 B:0  X4";
+        char count[24],current[24],height_text[24];
         format_signed(encoder.counts,count);
         MotorCurrent measured;Motor_ReadCurrent(&measured);
         uint16_t current_colour=ui_value;
-        if(measured.startup_clipped && measured.state!=MOTOR_CURRENT_VALID) {strcpy(current,"STARTUP CLIPPED");current_colour=ui_value;}
+        if(measured.startup_clipped && measured.state!=MOTOR_CURRENT_VALID) {strcpy(current,"START CLIP");current_colour=ui_value;}
         else if(measured.state==MOTOR_CURRENT_VALID) {
             Settings_Format(SET_ENCODER_SCALE,(measured.milliamps+5U)/10U,current);strcat(current," A");if(measured.startup_clipped)strcat(current," *");
         } else if(measured.state==MOTOR_CURRENT_OFF)strcpy(current,"OFF");
@@ -1128,29 +1127,28 @@ static void motor_test(void)
             Settings_Format(SET_ENCODER_SCALE,magnitude,number);
             strcpy(height_text,height<0?"-":"");strcat(height_text,number);strcat(height_text," cm");
         } else strcpy(height_text,"SET HEIGHT");
-        inputs[2]=(encoder.ab&1)?'1':'0';inputs[6]=(encoder.ab&2)?'1':'0';
-        if(strcmp(count,old_count)){encoder_value(28,count,ui_value);strcpy(old_count,count);}
-        motor_test_poll(&touch);
-        if(strcmp(current,old_current)){encoder_value(53,current,current_colour);strcpy(old_current,current);}
-        motor_test_poll(&touch);
-        if(strcmp(height_text,old_height)) {
-            encoder_value(78,height_text,known?ui_value:RED);strcpy(old_height,height_text);
+        char ab[]={ '0'+(encoder.ab&1),0,'0'+((encoder.ab>>1)&1),0 };
+        const char *values[]={count,current,height_text,ab,ab+2,
+            encoder.fault?"ERR":encoder.direction>0?"POS":encoder.direction<0?"NEG":"IDLE"};
+        for(unsigned i=0;i<6;++i) {
+            if(strcmp(values[i],old_values[i])) {
+                uint16_t colour=i==1?current_colour:(i==2&&!known)||(i==5&&encoder.fault)?RED:ui_value;
+                value_area(i<3?110:275,rows[i],values[i],colour,i<3?110:44);
+                strcpy(old_values[i],values[i]);
+            }
+            motor_test_poll(&touch);
         }
-        motor_test_poll(&touch);
-        if(strcmp(inputs,old_inputs)) {
-            ILI9341_FillRect(187,2,121,23,ui_background);
-            ILI9341_DrawStringNoDMA(187,2,inputs,ui_text,ui_background);strcpy(old_inputs,inputs);
-        }
-        motor_test_poll(&touch);
         MotorStatus motor;Motor_ReadStatus(&motor);char status[48];
-        motor_test_status(&motor,&encoder,status);
+        motor_test_status(&motor,status);
         if(strcmp(status,old_status)) {
             ILI9341_FillRect(8,103,304,23,ui_background);
             motor_test_poll(&touch);
-            ILI9341_DrawStringNoDMA(14,103,"PWM",ui_text,ui_background);
-            motor_test_poll(&touch);
-            const char *detail = !strncmp(status,"PWM ",4) ? status+4 : status;
-            ILI9341_DrawStringNoDMA(58,103,detail,encoder.fault||motor.fault?RED:ui_value,ui_background);
+            if(motor.fault)ILI9341_DrawStringNoDMA(14,103,status,RED,ui_background);
+            else {
+                ILI9341_DrawStringNoDMA(14,103,"PWM",ui_text,ui_background);
+                motor_test_poll(&touch);
+                encoder_value(103,status,ui_value);
+            }
             strcpy(old_status,status);
         }
         motor_test_poll(&touch);

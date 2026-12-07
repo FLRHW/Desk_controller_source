@@ -28,18 +28,18 @@ static void glyph(uint16_t x,uint16_t y,const char*s,uint16_t c){
  if(view==3&&!strcmp(s,"cm")){assert(x==243&&c==value_colour);++limit_units;}
  if(view==4){
   if(y==78&&x==110){
-   assert(strlen(s)*11<=198);assert(c==(!strcmp(s,"SET HEIGHT")?RED:value_colour));
+   assert(strlen(s)*11<=110);assert(c==(!strcmp(s,"SET HEIGHT")?RED:value_colour));
    if(strcmp(s,"SET HEIGHT"))assert(strstr(s," cm")&&s[strlen(s)-3]==' ');
    memcpy(row,s,strlen(s));++motor_heights;
   }
-  if(y==103){if(x==14){assert(!strcmp(s,"PWM")&&c==text_colour);++pwm;}else assert(x==58&&c==value_colour);}
+  if(y==103){if(x==14){assert(!strcmp(s,"PWM")&&c==text_colour);++pwm;}else assert(x==110&&c==value_colour);}
  }
  if(view==5&&y==30){assert(c==(x==8?text_colour:value_colour));if(x==107){assert(!strcmp(s,"NO / GND=STOP")||!strcmp(s,"NC / OPEN=STOP"));++contacts;}}
  if(view==5&&y==62){assert(c==(x==8?text_colour:value_colour));if(x==107){assert(!strcmp(s,"NORMAL")||!strcmp(s,"SWAPPED"));++mappings;}}
  if(view==6&&y==134){if(x==8)assert(!strcmp(s,"Active:")&&c==text_colour);else{assert(x==96&&c==value_colour&&(!strcmp(s,"Calibrated")||!strcmp(s,"Manual override")));++results;}}
 }
 static void rect(uint16_t x,uint16_t y,uint16_t w,uint16_t h){
- if(view==4&&y==78&&x>=110){assert(x+w<=308);for(unsigned at=(x-110)/11;at<18;++at)row[at]=' ';row[18]=0;}
+ if(view==4&&y==78&&x>=110&&x<231){assert(x+w<=308);for(unsigned at=(x-110)/11;at<18;++at)row[at]=' ';row[18]=0;}
 }
 static void reset(void){n=0;next_at=100;view=0;moving_counts=false;memset(row,' ',18);row[18]=0;}
 static void run(void){tick=ready_at=0;step=-1;ready_count=0;goal=2;boot_hold=menu_test=0;point_override=point;pressed_override=pressed;encoder_counter_override=count;
