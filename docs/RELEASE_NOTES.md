@@ -48,9 +48,9 @@ The complete ARM build and 69 automated firmware regression suites pass. User
 hardware tests confirm preset wrong-direction stops for reversed encoder and
 motor settings, and preset no-progress stops when either encoder channel is
 removed. Wrong-direction and no-progress faults on manual jogs are also
-hardware-confirmed. Motor Test encoder-check bypass is hardware-confirmed. Its software-height
-bypass and new HEIGHT LIMITS OFF header and aligned diagnostic readings are automatically tested; those
-latest fixes await hardware confirmation.
+hardware-confirmed. Motor Test encoder-check bypass is hardware-confirmed. Its software-height bypass and updated HEIGHT LIMITS OFF layout are also
+hardware-confirmed. The supplied maintainer-built ELF and HEX have matching
+programmed bytes and verified checksums; see the firmware directory for provenance.
 
 Detailed results and remaining cases are recorded in
 [release validation](RELEASE_VALIDATION.md).

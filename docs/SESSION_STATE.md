@@ -1,5 +1,30 @@
 # Current session state
 
+## Maintainer release artifacts verified — 2026-12-07
+
+Maintainer CubeIDE Debug build supplied in commit `f756ed2461ecaad3befc10f15a9d8bf2bea9512f`, based on
+checkout `1553c5a510cd2d46aa3de5f0f696cbf9c54b8e1e`; runtime source
+`8950254a27c6f4a85474ddfe2400be6d19bd1845`. The same commit enables Intel HEX post-build output
+without changing compiler/linker optimization flags or runtime source.
+
+Both committed artifacts independently match the maintainer-reported SHA-256
+checksums. All Intel HEX record checksums pass; the 63,212 programmed bytes
+match the ELF's file-backed load segments byte for byte. Address range
+0x08000000–0x0800F6EB, leaving 276 bytes before the reserved settings page
+at 0x0800F800. ELF is ARM; file sizes/checksums are in firmware/SHA256SUMS
+and source provenance in firmware/SOURCE_COMMIT.txt.
+
+The earlier independent ARM build used 63,296 bytes, with 192 bytes free;
+the maintainer image is not binary-identical to that earlier build.
+69/69 regression suites and previous bench results are carried forward as
+source-level evidence. No tests or builds rerun by the agent; no independent
+hardware test of this exact rebuilt image is claimed. Local compiler version
+was not separately supplied. Timed mode remains under development.
+
+Artifact checks are complete. Final release review and explicit authorization
+to merge to main, select a version/tag and publish remain pending.
+
+
 ## Release review and hardware confirmation — 2026-12-07
 
 This entry supersedes earlier hardware-pending statements for the Motor Test

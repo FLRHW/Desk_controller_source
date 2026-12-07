@@ -1,5 +1,5 @@
 {
-  "status": "Review candidate; no merge, version tag or published release",
+  "status": "Maintainer artifacts verified; release review/merge/tag/publication pending authorization",
   "prepared_date": "2026-12-07",
   "repository": "FLRHW/Desk_controller_source",
   "branch": "driver",
@@ -90,6 +90,23 @@
   "reserved_settings_bytes": 2048,
   "artifacts": {
     "Desk_controller.elf": {
+      "bytes": 1602484,
+      "sha256": "b0ea20beaa0340fac5eb8426e78a894882f662e57b8b8e293c47e0d1916b00ef"
+    },
+    "Desk_controller.hex": {
+      "bytes": 177877,
+      "sha256": "21de722eddbc7296ea7d38a078806eadbe2197084e8dbc75715e3b93fbec487b"
+    }
+  },
+  "notes": [
+    "Approved Motor Test layout: HEIGHT LIMITS OFF header in Values; A/B/ENC Text labels and Values readings in right column; PWM values aligned with left readings.",
+    "Diagnostic soft-height and encoder direction/progress bypass unchanged; physical switches/current/other protections remain active.",
+    "69 host suites and ARM build passed; user subsequently confirmed Motor Test layout and software-height bypass.",
+    "Prior independent build had 192 bytes free; maintainer-supplied image has 276 bytes free.",
+    "Main, release tags and publication remain unchanged."
+  ],
+  "previous_independent_build_artifacts": {
+    "Desk_controller.elf": {
       "bytes": 1607488,
       "sha256": "d0848db3fa8280cc02f41f4b9d3b0db8d54c1db0e91de411962a8ba7dc17b782"
     },
@@ -106,11 +123,17 @@
       "sha256": "dd3ed2a03e6de61ed059d38c4670c1c19a700bf3afedaa7056624c8822cf9631"
     }
   },
-  "notes": [
-    "Approved Motor Test layout: HEIGHT LIMITS OFF header in Values; A/B/ENC Text labels and Values readings in right column; PWM values aligned with left readings.",
-    "Diagnostic soft-height and encoder direction/progress bypass unchanged; physical switches/current/other protections remain active.",
-    "69 host suites and ARM build pass; new layout and prior diagnostic software-height fix still need hardware confirmation.",
-    "Application flash free192bytes with the recorded toolchain. Maintainer intends to provide a clean-built HEX before release.",
-    "Main, release tags and publication remain unchanged."
-  ]
+  "maintainer_artifact_commit": "f756ed2461ecaad3befc10f15a9d8bf2bea9512f",
+  "maintainer_build_checkout": "1553c5a510cd2d46aa3de5f0f696cbf9c54b8e1e",
+  "maintainer_image_verification": {
+    "programmed_bytes": 63212,
+    "flash_free_bytes": 276,
+    "first_address": "0x08000000",
+    "last_address": "0x0800F6EB",
+    "sha256_matches_local": true,
+    "intel_hex_checksums_pass": true,
+    "elf_hex_load_bytes_match": true,
+    "compiler_version": "Not independently supplied",
+    "exact_image_hardware_validation": "Not separately reported; previous source-level results carried forward"
+  }
 }
