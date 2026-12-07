@@ -3,14 +3,15 @@
 Firmware repository: [FLRHW/Desk_controller_source](https://github.com/FLRHW/Desk_controller_source).
 Active branch: `driver`; the migration snapshot is also on `main`.
 
-Scope: firmware-side interface for a future PC GUI in a separate repository.
+Scope: firmware-side interface for the Home GUI in FLRHW/Desk_controller_GUI.
+Both software projects are developed together; hardware is read-only in FLRHW/Desk_controller.
 The board owns all motor logic, current envelopes, switches, limits, ramp/deceleration,
 position estimation/referencing, faults, melodies and flash persistence. A GUI sends
 requests and displays returned state; it must not implement another motion controller.
 This is a semantic interface, not screen pixels or injected touchscreen coordinates.
 
 The first implementation covers Home: status, held Raise/Lower, M1–M3, arbitrary
-whole-cm targets, Stop and the held fault reset. It exposes all24 numeric settings
+whole-cm targets, Stop and the held fault reset. It exposes all25 numeric settings
 read-only. Settings writes, colour/theme/contact configuration and remote guided
 calibration are **planned**, not implemented. The physical UI remains fully usable. Setting current height, accepting a stale
 saved estimate and commissioning remain physical-UI operations in v1.
@@ -36,15 +37,19 @@ validation and committing still performed by the board. No GUI is included here.
 - During USB control, send a valid KEEPALIVE every100ms. The board revokes the
   session after300ms without an accepted keepalive/start/reset request. STATUS
   and FIELD reads do not renew motion. Stop sending keepalives immediately on
-  lost focus, a released jog button, GUI shutdown, transport error or uncertain
-  acknowledgement, and send STOP when possible. For a held jog, send JOG once,
+  a released jog button, GUI shutdown, transport error or uncertain
+  acknowledgement, and send STOP when possible. Focus loss/minimise cancels held
+  jog/reset controls; it must NOT cancel an automatic preset. Preset keepalives
+  continue while the window is inactive/minimised. For a held jog, send JOG once,
   renew while held, and STOP on release. A fresh acquisition is required afterwards.
 - Stop-and-wait reads/processing must finish comfortably within100ms. Suggested
   status polling is5–10Hz, interleaved with keepalives, never an unbounded stream.
 - A local raw touch cancels USB control, consumes that stop contact and requires
   a new press before local movement. Settings/calibration, diagnostic motor tests,
-  startup recovery and the screensaver reject new USB acquisitions. Wake the board
-  locally before acquiring. Queries and global STOP are serviced cooperatively
+  startup recovery reject new USB acquisitions. Opening the CDC port with DTR
+  wakes a screensaver and keeps the display awake while connected; closing DTR
+  restores the ordinary inactivity timeout. Wait for the Home-available flag
+  after redraw before acquiring. DTR alone never authorizes or renews motion. Queries and global STOP are serviced cooperatively
   wherever the UI services its delay loop; USB cannot start motion in modal pages.
 - USB-controlled moves use the existing50ms user-stop taper on STOP, loss of
   heartbeat or local touch. Current/ADC/switch/other protection stop priorities
@@ -56,6 +61,11 @@ validation and committing still performed by the board. No GUI is included here.
   hardware emergency-stop channel. A still-held local jog remains an active local
   command source and may renew after a global user stop; USB does not latch out
   physical controls. Remote-owned commands cannot resume after session revocation.
+
+After an IWDG reset, the local WATCHDOG RESET notice must be acknowledged on the
+physical screen before Home availability/ACQUIRE. RESET opcode only acknowledges
+ordinary motor faults; it cannot dismiss watchdog recovery. Old sessions/moves
+never resume across MCU reset. See WATCHDOG.md and RELEASE_VALIDATION.md.
 
 ## Request:16 bytes
 
@@ -77,7 +87,7 @@ CRC(`123456789`)=0xF4. The checksum covers every preceding frame byte.
 | Opcode | Name | Argument and behaviour |
 | --- | --- | --- |
 |0 | STATUS | Argument/session0. Read a snapshot without acquiring/renewing control. |
-|1 | FIELD | Argument0..23 from table below; session0. Returns its value at reply48. |
+|1 | FIELD | Argument0..24 from table below; session0. Returns its value at reply48. |
 |2 | ACQUIRE | Argument/session0. Requires awake idle Home, no touch, stopped outputs, no sound, no existing owner. May acquire with a latched fault to permit Reset; cannot bypass it. Returns a new nonzero16-bit token. |
 |3 | KEEPALIVE | Argument0, current token. Renews the300ms lease. During reset use RESET instead. |
 |4 | JOG | Argument1 Raise,2 Lower, current token. Uses the saved directional speed/profile. |
@@ -94,6 +104,17 @@ STATUS/FIELD/STOP do not advance it. Read requests can use a separate sequence
 counter; preserve the control counter. On uncertain delivery, do not blindly retry
 motion: send STOP, reacquire and verify status. Tokens distinguish sessions rather
 than authenticate users; access is through the host's serial-port permissions.
+
+Host cleanup must account for reply flag bit7 (sound pending OR active). After a
+preset reports Stopped, continue KEEPALIVE until bit7 clears before automatic
+STOP/session cleanup; STOP intentionally cancels audio even during its silent
+guard. For a rejected RANGE/NOT_READY start with stopped motor, no fault and the
+same session, bit7 can indicate its Invalid notification: the GUI may keep the
+session alive solely for audio, without retrying movement. A confirmed rejected
+jog is no longer a held movement. Explicit STOP, shutdown or transport uncertainty
+must still cancel; never discard a STOP queued before the rejection was known.
+Muted/suppressed audio needs no waiting. Physical touch and every safety gate
+remain authoritative. See latest SESSION_STATE.md for the GUI integration fix.
 
 A movement success reply means the request was accepted, not that it completed.
 Poll height/state/fault to track completion. Prohibited movement requests notify
@@ -138,7 +159,7 @@ packet), even if another request, stop or disconnect occurs meanwhile.
 |48 |4 | FIELD value, otherwise0 |
 |52 |1 | Last fault envelope point1..3 (sound note!=0 takes precedence) |
 |53 |1 | Last fault sound note,0 ordinary motion or1-based sound note |
-|54 |1 | Last fault sound event:0 Invalid,1 Fault,2 Saved,3 Target |
+|54 |1 | Last fault sound event:0 Invalid,1 reserved,2 Saved,3 Target |
 |55 |1 | Fault-detail flags: bit0 clipped, bit1 measured current valid |
 |56 |2 | Last trip current mA, meaningful only when bit1 set |
 |58 |2 | Last trip limit mA,0 Unlimited |
@@ -172,7 +193,8 @@ Use user-facing descriptions; avoid requiring raw numbers in the GUI.
 
 ## Read-only numeric settings
 
-FIELD IDs are frozen for v1; do not serialize the C/NVM structure. Physical bounds,
+Existing FIELD IDs are frozen for v1; new fields are appended without renumbering.
+ do not serialize the C/NVM structure. Physical bounds,
 calibration metadata, colours/theme and other future options need an explicit
 protocol extension. No write/draft/commit or calibration-start opcode exists yet.
 
@@ -191,7 +213,8 @@ protocol extension. No write/draft/commit or calibration-start opcode exists yet
 |14 | Ramp up time |0.1s |
 |15,16,17,18 | Raise P1 current,T1,P2 current,T2 |0.1A,ms,0.1A,ms |
 |19,20,21,22 | Lower P1 current,T1,P2 current,T2 |0.1A,ms,0.1A,ms |
-|23 | Sound current ceiling |0.1A |
+|23 | Sound current ceiling (0.1..8.0 A) |0.1A |
+|24 | Shared sound duty (1..50%, default4%) |percent |
 
 P1 current0 means Unlimited; startup clipping exception is a separate on-board
 setting and cannot be modified over USB. Use current units and constraints from
@@ -219,5 +242,6 @@ prohibited targets and settings/menu exclusivity. Confirm the persisted position
 after clean stop/reboot and that current/switch protections still operate.
 
 Implementation and host/ARM testing are recorded in SESSION_STATE.md.
-USB enumeration, PC control and unplug/suspend behaviour still require hardware
-validation; passing host tests is not USB electrical/OS validation.
+USB enumeration and read-only polling/telemetry are user hardware-validated.
+Remote motion and the foreground timing fix still require hardware validation;
+passing host tests is not USB electrical/OS validation. See USB_TIMING_INVESTIGATION.md.

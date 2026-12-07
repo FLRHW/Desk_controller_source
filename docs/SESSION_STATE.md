@@ -1,12 +1,1013 @@
 # Current session state
 
-Date: 2026-12-04. Repository: FLRHW/Desk_controller_source. Branch: `driver`
-(`main` tracks the published delivery).
-Current firmware source: `b10b922ff5890147cfdd821cd00accf3c5966bf5` (lossless font storage).
+## Maintainer release artifacts verified — 2026-12-07
+
+Maintainer CubeIDE Debug build supplied in commit `f756ed2461ecaad3befc10f15a9d8bf2bea9512f`, based on
+checkout `1553c5a510cd2d46aa3de5f0f696cbf9c54b8e1e`; runtime source
+`8950254a27c6f4a85474ddfe2400be6d19bd1845`. The same commit enables Intel HEX post-build output
+without changing compiler/linker optimization flags or runtime source.
+
+Both committed artifacts independently match the maintainer-reported SHA-256
+checksums. All Intel HEX record checksums pass; the 63,212 programmed bytes
+match the ELF's file-backed load segments byte for byte. Address range
+0x08000000–0x0800F6EB, leaving 276 bytes before the reserved settings page
+at 0x0800F800. ELF is ARM; file sizes/checksums are in firmware/SHA256SUMS
+and source provenance in firmware/SOURCE_COMMIT.txt.
+
+The earlier independent ARM build used 63,296 bytes, with 192 bytes free;
+the maintainer image is not binary-identical to that earlier build.
+69/69 regression suites and previous bench results are carried forward as
+source-level evidence. No tests or builds rerun by the agent; no independent
+hardware test of this exact rebuilt image is claimed. Local compiler version
+was not separately supplied. Timed mode remains under development.
+
+Artifact checks are complete. Final release review and explicit authorization
+to merge to main, select a version/tag and publish remain pending.
+
+
+## Release review and hardware confirmation — 2026-12-07
+
+This entry supersedes earlier hardware-pending statements for the Motor Test
+layout and software height-limit bypass. Executable source remains
+`8950254a27c6f4a85474ddfe2400be6d19bd1845`; this is a documentation-only update
+on `driver`, based on branch tip `9d9742287e0d910ae8c464567d1d076ce2926d06`.
+
+User hardware validation:
+- Approved Motor Test screen layout is displayed as required.
+- Both directions remain usable outside configured software height limits in
+  Motor Test; normal height limits apply again after leaving that screen.
+- Previously reported jog WRONG DIRECTION and NO PROGRESS protections take effect.
+  These observations complement the existing host tests; no new timing or
+  physical-switch/current fault-injection claims are implied.
+
+USB observation: establishing GUI communication initially needed two or three
+attempts while the board displayed Home and was still moving toward a locally
+requested preset. Repeating the scenario connected on the first attempt. No
+exact error text or reproducible cause was established. User explicitly chose
+to leave firmware/GUI unchanged and investigate if it recurs. Preserve the
+300 ms command watchdog, existing protections and no automatic movement retries.
+
+User approved the current README on `driver` as-is. No README wording or
+executable source changes are made here. Existing 69-suite regression and actual
+ARM build results remain applicable: FLASH 63296/63488 bytes (192 free), RAM
+25016/32768 bytes (7752 free). Tests/build were not rerun for this notes-only change.
+
+Remaining release actions: obtain the maintainer's final clean-build HEX with
+source commit and checksum; verify the packaged image matches the final source;
+complete release review, then merge to main and select/publish the version only
+when authorized. README approval does not itself authorize a merge or release.
+Timed mode retains its under-development designation.
+
+Date: 2026-12-07. Repository: FLRHW/Desk_controller_source. Branch: `driver`
+(`main` remains the pre-timing-fix snapshot).
+Current firmware source: `8950254a27c6f4a85474ddfe2400be6d19bd1845` (approved Motor Test layout).
 Includes the existing USB v1/motion implementation and Desk_controller project rename.
 History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following documentation
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
 hardware-confirmed production sounds. The old Touch PR #3 is historical.
+
+
+
+
+
+
+
+
+## Approved Motor Test layout — 2026-12-07
+
+Implementation8950254a27c6f4a85474ddfe2400be6d19bd1845, firmware driver; the following
+documentation commit records delivery. User approved a mockup after clarifying
+Values/Text/Highlights roles, then chose the single HEIGHT LIMITS OFF line beside
+MOTOR TEST in Values colour. Latest approval explicitly authorizes implementation.
+
+Implemented geometry (320x240,11px glyph width): MOTOR TEST at8,2; HEIGHT LIMITS
+OFF at125,2 (17characters ends at312, not the earlier miscounted16characters).
+A/B/ENC labels at231 on Count/Current/Height rows28/53/78; readings at275, in
+Values. No colon or X4. Left values share x110; PWM OFF0% and all normal PWM
+status values start there too. Count/current/height use110px cells, leaving a
+column gap before the right labels. Long values show OVERFLOW rather than
+painting across that column; START CLIP is the compact current warning. Right
+encoder state is IDLE/POS/NEG, or red ERR for a real sensor fault. Labels use
+Text; readings and the height-bypass header use Values. No palette is hardcoded.
+Motor fault messages retain red full-width status-row display. Timed PWM status
+retains EST; raw encoder diagnostics remain independently visible on the right.
+
+Removed the redundant combined A/B/X4 string and PWM/encoder concatenation.
+A shared cached-cell update loop erases only each cell's tail; it cannot clear
+header/right labels. Actual touch polling remains between each dynamic cell so
+slow display operations do not blindly renew a held movement command. Back,
+Lower-left/Raise-right hit areas, persistence, diagnostic bypass policy, physical
+switches, current/ADC protection, encoder tracking, USB, IWDG and settings layout
+are unchanged. The prior diagnostic software-height fix remains present.
+
+Fresh69/69 host regression suites PASS. New real-HMI rendering suite verifies
+both themes with distinct role colours, both A/B bits changing, encoder states,
+header/label/value coordinates, redraw isolation, screen fit and controls. Updated
+existing layout assertions reflect the intentional x58->x110 PWM move and separate
+ENC value. Existing slow-LCD, fault/reset, software-overtravel, taper and USB suites
+pass. Actual Arm GNU14.3.1 -Os/LTO build PASS: FLASH63296/63488B,192free;
+RAM25016/32768B,7752free including linker reservation. Compared with prior Motor
+Test fix:188B flash saved, no static RAM increase. Local hmi_main compiler stack
+estimate848B includes inlined code; it is not a measured maximum whole call stack.
+Target fingerprints and candidate checksums reflect this build.
+
+New layout is NOT hardware-validated yet. Prior jog-fault/diagnostic encoder-bypass
+hardware passes remain valid; configured-height bypass still awaits its requested
+retest. Next: pull, Refresh/Clean/Build/flash; check actual A/B bit values/colours,
+ENC state and PWM alignment, header readability during updates, both controls
+outside configured bounds and restored Home protection on Back. Restore correct
+wiring/directions and actual height after fault-injection tests. Rebuild intended
+release HEX from this source; do not reuse an older candidate. No main merge,
+version tag or release publication. Earlier dated sections are delivery history.
+
+## Motor Test software-boundary and indicator fix — 2026-12-07
+
+Implementation d12755cb481c4bef40a0f8351431e42d69300524; the following documentation
+commit records delivery on driver. User hardware report: diagnostic direction and
+no-progress bypass both work. Two defects were then found: software height limits
+still blocked one jog after reversed encoder counts crossed a configured boundary;
+and only EN remained of ENC CHECK OFF at the top, overlapping A/B/X4 status.
+The latter was exactly the input redraw clearing x187..308 on the same top row.
+
+Implemented: Motor Test bypasses the HMI's software-height start rejection and
+controller software bounds/approach deceleration for diagnostic manual jogging.
+Its release/current tapers also ignore those software bounds, so the ordinary50ms
+release is not truncated merely because diagnostic counts crossed Min/Max. The
+physical limit switches, current/clipping, reference health/epoch checks, command/
+foreground/USB leases, reversal guard, emergency and fault latch remain active.
+Normal Home/USB jogs and presets retain configured height bounds. Motor Test Back
+stops drive and disables its nonpersistent mode; configuration/init clear it too.
+The HMI passes an explicit diagnostic flag to its preparation helper rather than
+adding a second global mode that could leak into Home. Dirty-height preparation,
+checkpoint format and existing teaching/timed behaviour are unchanged.
+
+Indicator is now ENC/HEIGHT OFF at x130,y205 beside Back, in Highlights colour.
+It indicates encoder direction/progress and software-height bypass, not disabled
+physical switches/current protection. Its23px text row fits the footer and cannot
+be erased by the top A/B input refresh or count/current/height/status redraws.
+
+68/68 host suites PASS. Extended real-HMI regression reproduces Min74/Max84,
+reversed feedback, a Raise jog below Min and a subsequent Lower jog. Controller
+cases cover both bounds, diagnostic approach-floor behaviour, restored normal
+bounds on exit, and retained other guards. The real timer backend proves a50ms
+release completes despite diagnostic overtravel. Text renderer checks exact footer
+coordinates and screen fit. The actual Arm GNU14.3.1 -Os/LTO build passes:
+FLASH63484/63488B (4free), RAM25016/32768B (7752free). Delta:+92FLASH/no RAM.
+Initial implementation overflowed12B; passing a scoped HMI argument instead of
+storing a duplicate global mode recovered16B without removing protections. The
+wrong-distance threshold now uses its mathematically equivalent32-bit calculation
+(scale is uint32 and the divided result fits); regression thresholds unchanged.
+
+New boundary/indicator fixes are NOT hardware-validated yet. Prior Home jog
+WRONG DIRECTION/NO PROGRESS and Motor Test encoder-bypass passes remain valid;
+do not describe the diagnostic software-height bypass as healthy before retest.
+Next: pull driver, clean/build/flash; verify both jog buttons work below Min/above
+Max with reversed feedback, footer indicator remains intact, physical switches
+still block travel toward the engaged stop, release stops normally, and exiting
+restores Home guards. Keep physical-end clearance and restore correct wiring,
+directions and actual height after testing. Rebuild any intended release HEX from
+this source after testing; only4bytes headroom means toolchain differences can
+make a local build overflow. No main merge, tag or release publication occurred.
+Older dated sections below are delivery history; this section is current.
+
+## Jog fault hardware confirmation — 2026-12-07
+
+Following the e6e42174 implementation (delivery bef5fcb), user confirms that both
+WRONG DIRECTION and NO PROGRESS now take effect on manual jogs. Record both jog
+fault detections as user hardware PASS. This report does not specify separate
+Home/USB input cases, both directions, measured trip timing, a complete reset
+sequence or Motor Test exemption/exit checks; do not infer that whole matrix.
+
+Next bench action: verify Motor Test permits inspecting wrong-sign/missing-count
+feedback, and Back restores the Home jog guards. Restore correct wiring, direction
+settings and actual height reference afterwards. Motor Test exemption/exit remains
+host-tested and hardware-pending. Prior preset wrong-sign/missing-channel hardware
+passes remain valid. No new firmware, build or regression rerun is required for
+this documentation update; runtime remains e6e42174 with68 passing host suites and
+the recorded ARM build (FLASH63392/63488B,96free; RAM25016/32768B). README review,
+maintainer-built HEX and release publication remain separate pending work.
+This result supersedes the earlier blanket statement that jog faults were
+hardware-pending; older dated sections remain delivery history.
+
+## Home/USB jog encoder supervision and documentation review — 2026-12-07
+
+Implementation: `e6e42174eaf8e4b5351c6f722421ef705b83202c`, firmware driver; the
+following documentation commit records delivery. New production behaviour is
+implemented, host-tested and ARM-built, not yet hardware-validated. Main and draft
+PR publication state remain unchanged: README review is required before release.
+
+Encoder-mode manual jogs now share preset wrong-direction and no-progress checks.
+At actual direction preparation, a jog captures the encoder count/epoch and
+progress time. Repeated held/USB renewals do not reset that baseline. Backward
+movement beyond max(floor(scale/1000),4 decoded counts), i.e. approximately0.1cm,
+latches WRONG DIRECTION, stops drive immediately and invalidates height. No new
+best count for1000ms after the configured ramp/setup allowance latches NO PROGRESS.
+A changed encoder epoch/health faults even on an unreferenced jog. Existing Home
+fault/reset UI and USB fault status are reused; healthy3-second reset never resumes
+a command. Proportional run-time budgeting remains preset-only;300ms USB and50ms
+foreground leases, current envelopes/tapers, switch/height bounds, IWDG, sound
+and NVM layout are unchanged.
+
+Diagnostics -> Motor Test enables a stopped-only, nonpersistent bypass of manual
+encoder direction/progress inference and displays ENC CHECK OFF. Back stops drive
+and disables it; configuration/init clear it too. The bypass does not disable
+current/clipping, switches, reference health, leases, reversal or emergency stops,
+and never suppresses preset direction/progress checks. Teaching remains on its
+existing commissioning path; timed estimates cannot prove encoder progress.
+
+New user hardware evidence on the preceding implementation: removing ENCB before
+a preset or during travel causes NO PROGRESS and stops movement; same behaviour
+reported for ENCA. Manual jogs previously continued with either removed. Record
+both preset missing-channel cases as user PASS, alongside the earlier wrong
+encoder/motor configuration preset passes. This does not hardware-validate the
+new jog extension or all wiring faults. Record test results rather than continuing
+to label all encoder fault injection deferred.
+
+Fresh68/68 host suites PASS, including both jog signs, referenced/unreferenced
+operation, best-count and minimum thresholds, ramp allowance, epoch/reset/latch,
+Motor Test exit/config isolation, retained protection, actual Home fault/reset and
+actual USB JOG sign/progress faults. Full Arm GNU14.3.1 -Os/LTO build PASS:
+FLASH63392/63488B,96free; RAM25016/32768B,7752free including heap/stack reservation.
+Delta from prior62932/25008: +460FLASH/+8RAM. Fingerprints match committed source.
+The very small flash margin must be respected for the maintainer's clean CubeIDE
+build. ARM_BUILD_REPORT.json and RELEASE_CANDIDATE.json reflect this image.
+
+Public docs now read as the intended released-main content: remove preparation,
+history/migration/downgrade and candidate bookkeeping from README/release notes.
+Offer a prebuilt HEX and compatible programming tools rather than ST-LINK only.
+The isolated-build script is present and actually exercised for target builds;
+foreign verified HEX files are usable, whereas stale generated object/build trees
+should not be copied over a local build. Architecture defines Home, separates
+software responsibility from hardware, adds display output and height calculation,
+and simplifies USB buffer/testing explanations. Implemented features only; no
+future hardware-gate proposal. SVG PWM/current-envelope examples are illustrative,
+not measured motor trajectories, and regenerate with the documentation-only
+matplotlib script. Firmware has no plotting dependency.
+
+Maintainer requested instructions to build and commit their own HEX on driver.
+firmware/README.md documents that artifact location; no HEX is added to the repo
+by the agent. A locally built candidate exists separately with source/checksums.
+Next: pull/clean/build/flash; repeat wrong encoder/motor direction on Home jogs,
+remove either channel before/during jog, verify fault/reset and no restart, then
+confirm Motor Test allows diagnosis and exiting restores both guards. Restore
+correct wiring/directions and actual height before normal use. Maintainer then
+builds/commits firmware/Desk_controller.hex plus source/checksum records. Review
+the updated README/architecture before any main merge, version tag or publication.
+This section supersedes earlier dated status; older delivery notes are history.
+
+## Direction-mismatch hardware tests — 2026-12-07
+
+User deliberately reversed the encoder direction setting: manual Raise physically
+raised the desk while the displayed height decreased. Starting a preset then
+stopped movement with WRONG DIRECTION and a fault-reset button. User reports
+similar behaviour after deliberately choosing the wrong motor direction setting.
+Record preset mismatch detection for both configuration errors as user hardware
+PASS. Trip latency/distance and subsequent reset/no-restart recovery were not
+measured or separately confirmed in this report. Restore correct directions and
+the actual height reference before normal operation.
+
+This exposes the existing scope boundary: automatic encoder-based target travel
+checks wrong-way displacement; manual jogs do not use that same mismatch guard
+and can continue with an inconsistent direction/height indication. User expects
+a warning for a manual mismatch, which could indicate configuration or hardware
+trouble. Added to the firmware backlog; warn-only versus stop-and-latch policy,
+threshold and commissioning/calibration applicability need a separate decision.
+No new manual warning/protection or firmware change is implemented here.
+
+Missing-pulse/encoder-disconnection hardware injection remains deferred. Do not
+treat wrong-direction passes as validation of encoder-loss detection, every
+manual protection path or the entire fault matrix. This documentation-only update
+retains runtime88d8eb76, the66-suite/ARM build evidence and unchanged GUI runtime.
+No tests/build rerun, merge, tag or release publication for these observations.
+This dated result supersedes earlier statements that wrong-direction hardware
+testing was deferred; older dated sections remain delivery history.
+
+## Release preparation — README review pending (2026-12-06)
+
+Prepared on driver from535d4dbbb1a49d5f3a6c78d636a221ad2e48de30. Runtime source
+remains88d8eb763006fa97a0fd675f3b7965b5f457e15f; only release documentation changes.
+Main remains181d4f403fd71975c9cec7376b1fce059a8546e3, a direct ancestor (no divergent
+main commits at preflight). No merge, version tag or published release is authorized
+by this preparation. User specifically requests README review before publication.
+
+FIRMWARE_ARCHITECTURE.md adds a current-source high-level guide with GitHub Mermaid
+diagrams and source links; README links it. It describes foreground/interrupt
+boundaries, timing/ownership, motion and stop policy, position/timed calibration,
+ADC tagging, flash dirty markers/journal limits, USB sessions and IWDG.
+README now describes operation, first setup, build/flash, USB Home semantics,
+settings and current boundaries. RELEASE_NOTES.md is an unversioned first-release
+summary; RELEASE_CANDIDATE.json records source provenance,66 suite names and
+checksums for the freshly built ELF/HEX/BIN/map. ARM_BUILD_REPORT.json is unchanged
+because a full build rerun matches its compiler, memory figures and fingerprints.
+
+Fresh validation:66/66 firmware host suites PASS; actual Arm GNU14.3.1 -Os with
+single-partition LTO PASS, FLASH62932/63488B (556free), RAM25008/32768B (7760free,
+including heap/stack reservation). Host tests took26.92s; no CI or hardware run by
+the agent. Earlier user hardware evidence is preserved in RELEASE_VALIDATION.md.
+GUI runtime3b19f732 is unchanged (compatible checkouta6561e0d); prior16-test result
+is historical, not rerun for firmware-only release preparation.
+
+Timed mode remains under development; encoder-loss/wrong-direction hardware tests
+are user-deferred with protections retained. Single-page flash rollover remains
+non-atomic. Setup-specific40/50% audio PSU trips remain bench history, not release
+limitations. Hardware-only end-switch gating is a future design discussion, not
+part of this board/firmware or an implemented safety claim.
+
+Next: user reviews README; revise as requested, then merge only on instruction.
+Choose a release version and verify the final main revision before tagging and
+publishing matching assets. Do not silently promote unrun matrix rows to PASS.
+Earlier dated sections below are delivery history; this section supersedes their
+pending-release/build status where it differs.
+
+## Latest bench results — 2026-12-06
+
+User reports the following on the current delivered firmware (implementation
+`88d8eb76`) and GUI; no new executable was produced for this documentation update.
+
+| Check | Hardware observation |
+| --- | --- |
+| Maximum run time | Reducing the configured maximum causes a run-time fault. Fault occurrence is confirmed; this report does not measure the proportional budget or repeat its reset/restart checks. |
+| Interrupted power | Reconnecting power does not resume movement; CHECK HEIGHT appears. The warning is expected after an interrupted move because position may be stale. Exact mode-specific reference/consent recovery was not separately reported. |
+| Screensaver colour | Screensaver uses the intended Values colour. |
+| GUI and screensaver | GUI interrupts/wakes the active screensaver. Closing the GUI and measuring the subsequent saver timeout was not separately reported. |
+
+Previously reported current-envelope and taper checks remain hardware-passed.
+Encoder-loss/wrong-direction hardware tests remain explicitly deferred before
+the first release; their protections stay enabled. Timed mode remains under
+development. These results do not establish a complete fault matrix.
+Sound/PSU observations below are specific bench history, not release limitations.
+
+Next work is release preparation: identify exact firmware/GUI revisions, retain
+build/test and memory records, document known limitations and provide programming/
+installation instructions. No version tag or published release is created here.
+Source and protections are unchanged. Existing66-suite firmware/ARM and16-test
+GUI results are carried forward; no tests/build were rerun for these notes.
+
+## Sound duty / PSU shutdown bench findings — 2026-12-06
+
+Following ab2ea49 (implementation88d8eb76), user tested50% sound duty with the
+Lower-at-minimum Invalid melody. First interruption required a physical Home
+fault reset. A retry interrupted the sound and left Raise/Lower apparently
+inoperative without a Home fault/reset indication. Diagnostics showed:
+"No motor fault", retained "Last: SND INVALID N2", elapsed9ms,
+"I/LIM: ADC CLIP /4.00 A". This is a retained snapshot, not proof of a currently
+latched motor fault or a numeric current measurement during clipping.
+
+User then identified a PSU shutdown and confirms resetting the PSU restores
+functionality. No firmware fault-reset/display defect is established by this
+incident: loss of motor supply explains no movement while MCU/UI stay alive.
+The cause of the supply protection (inrush, shutdown transient, regeneration,
+other) was not measured; do not assign one without evidence. The prior ordinary
+overcurrent taper mitigation does not establish all audio/PSU combinations work.
+
+Hardware results:20% previously reported working with reboot persistence;
+30% subsequently completed five repetitions;50% caused a PSU shutdown in the
+reported trial. The user subsequently reports that40% can also trip the PSU. Record30% as a five-repetition bench PASS for the user's tested
+setup/melody, not universal/load/PSU validation or proof that all duties below50
+will succeed. Other melodies/conditions were not specified for those repetitions.
+These PSU trips are specific to the user's motor/driver/supply combination.
+Per user decision, retain them as engineering bench history, not a general
+firmware defect, release limitation or release blocker. The configurable1..50%
+range and default4% remain unchanged. No additional immediate test requested.
+
+No source/protection/limit/default/NVM/GUI change is made here. Keep ADC clipping
+and sound current protection enabled; do not bypass them or add movement retries.
+If this compatibility issue is pursued later, capture supply/waveform/current
+and termination timing before proposing an audio taper, parameter limit or
+supply-fault UI. No such feature is implemented/approved by recording this report.
+Firmware runtime88d8eb76,66-suite/ARM build and GUI runtime/test evidence unchanged;
+this is a docs-only hardware observation update, with no rebuild/test rerun.
+
+## UI / Sounds submenu and50% duty — 2026-12-06
+
+Firmware implementation `88d8eb763006fa97a0fd675f3b7965b5f457e15f` on driver; a following documentation
+commit records delivery. GUI runtime unchanged; no GUI update is needed.
+
+Hardware report following the previous ee9e260 delivery: user confirms sounds
+work at20%, duty persists after reboot, and the sound-current maximum is8A.
+Record audibility at20%, saved-duty persistence and8-A setting availability as
+user hardware PASS. This is not a measured8-A trip-threshold validation or a
+confirmation of the screensaver Values colour; do not infer those results.
+
+Implemented now: UI -> SOUNDS opens one four-position tile page:
+ON/OFF top-left, MAX CURRENT top-right, DUTY bottom-left; bottom-right unused.
+ON/OFF toggles the existing draft mute flag. Max current retains0.1..8.0 A
+in0.1-A steps; Duty is now1..50% in1% steps. Both retain existing numeric
+editors and global draft Back/Cancel/Save behavior. Current Envelope now has
+only Lower/ Raise envelopes, with former sound tile locations non-actionable.
+Existing saved duty/current are not reset: a saved20%/8-A configuration remains
+20%/8A. Defaults remain4%/3A. Settings version22/layout/record size, calibration,
+height, timed profile and USB FIELD IDs remain unchanged. FIELD24 is still duty
+in percent, now accepting/readable up to50. No settings writes added over USB.
+
+Bipolar waveform, frequencies/durations,30-ms note gaps, once-only notifications,
+ADC acquisition-start classification, current/clip/limit/latched-fault gates,
+TIM2 ownership, IWDG and command leases are unchanged. The dead fault melody
+remains removed; old wire event1 remains reserved.
+
+Validation:66/66 firmware host suites pass. Extended real-HMI tests exercise
+submenu navigation, mute/save/cancel and removed/unused tile hits; parser/NVM
+checks cover1..50, rejection of0/51/extra digits, exact old v22 saved20%/8A
+preservation and50% save/reload. Scheduler tests play all three motifs at1/4/20/50;
+actual PWM2 backend tests include50% cycle completion/restore/safety aborts;
+current/clipping shutdown tests also run with maximum duty50. No physical board
+or Qt GUI was exercised by the agent. GUI code is unchanged; prior16-test result
+is carried forward, not claimed as a new run.
+
+Actual Arm GNU14.3.1 -Os/single-partition LTO: FLASH62932/63488B,556B free;
+RAM25008/32768B,7760B free (text62428,data504,bss24504). Delta:+24FLASH/no RAM
+versus previous delivery. ARM_BUILD_REPORT.json fingerprints match built sources.
+GCC13/CI not run. New menu and duty above20% are hardware-pending.
+
+Next: pull driver, Refresh/Clean/Build/flash. Check UI -> Sounds contains the three
+options, old motion-envelope sound tiles are absent, saved duty/current survive,
+ON/OFF/Save/Cancel work and edited duty survives reboot. Start at the already
+working20% before incrementally trying higher duty if desired. No recalibration
+or GUI update is required by this change.
+
+## Screensaver Values / shared sound settings delivery — 2026-12-06
+
+Firmware implementation: `e4347a01e07ed3848a70790cacfcae3ce7258ae8` on driver. The following
+documentation commit records this delivery; use git log -1 for the delivery tip.
+Implemented/offline-tested/actual ARM-linked; new settings and colour behavior
+await user hardware validation. Earlier GUI/IWDG bench passes are retained below.
+
+- All four screensavers now use value_colour_index rather than colour_index
+  (Boxes). Black still falls back to white on the black saver background. Dimmed
+  tails, themes, timing, wake contact consumption and USB wake policy are unchanged.
+- Motion control -> Current envelope is four tiles: Lower envelope, Raise envelope,
+  Sound limit, Sound duty. Sound limit is0.1..8.0 A in0.1-A steps, independent of
+  motion envelopes. Existing saved limits and the3.0-A default are preserved.
+- Sound duty is one shared1..20% setting, in1% steps, default4%, as selected by
+  the user. It applies to Invalid, Saved and Target, including their every note.
+  UI -> Sounds remains the persistent ON/OFF toggle. Save/Cancel and input limits
+  use the existing numeric editor. Duty/current changes do not invalidate timed
+  calibration. Upgrade default4% makes Saved/Target quieter than their old10%.
+- Fault melody frequencies/durations and the dead request are removed: trip()
+  latched the fault before Notify, and every latched fault prohibits excitation.
+  Fault handling, current/clip/physical-switch/encoder/ownership gates stay intact.
+  USB event IDs stay Invalid0, Saved2, Target3; former Fault1 is reserved/rejected.
+  Bipolar PWM2 generation and complete-cycle note termination are unchanged.
+- Settings v22 reuses reserved byte43 for sound_duty_pct. v1..21 migrate to4%;
+  v21 sound limit and all existing calibration/settings/reference data are kept.
+  DeviceSettings104B, records168B, CRC offset152, commit160 and11 slots unchanged.
+  Single-page rollover limitation is unchanged. Older firmware cannot read v22
+  records reliably; preserve the current checkout when upgrading.
+- DT v1 retains every previous FIELD/opcode/reply ID and timing. Appends read-only
+  FIELD24 for shared duty (percent), making25 numeric fields; no GUI/protocol write
+  command added. Existing Home GUI remains compatible without updating its code.
+
+Validation:66/66 firmware host suites pass;16/16 GUI unit tests pass. New sound
+settings suite independently constructs v20/v21 records and verifies whole-record
+migration, calibration/height/timed preservation, invalid v22 fallback and ranges.
+Extended tests cover real menu save/cancel, all three motifs at1/4/20%,8-A audio
+cutoff and clipping, unchanged safety/ownership/ADC tags, reserved event rejection,
+USB FIELD24, PWM2 boundaries/duty at1/4/10/20%, and Values/black fallback across
+all savers/both themes. These are host tests, not new electrical hardware results.
+
+Actual Arm GNU14.3.1 -Os/single-partition LTO build: FLASH62908/63488B,
+580B free; RAM25008/32768B,7760B free. text62404,data504,bss24504.
+Delta from prior62848/25008:+60FLASH, no RAM increase. Source fingerprints in
+ARM_BUILD_REPORT.json match built C/assembly bytes. GCC13 not rebuilt. No CI or
+board programming by the agent. No new dependency or GUI runtime change.
+
+Hardware status updates: user explicitly reports the current envelope tested
+and validated and taper timings fine; record those as user hardware PASS without
+inventing electrical captures. Encoder-loss/wrong-direction hardware testing is
+user-deferred before first release; protections and offline tests remain enabled.
+New sound duty choices (especially above the accepted baseline) and screensaver
+mapping are not claimed hardware-tested. Prior validated waveform findings remain
+historical engineering evidence in SOUND_INTEGRATION.md.
+
+Next user steps: pull firmware driver, Refresh/Clean/Build/flash in CubeIDE;
+leave old build/debug stash unapplied. Check calibration/height/settings retained,
+Sound limit up to8A, Sound duty default4 and editable/persistent1..20%, existing
+Sounds toggle, then play Invalid/Saved/Target and verify saver follows Values.
+Start with4%; changing the selectable ceiling does not automatically raise it.
+No additional encoder-fault injection requested before first release.
+
+## Reconnect hardware PASS / next firmware UI request — 2026-12-06
+
+User confirms the updated GUI behavior: movement stops on unplug; status and
+controls return automatically after reconnect; movement stays stopped until a
+fresh command. Record user-reported hardware PASS for that reconnect scenario
+following GUI main513b15f (implementation3b19f732). Exact reconnect/stop latency
+was not measured. Missing-keepalive-only expiry and suspend remain separate tests.
+User additionally confirms GUI close stops movement and reopening does not restart
+it: user-reported U3 close/reopen hardware PASS. No stop latency was measured. Existing16 offline GUI tests are unchanged, not rerun.
+
+New request is queued for the next firmware build: screensaver drawing should
+use the configured Values colour, rather than the Boxes colour the user believes
+it currently uses. Firmware backlog UI-39 is authoritative. Verify current
+mapping when implementing; do not change firmware in this docs-only delivery.
+Keep screensaver selection, timing, wake behavior and theme handling intact.
+
+User confirms physical touch stops the GUI-launched preset, including a held
+physical Raise/Lower contact: motion stays stopped throughout that contact.
+Releasing and pressing again permits local movement. Record U5 touch stop,
+contact consumption and fresh-press local takeover as user-reported hardware
+PASS; no stop latency measured. This does not establish all USB/protection cases.
+User confirms the requested board-menu availability test: GUI movement controls
+become unavailable in the board menu and return after exiting to Home. Record
+U6 menu gating/restoration as user-reported hardware PASS. Exact pages were not
+specified; diagnostic motor-test and watchdog-recovery acquisition gates remain
+separate pending checks. No calibration change was requested.
+User confirms preset movement continues while the GUI is minimised: U3
+minimised-preset hardware PASS. The held-mouse manual-jog minimise test cannot
+be performed with the user's normal mouse interaction, so it is not exercised,
+not failed and not claimed passed. Manual release/focus-loss hardware PASS and
+offline hide-event stop coverage remain separate evidence; no further awkward
+minimise test is required now.
+
+User confirms a GUI-launched preset arrival plays its melody once: Target
+notification/cleanup hardware PASS. User also confirms pressing GUI Lower at
+minimum height plays a sound: prohibited-action audibility hardware PASS.
+The latter brief report does not separately establish exact repeat count,
+sound-OFF behavior, Raise at Max or explicit Stop during the melody.
+No current-limit, duty, notification or other runtime changes are made.
+
+User confirms movement stops when a limit switch is reached and movement away
+is allowed: user-reported hardware PASS for basic P1 stop/retreat behavior.
+Exact switch/direction coverage and stop timing were not specified. This does
+not establish the full switch matrix (mapping/polarity, preset/calibration,
+contact bounce and held-command latch behavior).
+
+User confirms the held-command switch-release test: motor stays stopped until
+the movement button is released and pressed again. Record P1 held-command latch
+behavior as user-reported hardware PASS. No switch-release timing/bounce waveform
+was measured; do not claim the full polarity/mapping/preset/calibration matrix.
+
+User confirms GUI fault-reset behavior: release before3seconds leaves the
+fault latched; full3-second hold clears a healthy fault without movement
+restarting. Record GUI reset hold/cancellation/no-restart as user-reported
+hardware PASS. Fault type and unhealthy-sensor refusal cases were not supplied;
+do not claim the entire reset matrix. Local reset's earlier report remains
+separate.
+
+User confirms saved height returns without movement after the requested clean
+stopped power cycle: clean stopped-height persistence user-reported hardware
+PASS. This does not test dirty interrupted-movement recovery, journal rollover
+interruption, or watchdog-specific clean checkpoint acknowledgement (W6).
+
+GUI keepalive-loss test: requested SIGSTOP during a preset while retaining
+USB/board power, then SIGCONT after1second. User confirms desk stops while GUI
+execution/keepalives pause, stays stopped after SIGCONT, status/controls recover
+and a fresh command works. Record user-reported hardware PASS for keepalive-loss
+stop, stale-session no-resume, GUI recovery and fresh-command operation.
+Exact stop latency and300ms lease/50ms taper timings were not measured; host
+suspend remains separate. No automatic movement retry is introduced.
+
+The principal GUI control/recovery checks in this bench sequence now pass for
+the reported cases. No additional immediate test is requested. Broader pending
+release items retain their individual status in firmware RELEASE_VALIDATION.md;
+this is not a blanket full-release or fault-matrix validation. Next firmware
+delivery must include queued UI-39 (screensaver uses Values colour). FW-23/24
+sound ceiling8A and adjustable duty remain backlog-only.
+No firmware or GUI runtime change, build or test-suite rerun is made here.
+Docs-only update; no code/build/test rerun for this record.
+Firmware runtime remains e029c325; no reflash, code change or new build here.
+
+## USB unplug validation and GUI reconnect fix — 2026-12-06
+
+Hardware report on the preceding GUI: unplugging USB during a GUI-launched
+preset stops travel; reconnecting does not resume the old move. The GUI remains
+unusable until closed/reopened; user confirms reopening restores status/control.
+Record the cable-loss stop/no-resume part of U4 as user PASS. Stop latency and
+separate missing-keepalive/suspend cases were not measured/tested by this report.
+
+Root cause: Worker.run exits after a transport exception. Its previous idle
+STATUS timeout path made only one reopen attempt; an absent device or a transport
+failure during motion ended the worker permanently. Reconnecting the cable could
+not restart a finished QThread. Firmware stop/lease behavior needs no change.
+
+GUI implementation: 3b19f732e16f038b3a02916faec858197a263cd8 on main.
+After a transport failure, clear live display, pending/held inputs and active
+session; attempt STOP on the old transport when an active mode is known, then
+close it/DTR. Continue connection attempts every500ms. Rediscover automatic
+by-id paths each attempt, refuse ambiguous discovery, or honor explicit --port.
+A successful new connection uses a new Controller and STATUS only. Fresh valid
+telemetry re-enables appropriate controls; only a fresh user action may ACQUIRE
+and start movement. Never replay JOG/PRESET/RESET, old keepalives or pending input.
+Close/shutdown also exits while the device is absent. Existing75ms request limit,
+95ms polling/10ms spacing, focus/release rules, sounds and firmware300ms lease
+are unchanged. Settings/calibration/watchdog-recovery pages still gate controls.
+
+Offline validation:16/16 GUI unittest tests pass. Five new tests execute the
+actual extracted Worker methods with real Python threads and substituted signals/
+transports: unplug/absent/ambiguous/new-path recovery; lost JOG acknowledgement
+with no replay and a fresh press using a new token; startup absence/failed STATUS;
+idle STATUS timeout recovery; prompt shutdown while absent. The lost-JOG
+reconnect regression fails against the previous Worker and passes with this fix.
+Existing PTY tests still exercise the real Linux serial backend/deadlines with
+DTR ioctls substituted; these are not physical USB or Qt event-loop validation.
+New auto-reconnect behavior is implemented/offline-tested; subsequent user
+hardware PASS for automatic status/control recovery and no resumed movement is
+recorded in the newer section above. Other reconnect edge cases remain pending. No new dependency. Firmware runtime e029c325 and prior ARM/host build
+results are unchanged; no firmware build/regression run is claimed for this GUI
+change. No protections, NVM, watchdogs or motion retries changed.
+
+Next: close GUI, pull GUI main and reopen once to load the fix. Leave it open,
+repeat a short preset/unplug/replug test. Expect automatic status recovery with
+no resumed travel; a fresh command should work. Also check idle unplug/replug
+and closing the window while disconnected. No firmware reflash required.
+
+## GUI motion hardware checks — 2026-12-06
+
+User confirms the following on physical hardware with updated IWDG firmware:
+- Manual Raise/Lower stops on button release.
+- Manual movement stops when the GUI loses window focus.
+- M1-M3 preset travel continues when the GUI loses window focus.
+- The GUI Stop button works.
+
+Record user-reported hardware PASS for these specific U2/U3 cases. Separate
+minimise, GUI-close, arrival/prohibited melody, cable loss, keepalive expiry and
+reconnect/no-resume cases are not established by this report. Exact running GUI
+commit was not supplied; no GUI code changed during this test sequence. Firmware
+runtime remains e029c325 (user updated local checkout to0f5909e and rebuilt).
+
+Next requested bench check: short GUI preset, unplug USB only while retaining
+board/motor power, verify stop and no old movement resumption after reconnect.
+Keep local touchscreen available for stop. The subsequent U4 cable-loss test
+passed for stopping/no resumption; see the newer reconnect section above.
+
+Firmware watchdog evidence, recorded in its RELEASE_VALIDATION.md: user confirmed
+halt/reset and recovery notice with freeze0/PR3/RLR1999, Home/menu recovery,
+normal menu/screensaver responsiveness without unwanted resets, low PWM/INA/INB/
+SEL0 through reset/startup, then normal powered UI/movement. This does not cover
+exact expiry timing, separate foreground/IRQ injected stalls or watchdog reset
+during powered travel. Earlier purported edc9af4 normal-use evidence was actually
+old localcf2c86e; it was superseded by the subsequent updated-firmware tests.
+Docs-only update; no code/assets/settings change, new build or test suite run.
+
+## Hardware watchdog halt/reset observed — 2026-12-06
+
+After pulling to local0f5909e (containing production source e029c325), rebuilding
+and restarting the debugger, user reports the watchdog message now appears on
+the physical display during the instructed halt/resume test. Screenshot shows
+freeze-bit expression0, IWDG_PR3 and IWDG_RLR1999; source locations now match
+main.c109 and ui_delay at hmi.c94. User had explicitly disabled debugger watchdog
+suspension and restarted the session. This supersedes the failed attempts with
+old localcf2c86e, which contained no Watchdog_Init call.
+
+Hardware evidence: core-halt watchdog expiry/restart and reset-cause notice are
+user-confirmed. The nominal2s timeout has not been measured. Motor power was
+instructed disconnected. In the subsequent requested scope check, user confirms
+PWM(PA15), INA(PB5), INB(PB4) and SEL0(PA1) remain low through watchdog reset/startup.
+No captured waveforms, bandwidth or exact timing were supplied. Motor-powered
+recovery and interrupted-motion behavior have not yet been tested. User subsequently confirms Home and menus respond after the recovery step.
+USB acquisition refusal and no stale command resumption have offline coverage
+but remain separate pending bench checks. W1 is passed for reset/notice only, not the full
+motor/USB safety matrix. Foreground-only and IRQ-only injected stalls remain
+offline-tested, hardware-pending.
+
+Recovery follow-up: user confirms Home and menu respond after recovery, then
+confirms the requested normal-use/screensaver check stays responsive with no
+unexpected watchdog notice. This is a user-reported normal-use PASS on the
+updated IWDG firmware, superseding the old-checkout observation for that scope.
+Exact elapsed time, long calibration waits, flash rollover and maximum
+non-cooperative interval were not measured/reported; those W4 portions remain
+pending. Pin OFF levels now have the user-reported scope check above.
+After the requested exit-debug/normal-power-cycle and short manual/preset checks,
+user reports "UI and movements behave normally." Record this as a basic
+powered-operation PASS on the updated IWDG firmware; no detailed timing or
+broader fault matrix is implied. Watchdog reset during powered movement remains
+untested and was not requested.
+
+Next user checks use the desktop GUI: manual release and loss of window focus
+must stop a jog; preset travel must continue on loss of focus. Use short moves
+within clear travel. User has now reported these U2/U3 cases passing; see the GUI motion hardware checks section above.
+Current runtime source/build is unchanged by this docs-only result update;
+previous65 host suites and ARM build remain the offline evidence, not rerun.
+
+## Confirmed stale local checkout — 2026-12-06
+
+User terminal output identifies local driver HEAD as cf2c86e ("Record working
+USB controls and screensaver wake fix validation"), predating the IWDG source
+implementation e029c325. git grep Watchdog_Init -- Core/Src/main.c produces no
+match. This confirms the tested local source was not the watchdog implementation;
+it explains the absent initialization and invalidates attribution of the earlier
+normal-operation report to edc9af4. No watchdog firmware defect is established.
+PR0/RLR4095 and no reset are consistent with this old build. Running-binary
+identity should still be verified after pulling/rebuilding/flashing.
+
+Local changes listed are build outputs/generated Debug makefiles, language
+settings and the debug launch configuration, with untracked build artifacts.
+User was instructed to terminate debugging, preserve these using a path-scoped
+git stash push -u for Debug, .settings/language.settings.xml and
+"Desk_controller Debug.launch", then git pull --ff-only. Keep that stash
+unapplied during validation to avoid restoring obsolete build metadata.
+Verify main.c now calls Watchdog_Init, refresh the CubeIDE project, Clean/Build,
+flash the new ELF, run to Home, verify PR3/RLR1999 and repeat the halt test with
+motor power disconnected. Recheck active watchdog-suspension setting after the
+launch configuration changes; Disable is appropriate for this halt test.
+
+W1 and watchdog-enabled normal-operation validation remain pending. The prior
+responsive/no-reboot observation remains valid only for the old local firmware.
+Docs-only update; no production source change or new build/test run.
+
+## Live watchdog register evidence / build identity — 2026-12-06
+
+User confirms watchdog suspension was set to Disable and the debug session
+restarted. Paused screenshot shows freeze-bit expression=0, IWDG_PR=0 and
+IWDG_RLR=4095 (expressions truncated visually; interpretation assumes they are
+the three expressions supplied). Expected initialized values are0,3,1999.
+Home resumes normally, no watchdog recovery notice. Running Expressions showing
+"Target not available" are debugger read availability, not evidence of an MCU fault.
+
+These observations indicate the expected watchdog configuration was not present
+at the paused Home path; they do not demonstrate a working watchdog or establish
+why initialization was absent. An older/different executable is strongly
+suspected: screenshot maps hmi_main call to main.c107 and ui_delay/HAL_Delay to
+hmi.c92; current committed source has hmi_main call at109 and cooperative delay
+at94 with Watchdog_Service at93/94. Optimized debug line attribution alone is not
+proof, but the register readings corroborate the mismatch.
+The current main includes Watchdog_Init at83 before SystemClock_Config; tracked
+.cproject has no explicit source exclusion / WATCHDOG_DEBUG_FREEZE occurrence.
+
+Next: verify local branch, git log, main.c Watchdog_Init call, watchdog.c presence
+and CubeIDE project location; terminate debugging, refresh project, Clean/Build
+and flash that freshly linked ELF. Recheck PR/RLR before repeating halt expiry.
+Do not replace source or discard local edits merely to fix a stale binary.
+
+Correction to earlier evidence: normal responsiveness/no reboot remains a
+user-reported observation, but edc9af4 running-binary identity and watchdog-enabled
+normal-operation validation are unconfirmed pending rebuild/register verification.
+W1 and watchdog-specific W4 remain pending; no hardware expiry pass.
+Docs-only update, no production source/protection/build change or tests run.
+
+## Watchdog pause/resume follow-up — 2026-12-06
+
+User reports Home responds normally after leaving the core paused and resuming;
+no WATCHDOG RESET / CHECK BEFORE MOVING message appears. W1 is still unvalidated:
+the previous possibility of a reset caught before UI execution has no supporting
+observation after resume. Do not diagnose a firmware failure or a debugger freeze
+as confirmed without live register evidence.
+
+Next, motor power disconnected, check the active CubeIDE debugger watchdog setting.
+After running to responsive Home and suspending, read DBGMCU_APB1FZR1 bit12
+(address0xE0042008, mask0x1000), IWDG_PR (0x40003004, expected3) and IWDG_RLR
+(0x40003008, expected1999). Addresses/fields verified against the repository's ST
+stm32g431xx.h CMSIS header. A set freeze bit explains paused watchdog operation;
+the programmed PR/RLR support initialization but alone do not prove the counter
+is running. If the bit is clear, continue investigating live startup/build,
+reset flags and debugger behavior before changing production watchdog code.
+The tracked launch setting is not proof of the user's active debugger settings.
+
+Docs-only report; normal-operation no-nuisance-reset pass remains valid.
+No new firmware build, runtime change or hardware-expiry pass is claimed.
+
+## Watchdog halt check inconclusive — 2026-12-06
+
+After the normal-operation pass on flashed edc9af4, the user reports that
+nothing visibly happens after clicking Suspend in CubeIDE. This is an
+inconclusive W1 attempt, not a verified watchdog expiry and not proof of an
+IWDG failure. Pause duration, actual core location/reset catch and live freeze
+register state have not yet been established. A halted display cannot itself
+show whether the debugger caught a reset before recovery UI execution.
+
+Source inspection: Watchdog_Init explicitly unfreezes IWDG unless the bench-only
+WATCHDOG_DEBUG_FREEZE flag is defined. The tracked Desk_controller Debug.launch
+has stlink.watchdog_config="none" and stop-at-main enabled. These tracked settings
+do not establish the user's active launch configuration or live register state.
+
+Next check, motor power disconnected: Resume and confirm Home responds, Suspend
+for at least five seconds after startup, then Resume again and report whether
+WATCHDOG RESET / CHECK BEFORE MOVING appears. If absent, inspect the live IWDG
+configuration and DBGMCU freeze state before changing runtime code or claiming
+the watchdog is validated. Normal-operation pass remains separate.
+Documentation-only update; firmware, protection settings and build are unchanged.
+
+## Reported normal-operation check / sound backlog — 2026-12-06
+
+User confirms firmware **edc9af4** is flashed and running, with responsive
+operation throughout and no reboot or WATCHDOG RESET notice during the requested
+normal-operation exercise. Record this as a **user-reported hardware pass for
+normal operation without nuisance watchdog resets**. It does not validate forced
+watchdog expiry, reset/pin timing, flash rollover or the remaining protection/USB
+fault matrix. Those checks remain pending in RELEASE_VALIDATION.md. Runtime
+firmware remains e029c325fb0689816d43ddec0a6dbe0e231c9b6a.
+
+Two new requests are backlog-only:
+- FW-23: increase the selectable sound-current ceiling maximum from3A to8A,
+  matching the motor's configurable maximum. Keep the sound ceiling independent;
+  no limit/default/protection changes are made now.
+- FW-24: user-adjustable sound loudness through PWM duty cycle. Range/step,
+  global versus per-event controls and menu placement remain to be agreed.
+  Existing accepted4% Invalid/Fault and10% Saved/Target parameters remain current;
+  new duty choices will need hardware validation.
+
+No firmware or GUI code, assets, NVM format, limits or duty cycles changed in
+this documentation delivery. No new build/regression run was needed. Next:
+deliberate IWDG reset with motor power disconnected, then record W1 separately;
+motor-protection and USB/GUI bench checks follow the prepared checklist.
+
+## IWDG and first-release validation — 2026-12-06
+
+Firmware implementation `e029c325fb0689816d43ddec0a6dbe0e231c9b6a`; GUI timed-development label
+`75af42cd6c596bf8727e67c3f05e52f3117e5d7e`. Following documentation commits record this delivery.
+**Implemented /65 firmware offline suites and11 GUI tests pass / actual ARM14
+build passes. IWDG reset/pin timing and the new labels are NOT hardware-validated.**
+Firmware driver advances; main remains historical. No board was programmed by
+the agent. The separate hardware-validation tests require user bench observations.
+
+### Implemented and accepted decisions
+
+- New independent hardware watchdog starts in main USER CODE after HAL_Init and
+  before clock/peripheral waits, after preloading motor PWM/SEL0/INA/INB OFF and
+  making them outputs. Software-started CMSIS/LL implementation, no additional
+  HAL module or generated initializer. Existing IOC mapping/LSI nominal value
+  unchanged. Preserve watchdog.c and USER CODE hooks on regeneration.
+- Prescaler32/reload1999/window disabled: nominal2s, about1.882–2.170s using the
+  datasheet LSI range. Starting before the register-update wait also covers an
+  initialization hang; that pre-configuration deadline can differ. Default Debug
+  builds keep IWDG running during core halt. WATCHDOG_DEBUG_FREEZE is opt-in bench
+  only. No ISR ever refreshes IWDG.
+- Completed motor+encoder SysTick progress is counted. The foreground ui_delay
+  reloads only after observing new completed safety progress. Either foreground
+  stall OR missing safety ticks causes expiry. Menus/calibration/saver user waits
+  continue normal cooperative servicing. The50ms motor and300ms USB leases and
+  every motion/current/switch/audio/reference guard are unchanged.
+- RCC IWDG reset cause is captured before clearing flags and retained for the boot.
+  WATCHDOG RESET / CHECK BEFORE MOVING requires local acknowledgement before Home
+  and USB acquisition. Reset never resumes an old motor/sound/USB command. Clean
+  checkpoint restore and dirty-position handling remain unchanged; timed stale
+  estimate still requires its existing explicit consent.
+- User accepts height re-reference/recalibration after power loss during movement.
+  No NVM layout/page change. This is not a claim of atomic single-page rollover:
+  interruption of its erase can also lose settings/calibration. That limitation
+  remains documented; no unrequested two-page redesign was made.
+- Timed mode is low priority/under development for the first release: MODE shows
+  TIMED (DEV), GUI shows Timed / estimated (under development). Existing guided
+  profile calibration/lockout/protections stay. Future user-approved automatic
+  traversal to physical Min/Max switches is FW-22 backlog, not implemented. It
+  must not happen autonomously after power-up/fault/watchdog reset.
+- Priorities4 (motor protections) and6 (USB/GUI) are accepted for bench validation.
+  RELEASE_VALIDATION.md contains W/P/U IDs, expected observations and pending
+  result fields. Basic historical successes are distinguished from untested
+  combinations. Priority3 means bounded SPI/ADC/clock waits; that separate audit
+  remains planned. IWDG provides recovery but does not replace those checks.
+
+### Evidence and resource limits
+
+New actual-module register/timer-model tests cover early OFF order, watchdog keys,
+reset cause, clock-range timing, no ISR feed, both progress-stall modes, bounded
+pauses and a stuck startup-update wait. Actual HMI/NVM/controller test covers long
+local acknowledgement waits with foreground service, STATUS but refused ACQUIRE,
+clean checkpoint restore and dirty/unreferenced position with no motion or extra
+NVM writes. Existing65-suite motor/USB/touch/saver/calibration/audio tests all pass.
+GUI11/11 tests pass; its actual render-method test includes the development label.
+These models are not physical IWDG, GPIO reset or USB latency measurements.
+
+Actual upstream ARM GNU14.3.1, -Os/single-partition LTO: FLASH62848/63488B,
+**640B free**; linker RAM25008/32768B,7760B free. text62344/data504/bss24504.
+Versus previous ARM image: +316 FLASH/+8 RAM. ARM_BUILD_REPORT.json fingerprints
+all built C/assembly sources. Reserved2KB calibration region unchanged; GCC13 was
+not rebuilt. Margin is still compiler-sensitive; no modes/protections were removed.
+
+Read [WATCHDOG.md](WATCHDOG.md) and [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md).
+Next: pull driver in SW_repo, Clean/Build/flash and run normally; first check OFF
+pins/reset with motor power disconnected, then ordinary menus/calibration/saver
+waits without nuisance reset. Report those observations before controlled motion/
+fault/USB tests. Pull GUI main for its timed-development label. Normal Debug core
+halt now allows watchdog expiry; no blind main/ISR refresh or motor retry should
+be added to make a failing test pass. Older dated sections below are history.
+
+## GUI notification cancellation fix — 2026-12-04
+
+GUI implementation `ea719bcd5378b8ee0c2fe829c6abd49e928f3631`; firmware regression source
+`640b08c023346b5b0c11a0ad41e6044c15590afa`. Firmware runtime remains e9057a15849e2a8d623f946015695bceb4751ff4.
+The following documentation commits record this delivery. **Implemented/offline-
+tested; new GUI notification behavior not yet hardware-validated.**
+
+User reports no target melody after GUI M1 arrival, and no Invalid melody when
+GUI Lower is pressed at Min. Traced both to automatic GUI STOP: Controller.tick
+sent it as soon as motor state became Stopped; Controller.start sent it immediately
+after RANGE/NOT_READY rejection. Firmware Motor_UserStop deliberately cancels
+queued/active sounds. The250ms audio guard explains why nothing was heard.
+Firmware already sets reply flag bit7 for pending OR active sound, before it
+acknowledges these events; no new protocol, notification or firmware fix is needed.
+
+GUI now keeps preset ownership/keepalives until motor is Stopped AND sound-busy
+clears, then performs normal STOP cleanup. A rejected RANGE/NOT_READY movement
+with a stopped, fault-free, same-session sound-busy reply enters a notification-
+only wait: only keepalives, never movement retries. After that confirmed rejection,
+the worker clears its held-jog marker so release/focus loss doesn't cancel the
+Invalid sound. A STOP already queued while delivery was uncertain is preserved.
+Explicit STOP, shutdown, transport failure, physical touch and firmware protections
+still cancel; accepted manual movement still stops on release/focus loss. A muted/
+suppressed sound takes the immediate cleanup path. Presets still continue when
+minimised/inactive.95ms cadence/75ms deadline/10ms spacing and300ms lease unchanged.
+
+GUI8/8 tests pass, including failing-before/fixed-after completion and rejection
+cases, worker held-state/queued STOP, focus, transport and no-retry behavior.
+New test_usb_sound.py executes real firmware USB/motion/audio scheduling: old GUI
+STOP reproduces both missing melodies before any note; waiting on actual reply
+bit7 completes Target3 notes and Invalid2 notes exactly once. Explicit STOP during
+a playing note still cancels; muted rejection is immediate. That suite plus the
+existing USB remote, motor sound and sound HMI suites pass. No Qt event-loop or
+hardware audio test executed by the agent. Firmware runtime/ARM build inputs are
+unchanged, so prior62-suite/ARM14 evidence is carried forward, not claimed as a
+fresh full63-suite run or rebuild. Prior ARM FLASH62532/63488B, RAM25000/32768B.
+
+Next: pull GUI main and restart it; **no firmware reflash is needed for this fix**
+when running e9057a1/cf2c86e. Verify M1 arrival and Lower at Min/ Raise at Max each
+play once (sound ON), and explicit STOP still cancels. Saver wake hardware status
+remains unconfirmed. Older dated sections below retain their original evidence.
+
+## USB screensaver availability — 2026-12-04
+
+USB identity checked on request: firmware already advertises manufacturer
+FLRHW / product Desk Controller (USB_Device/App/usbd_desc.c). No VID/PID or serial
+change is made. Reconnect after flashing to refresh host descriptors; a generic
+STM32 database label is not proof that the USB product string is wrong.
+
+Implemented firmware source `e9057a15849e2a8d623f946015695bceb4751ff4`; following documentation commit
+records this delivery. User now reports **GUI Raise, Lower and M buttons work** on
+the preceding USB timing fix. Do not infer focus-loss/unplug/fault safety or timed
+accuracy validation from that report. New finding: once the physical screensaver
+starts, the GUI is connected but movement buttons are disabled.
+
+Cause: the saver waits only for physical touch, while USB STATUS correctly marks
+Home unavailable. The GUI obeys that flag; reconnecting alone could not wake it.
+Implemented policy: an open CDC/DTR connection wakes the physical display and
+keeps it awake, even without an acquired motion session. Closing the GUI/DTR lets
+the configured inactivity period run again; saver settings are unchanged. This
+applies to idle display sleep in menus too, but remote movement is still rejected
+in settings, calibration, diagnostics, startup and during Home restoration.
+DTR presence is **not** ownership, authorization or a keepalive. All300ms session,
+independent motor lease, fault, current, switch, height and persistence gates stay.
+
+Home and saver clears now use8-row bands with foreground USB polling between
+bands; Home also polls between control groups. This avoids the old >131ms single
+clear during wake. The Home-available bit returns only after restoration; GUI
+runtime already re-enables the controls from that status, so no protocol/opcode,
+GUI runtime,75ms timeout,95ms cadence or10ms guard change was required.
+
+Offline: all62 firmware suites pass (full run61/62, then the one failed test's
+legacy full-screen-draw observer was updated to observe bands; its rerun passes).
+New real HMI/controller/NVM timing test opens DTR DURING the saver clear, sends
+STATUS until Home is ready, then ACQUIRE/JOG/STOP, remains connected idle beyond
+the saver timeout, closes DTR and verifies the saver resumes after a fresh timeout.
+Synthetic LCD wire-time/TX model gives maximum STATUS latency8ms; this is not a
+hardware measurement or general latency bound. Existing local-touch saver, fault
+Reset, modal rejection, ownership/watchdog and motion regressions pass. GUI5/5
+checks pass, including actual extracted render method disabling/re-enabling all
+movement buttons from Home availability. Qt rendering/event delivery and USB
+hardware were not executed by the agent.
+
+Actual ARM GNU14.3.1 -Os/single-partition LTO: FLASH62532/63488 (956 free),
+RAM25000/32768 (7768 free); text62028/data504/bss24496. Delta +68 FLASH, no RAM
+growth. ARM_BUILD_REPORT.json fingerprints this source. GCC13 not rebuilt.
+**This new wake/keep-awake policy is implemented/offline-tested/ARM-built, not yet
+hardware-validated.** Next: flash driver, open GUI while saver is already active,
+confirm wake and controls, leave connected idle past timeout, then close GUI and
+confirm saver resumes. Verify physical touch wake without GUI still works and
+modal pages still block remote movement. Previous slow-flash latency limitation
+and no automatic movement retry remain unchanged.
+
+## USB foreground timing fix — 2026-12-04
+
+Implemented source `d3d917986be46eecf4d256418b36599ea2bb9fa7`; the following documentation commit
+records this delivery. **61/61 offline firmware suites and actual ARM14 build pass;
+new USB motion timing fix is NOT yet hardware-validated.** GUI main test revision
+`120b14fd0a2df3bd6f5a4cfb66898186a60d8f9d` passes four offline tests; GUI runtime
+remains30338ff. Firmware `driver` advances; `main` remains the earlier snapshot.
+
+- Hardware confirmed: enumeration/permissions, detection,600 STATUS polls at95ms,
+  earlier20 polls0.55–2.91ms (mean2.09ms), and telemetry during physical touch use.
+  GUI JOG still failed75ms after ACQUIRE with no motor movement before this fix;
+  occasional idle STATUS timeouts recover. These are user results on prior code.
+- Reproduced cause: ACQUIRE ACK precedes a blocking Home repaint (>131ms pixel
+  transfer alone). IRQ queues JOG10ms later but foreground cannot acknowledge it
+  within75ms; PWM stays OFF. Replace acquire/release full repaint with small
+  status patches and poll between them. Retire a completed CDC reply at poll entry
+  so a queued command does not need another poll. Buffer still waits for the ZLP.
+- Actual ST CDC class tests confirm data + ZLP completion and OUT rearm; no CDC
+  class/wrapper changes needed. Prior instant-LCD/flash and fake TX-completion
+  mocks hid the scheduling defect. New real HMI/NVM/controller timing tests give
+  JOG14ms with injected3ms programming,54ms with extra40ms erase. These are
+  synthetic timing scenarios, not measured board bounds or flash/IRQ-stall models.
+- Dirty-height preparation still precedes drive and ACK. The synchronous21-word
+  journal write/page rollover can independently exceed75ms on slow/error paths
+  (HAL timeout1000ms); there is no unconditional75ms firmware response guarantee.
+  Tests prove STOP/disconnect during80ms preparation and300ms preparation expiry
+  prevent a late start. No early movement ACK, persistence bypass or retry added.
+-300ms USB watchdog, independent motor lease, all protections and GUI75ms/95ms/
+  10ms timings unchanged. GUI scope is Home only. Raise/Lower stay on the right;
+  release/focus loss/minimise cancels held jog/reset, while preset keepalives
+  continue when inactive/minimised. Qt handlers are tested without Qt rendering.
+- ARM GNU14.3.1 -Os/single-partition LTO: FLASH62464/63488 (1024 free), RAM25000/
+  32768 (7768 free), text61960/data504/bss24496.156B less flash than prior delivery;
+  no RAM growth. ARM_BUILD_REPORT.json fingerprints this source. The older GCC13
+  report remains explicitly historical; GCC13 was not rebuilt for this fix.
+
+Details, timing limitations and bench plan: [USB_TIMING_INVESTIGATION.md](USB_TIMING_INVESTIGATION.md).
+Next: pull `driver` in SW_repo, Clean/Build/flash. Repeat STATUS then controlled
+GUI jog/release/focus, presets/minimise, local touch, STOP, unplug/watchdog, fault/
+reset and stopped persistence; repeat starts across NVM rollover. Do not claim
+hardware success until these checks are reported. If timeout persists, capture
+opcode/sequence/latency and flashed commit; never automatically retry movement.
+Earlier dated sections below are historical evidence, not current test status.
 
 ## Latest firmware update: GCC 14 flash fit — 2026-12-04
 

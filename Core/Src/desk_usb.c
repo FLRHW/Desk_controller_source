@@ -33,7 +33,7 @@ _Static_assert(offsetof(Response,counts)==20 && offsetof(Response,state)==28 &&
     offsetof(Response,session)==34 && offsetof(Response,mode)==46 &&
     offsetof(Response,field_value)==48 && offsetof(Response,checksum)==63,"DT v1 offsets");
 _Static_assert(SET_RAISE_CURRENT==0 && SET_MIN==3 && SET_M1==7 &&
-    SET_RAISE_I1==15 && SET_SOUND_CURRENT==23 && SET_COUNT==24,"DT v1 field IDs");
+    SET_RAISE_I1==15 && SET_SOUND_CURRENT==23 && SET_SOUND_DUTY==24 && SET_COUNT==25,"DT v1 field IDs");
 static Response response;
 #define reply ((uint8_t *)&response)
 static bool pending,sent,owned,resetting;
@@ -78,6 +78,7 @@ void DeskUSB_Receive(const uint8_t *p,unsigned count)
     }
 }
 bool DeskUSB_Active(void){return owned;}
+bool DeskUSB_Connected(void){return linked;}
 
 static void status(const DeviceSettings *s,bool home,uint8_t op,uint16_t seq,unsigned result,unsigned field)
 {
@@ -105,6 +106,9 @@ static void status(const DeviceSettings *s,bool home,uint8_t op,uint16_t seq,uns
 }
 void DeskUSB_Poll(bool home,bool touched,const DeviceSettings *s,bool (*prepare)(void))
 {
+    /* Retire only after data AND ZLP completion, before inspecting the mailbox.
+       A host may have sent its next request since the previous foreground poll. */
+    if(pending && sent && DeskUSB_TxIdle())pending=false;
     uint32_t now=HAL_GetTick();
     uint8_t command[16];bool have=false,stop;
     uint32_t key=MotorIO_Lock();
@@ -171,8 +175,7 @@ void DeskUSB_Poll(bool home,bool touched,const DeviceSettings *s,bool (*prepare)
     }
     /* A reply buffer is immutable until the actual CDC completion, including ZLP. */
     if(pending){
-        if(sent){if(DeskUSB_TxIdle())pending=false;}
-        else if(linked && DeskUSB_Transmit(reply,sizeof response))sent=true;
-        else if(!linked)pending=false;
+        if(!sent && linked && DeskUSB_Transmit(reply,sizeof response))sent=true;
+        else if(!linked && !sent)pending=false;
     }
 }

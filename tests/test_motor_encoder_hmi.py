@@ -41,9 +41,9 @@ static void draw(uint16_t x,uint16_t y,const char *s,uint16_t c){
     if(strncmp(s,"RAISE ",6)==0)saw_raise=true;
     if(strncmp(s,"LOWER ",6)==0)saw_lower=true;
     if(strncmp(s,"WAIT LOWER 0%",13)==0)saw_wait=true;
-    if(strstr(s,"ENC NEG"))saw_negative=true;
+    if(x==275 && y==78 && !strcmp(s,"NEG"))saw_negative=true;
     if(strstr(s,"RELEASE TO RETRY"))saw_fault=true;
-    if(y==28 && c==GREEN){
+    if(x==110 && y==28 && c==GREEN){
         int64_t value=strtoll(s,NULL,10);
         if(!reverse_encoder && value<shown_count)++zero_drops;
         shown_count=value;

@@ -109,6 +109,8 @@ static bool (*pressed_override)(void);
 static void (*label_override)(const char *);
 static TouchCalibration active;
 static const uint16_t target[5][2]={{24,24},{295,24},{24,215},{295,215},{159,119}};
+__attribute__((weak)) void Watchdog_Service(void){}
+__attribute__((weak)) bool Watchdog_WasReset(void){return false;}
 __attribute__((weak)) bool DeskUSB_TxIdle(void){return true;}
 __attribute__((weak)) bool DeskUSB_Transmit(uint8_t *bytes,unsigned count){return false;}
 uint32_t HAL_GetTick(void){return tick;}

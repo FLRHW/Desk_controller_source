@@ -1,87 +1,161 @@
-# Desk controller firmware
+# Desk Controller
 
-STM32G431K8T firmware for the [desk controller hardware](https://github.com/FLRHW/Desk_controller),
-with an ILI9341 touch display, motor control, encoder and timed positioning,
-current/limit-switch protection, persistent calibration/settings and USB control.
+Touchscreen firmware for an adjustable desk, built around an **STM32G431K8T**,
+**VNH7070AS motor driver** and **ILI9341 resistive-touch display**.
+Control the desk from its display or the companion
+[Linux desktop GUI](https://github.com/FLRHW/Desk_controller_GUI).
 
-This is the canonical source repository. Development continues on **driver**;
-**main** contains the migration snapshot. The complete firmware history was moved
-from FLRHW/Touch on 4 December 2026. The experimental **beep** branch is retained for
-reference; **dev** contains the obsolete initial project.
+Hardware schematics and PCB files are in
+[Desk_controller](https://github.com/FLRHW/Desk_controller).
+This firmware targets the existing rev 1.1.0 board.
 
-## Build and program
+Read [Desk controller firmware – architecture and design](docs/FIRMWARE_ARCHITECTURE.md)
+for a high-level explanation of the execution model, motion control, safety,
+calibration, persistence and USB interface.
 
-Clone the current development branch:
+## Features
+
+- Hold **Raise** or **Lower** for manual movement; release to stop.
+- Tap **M1**, **M2** or **M3** to move automatically to a saved height.
+  Touch the display during automatic travel to stop it.
+- Live height, movement state and motor-current feedback.
+- Two-point encoder height calibration, separate working height limits, and
+  persistent presets, settings and stopped height.
+- Separate raise/lower speeds and three-stage current envelopes, adjustable
+  ramp-up time, distance-based deceleration and minimum PWM.
+- Limit-switch supervision, independent motor/encoder direction settings,
+  configurable switch polarity/mapping, current protection and travel supervision.
+- On-screen fault details and a **hold for 3 seconds** reset. Clearing a fault
+  does not restart movement.
+- Light/dark themes, separate colours for boxes/text/highlights/values,
+  four animated screensavers and motor-generated audible notifications.
+- Independent hardware watchdog and position-check warning after an interrupted move.
+
+**Timed positioning is under development.** It supports guided endpoint/profile
+calibration and estimated height without an encoder. Changes to its calibrated
+speed profile require recalibration before preset travel can be used again.
+Encoder positioning is the primary first-release operating mode.
+
+## Install the firmware
+
+Download the prebuilt **Desk_controller.hex** from
+[Releases](https://github.com/FLRHW/Desk_controller_source/releases).
+The HEX file contains its programming addresses and can be loaded with
+STM32CubeProgrammer or another programmer that supports this MCU and HEX format,
+using the programming interface available on your board.
+
+The final **2 KiB** of flash, at `0x0800F800–0x0800FFFF`, store settings and
+calibration. Avoid a full-chip erase if you want to retain those records.
+After flashing, follow the first-setup instructions below.
+
+## Build from source
 
 ```sh
-git clone --branch driver https://github.com/FLRHW/Desk_controller_source.git
+git clone https://github.com/FLRHW/Desk_controller_source.git
 cd Desk_controller_source
 ```
 
-Import the existing STM32CubeIDE project from this repository root. Its project
-name is **Desk_controller**, its configuration is **Desk_controller.ioc**, and the
-built image is **Debug/Desk_controller.elf**. Spaces are avoided for build-tool
-compatibility. There is one shared launcher: **Desk_controller Debug.launch**.
+1. In STM32CubeIDE, select **File → Import → General → Existing Projects into
+   Workspace** and choose this repository's root folder. Leave **Copy projects
+   into workspace** unchecked.
+2. Select **Desk_controller**, then **Finish**. The CubeMX configuration is
+   `Desk_controller.ioc`; the shared debug launcher is `Desk_controller Debug.launch`.
+3. **Refresh**, **Clean**, then **Build** the project. Keep `-Os`, `-flto` and
+   `-flto-partition=one` enabled: flash capacity is tight.
+4. Program `Debug/Desk_controller.elf` with a compatible tool, or generate an
+   Intel HEX file for programming or distribution.
 
-For the local checkout at
-`/mnt/Data/01_Engineering/01_Projects/16_Desk_controller/SW_repo`, select that
-**folder** in File -> Import -> General -> Existing Projects into Workspace.
-The directory chooser asks for the root directory, not the IOC file. Click Open,
-select Desk_controller, leave Copy projects into workspace unchecked, and Finish.
-If the old Touch project is already imported, remove it from the workspace using
-Delete with Delete project contents on disk **unchecked**, then import again.
-The folder name may remain SW_repo; it is separate from the Eclipse project name.
-
-After updating, reopen the project, **Clean**, **Build**, then program the board.
-Keep `-Os`, `-flto` and the linker flag `-flto-partition=one` enabled. Verified
-ARM builds of the complete firmware use:
-
-| Toolchain | Firmware flash | Flash free | Linker RAM |
-| --- | --- | --- | --- |
-| Arm GNU 14.3.1 | 62620 / 63488 bytes | 868 bytes | 25000 / 32768 bytes |
-| Arm GNU 13.2.1 | 60288 / 63488 bytes | 3200 bytes | 25000 / 32768 bytes |
-
-The font is stored losslessly compressed in flash and expanded once into RAM
-at display startup; all original characters/pixels remain. This resolves the
-reported GCC 14 flash overflow. The ST-bundled compiler may give a slightly
-different size, so confirm the local clean build. The separate 2 KB persistent
-memory region must remain excluded from the firmware image.
-
-For the reproducible isolated ARM build:
+An alternative is the repository's isolated-build script, which compiles and
+links the complete firmware using Arm GNU Toolchain without overwriting `Debug/`:
 
 ```sh
 python3 scripts/check_firmware_build.py --toolchain-dir /path/to/arm-none-eabi/bin
 ```
 
-## USB / future PC GUI
+The verified Arm GNU 14.3.1 build uses:
 
-The board owns movement, safety, calibration and persistence. USB CDC provides
-status, held Raise/Lower, presets, target-height moves, Stop and held fault reset;
-numeric settings are currently read-only. Full settings/calibration GUI parity
-is planned. The GUI belongs in a separate repository.
+| Memory | Used | Available | Free |
+| --- | ---: | ---: | ---: |
+| Firmware flash | 63,296 bytes | 63,488 bytes | 192 bytes |
+| RAM, including linker heap/stack reservation | 25,016 bytes | 32,768 bytes | 7,752 bytes |
 
-- [USB protocol and GUI integration guide](docs/USB_PROTOCOL.md)
-- Python codec: `scripts/desk_usb_protocol.py` (standard library only)
-- Read-only Linux probe, which does not acquire control or move the motor:
+Compiler versions may produce different sizes. The linker rejects an image that
+exceeds the available flash. The prebuilt HEX avoids needing to reproduce the
+compiler setup.
+
+## First setup and everyday use
+
+On an uncalibrated display, follow the crosshair prompts to calibrate touch.
+Then open **Settings**:
+
+| Section | Main options |
+| --- | --- |
+| Height presets | M1, M2, M3 |
+| UI | Colours, Theme, Screensaver, Sounds |
+| Motion control | Speed profile, Directions, Current envelope, Mode, Height limits, Max run time, Calibration overrides, Diagnostics |
+| Calibration | Height, Touch screen, Results |
+
+Set directions and switch behaviour for your wiring before normal travel.
+Use **Calibration → Height** to teach the lower and upper positions and enter
+their measured heights. Review the results, configure **Height limits** within
+physical travel, and set M1–M3 within those working limits.
+
+A settings-title asterisk indicates unsaved changes. Use the settings **Save**
+action to commit them; confirming a numeric editor alone does not save the draft.
+
+**UI → Sounds** provides ON/OFF, a separate current limit of **0.1–8.0 A**, and
+one shared duty setting of **1–50%** for prohibited-action, settings-saved and
+arrival notifications. Defaults are **3.0 A / 4%**. A latched fault suppresses sound.
+Screensavers use the configured **Values** colour; timeout **0** disables them.
+
+If **CHECK HEIGHT** appears after interrupted movement, establish the correct
+height before further positioning. Movement never resumes automatically after
+power restoration or fault reset. Reset an active fault only after its cause
+has been removed.
+
+## Desktop control over USB
+
+The companion GUI reproduces the Home controls; configuration and calibration
+remain on the board. The controller owns all motion and protection logic.
+
+- Manual GUI movement stops on release or window focus loss.
+- Preset travel continues while the GUI loses focus or is minimised.
+- Stop, GUI closure, USB disconnection or communication-watchdog expiry stop
+  remote movement. Reconnection restores status/control without resuming a move.
+- Opening the GUI wakes the screensaver. Board settings/calibration screens
+  prevent remote movement until the board returns to Home.
+
+Follow the [GUI setup instructions](https://github.com/FLRHW/Desk_controller_GUI#readme).
+The firmware exposes USB CDC; its numeric settings interface is currently read-only.
+For a read-only status probe that cannot start movement:
 
 ```sh
 python3 scripts/desk_usb_probe.py /dev/ttyACM0
 ```
 
-## Engineering status
+See the [USB protocol](docs/USB_PROTOCOL.md) for integration details.
 
-- [Architecture and engineering decisions](docs/PROJECT_HANDOVER.md)
-- [Current implementation, validation and next steps](docs/SESSION_STATE.md)
-- [Firmware and hardware backlog](docs/BACKLOG.md)
-- [Repository migration / updating an existing checkout](docs/REPOSITORY_MIGRATION.md)
+## Validation and current boundaries
 
-All 59 regression suites and actual GCC 14.3.1 / 13.2.1 ARM builds pass. The
-font optimization preserves every original glyph pixel and all controller
-features. Hardware confirmation of the new font startup and USB control remains
-pending; earlier hardware evidence is recorded separately in SESSION_STATE.md.
+The firmware passes **69 host regression suites** and a complete ARM build.
+User bench validation covers normal manual/preset operation, current envelopes,
+stop tapers, end switches and retreat, fault reset, watchdog recovery, persistence,
+USB/GUI interruption and reconnection, sounds and screensaver behaviour.
 
-## Font source
+Timed-mode accuracy remains under development. Deliberately reversed motor and
+encoder configurations have been hardware-tested: preset travel stops with a
+wrong-direction fault. Disconnecting either encoder channel before or during a
+preset also produces a no-progress fault. Home and USB manual jogs now use both
+checks; both jog faults have user hardware confirmation. Motor Test's encoder-check bypass is also hardware-confirmed. Its diagnostic
+software-height bypass and new layout are automatically tested and await
+hardware confirmation. Motor Test shows HEIGHT LIMITS OFF beside its title and provides separate A/B
+channel and encoder-state readings. It bypasses encoder direction/progress and
+software-height checks for diagnosis; physical switches, current and other fault
+protections remain active.
 
-The editable original bitmaps are in `assets/font11x23.json`. Run
-`python3 scripts/generate_font.py` to regenerate the packed C table, or append
-`--check` to verify it. `ILI9341_Init` expands the table before any text drawing.
+Settings use a single flash-page journal. Power loss during page erase/rollover
+can lose settings and calibration; the journal is not fully power-fail atomic.
+
+For the exact scope of tested and deferred cases, see
+[release validation](docs/RELEASE_VALIDATION.md). Planned menu entries are marked
+**Planned** and do not perform the corresponding operation.

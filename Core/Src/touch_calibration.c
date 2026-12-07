@@ -98,7 +98,7 @@ static uint32_t crc_bytes(const void *record, unsigned length)
 /* Append-only configuration slots share the reserved page with the original
    64-byte calibration record. Existing boards keep their calibration on upgrade. */
 #define CONFIG_MAGIC 0x4445534bU
-#define CONFIG_VERSION 21U
+#define CONFIG_VERSION 22U
 #define CONFIG_START 128U
 #define CONFIG_SLOTS 11U
 typedef struct {
@@ -121,6 +121,7 @@ _Static_assert(offsetof(DeviceSettings, counts_per_cm_centi) == 0 &&
                offsetof(DeviceSettings, limits_nc) == 35 &&
                offsetof(DeviceSettings, saved_height_centi_cm) == 36 &&
                offsetof(DeviceSettings, sound_current_da) == 42 &&
+               offsetof(DeviceSettings, sound_duty_pct) == 43 &&
                offsetof(DeviceSettings, decel_distance_mm) == 44 &&
                offsetof(DeviceSettings, min_pwm_pct) == 46 &&
                offsetof(DeviceSettings, sound_muted) == 47 &&
@@ -150,7 +151,7 @@ _Static_assert(sizeof(ConfigRecordV1) == 128 && offsetof(ConfigRecordV1, crc) ==
 
 static bool latest_config(ConfigRecord *record)
 {
-    /* v1..17 use128-byte records; v18..19 use144; v20..21 use168. Scan aligned starts in
+    /* v1..17 use128-byte records; v18..19 use144; v20..22 use168. Scan aligned starts in
        descending address order, so mixed append histories and failed writes work. */
     for (int offset=2048-128; offset>=CONFIG_START; offset-=8) {
         const uint8_t *bytes=_touch_calibration_start+offset;
@@ -237,7 +238,7 @@ static bool latest_config(ConfigRecord *record)
         if (record->version < 11U) {
             record->settings.saved_height_centi_cm = 0;
             record->settings.height_saved = record->settings.height_dirty = 0;
-            record->settings.sound_current_da = record->settings.height_reserved = 0;
+            record->settings.sound_current_da = record->settings.sound_duty_pct = 0;
         }
         if (record->version < 12U) {
             record->settings.decel_distance_mm = record->settings.sound_muted = 0;
@@ -259,6 +260,7 @@ static bool latest_config(ConfigRecord *record)
         if(record->version<19)record->settings.sound_muted=0;
         if(record->version<20)record->settings.timed=(TimedSettings){0};
         if(record->version<21)record->settings.sound_current_da=30;
+        if(record->version<22)record->settings.sound_duty_pct=SETTINGS_SOUND_DUTY_DEFAULT;
         Settings_TimedProfile(&record->settings,false);
         if (Settings_Error(&record->settings) == NULL) return true;
     }

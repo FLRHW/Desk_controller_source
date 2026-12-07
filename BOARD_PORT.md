@@ -381,3 +381,12 @@ linker RAM bytes. 26 host suites pass; report in docs/ARM_BUILD_REPORT.json and
 reproducible isolated build script in scripts/check_firmware_build.py. Earlier
 no-ARM-build notes are historical. CubeIDE 14.3 image may differ: verify its link
 size and then bench-test. No new hardware validation claimed.
+
+## Independent watchdog (2026-12-06)
+
+IWDG is software-started in USER CODE before clock/peripheral waits, with early
+OFF GPIO setup. CMSIS/LL module: Core/Src/watchdog.c; no generated HAL IWDG init.
+Keep this source and the main/SysTick/ui_delay hooks when regenerating the project.
+Existing IOC mapping and nominal LSI32000Hz are unchanged. See docs/WATCHDOG.md
+for2s timing, reset notice and debug-freeze policy; docs/RELEASE_VALIDATION.md
+contains the pending motor/USB/watchdog hardware tests.

@@ -1,0 +1,139 @@
+{
+  "status": "Maintainer artifacts verified; release review/merge/tag/publication pending authorization",
+  "prepared_date": "2026-12-07",
+  "repository": "FLRHW/Desk_controller_source",
+  "branch": "driver",
+  "source_checkout_commit": "8950254a27c6f4a85474ddfe2400be6d19bd1845",
+  "runtime_implementation_commit": "8950254a27c6f4a85474ddfe2400be6d19bd1845",
+  "source_changes_during_preparation": true,
+  "compatible_gui_checkout": "a6561e0d1871dfcc3367582df6a516f762a527c1",
+  "gui_runtime_commit": "3b19f732e16f038b3a02916faec858197a263cd8",
+  "gui_tests": "Prior16-test result carried forward; GUI unchanged, not rerun here",
+  "firmware_tests": {
+    "total": 69,
+    "passed": 69,
+    "suites": [
+      "tests/test_board_port.py",
+      "tests/test_current_envelope.py",
+      "tests/test_deceleration.py",
+      "tests/test_direct_tiles.py",
+      "tests/test_directions_hmi.py",
+      "tests/test_display_timing.py",
+      "tests/test_encoder.py",
+      "tests/test_envelope_hmi.py",
+      "tests/test_fault_detail.py",
+      "tests/test_fault_menu.py",
+      "tests/test_fault_reset.py",
+      "tests/test_fault_restart_backend.py",
+      "tests/test_font.py",
+      "tests/test_height_editor_bounds.py",
+      "tests/test_height_persistence.py",
+      "tests/test_height_teach.py",
+      "tests/test_jog_direction.py",
+      "tests/test_jog_direction_hmi.py",
+      "tests/test_layered_hmi.py",
+      "tests/test_limit_switches.py",
+      "tests/test_max_runtime.py",
+      "tests/test_motion.py",
+      "tests/test_motor_control.py",
+      "tests/test_motor_current.py",
+      "tests/test_motor_current_adc.py",
+      "tests/test_motor_encoder_hmi.py",
+      "tests/test_motor_hmi.py",
+      "tests/test_motor_sound.py",
+      "tests/test_motor_test_layout.py",
+      "tests/test_overcurrent_cutoff.py",
+      "tests/test_presets_hmi.py",
+      "tests/test_project_metadata.py",
+      "tests/test_ramp_up.py",
+      "tests/test_remaining_ui.py",
+      "tests/test_results_wake.py",
+      "tests/test_screensaver.py",
+      "tests/test_settings.py",
+      "tests/test_sound_fault_detail.py",
+      "tests/test_sound_fault_hmi.py",
+      "tests/test_sound_hmi.py",
+      "tests/test_sound_settings.py",
+      "tests/test_sound_toggle.py",
+      "tests/test_sound_wave.py",
+      "tests/test_switch_hmi.py",
+      "tests/test_timed_adjust_hmi.py",
+      "tests/test_timed_build.py",
+      "tests/test_timed_hmi.py",
+      "tests/test_timed_mode.py",
+      "tests/test_timed_profile_ui.py",
+      "tests/test_timed_recovery.py",
+      "tests/test_timed_sound.py",
+      "tests/test_timed_stop_backend.py",
+      "tests/test_timed_storage.py",
+      "tests/test_touch_calibration.py",
+      "tests/test_ui_refinements.py",
+      "tests/test_ui_value_layout.py",
+      "tests/test_usb_build_config.py",
+      "tests/test_usb_cdc.py",
+      "tests/test_usb_codec.py",
+      "tests/test_usb_hmi.py",
+      "tests/test_usb_hmi_timing.py",
+      "tests/test_usb_remote.py",
+      "tests/test_usb_screensaver.py",
+      "tests/test_usb_sound.py",
+      "tests/test_usb_zlp.py",
+      "tests/test_user_stop_backend.py",
+      "tests/test_user_stop_hmi.py",
+      "tests/test_watchdog.py",
+      "tests/test_watchdog_hmi.py"
+    ]
+  },
+  "arm_build_report": "docs/ARM_BUILD_REPORT.json",
+  "flash_base": "0x08000000",
+  "reserved_settings_start": "0x0800F800",
+  "reserved_settings_bytes": 2048,
+  "artifacts": {
+    "Desk_controller.elf": {
+      "bytes": 1602484,
+      "sha256": "b0ea20beaa0340fac5eb8426e78a894882f662e57b8b8e293c47e0d1916b00ef"
+    },
+    "Desk_controller.hex": {
+      "bytes": 177877,
+      "sha256": "21de722eddbc7296ea7d38a078806eadbe2197084e8dbc75715e3b93fbec487b"
+    }
+  },
+  "notes": [
+    "Approved Motor Test layout: HEIGHT LIMITS OFF header in Values; A/B/ENC Text labels and Values readings in right column; PWM values aligned with left readings.",
+    "Diagnostic soft-height and encoder direction/progress bypass unchanged; physical switches/current/other protections remain active.",
+    "69 host suites and ARM build passed; user subsequently confirmed Motor Test layout and software-height bypass.",
+    "Prior independent build had 192 bytes free; maintainer-supplied image has 276 bytes free.",
+    "Main, release tags and publication remain unchanged."
+  ],
+  "previous_independent_build_artifacts": {
+    "Desk_controller.elf": {
+      "bytes": 1607488,
+      "sha256": "d0848db3fa8280cc02f41f4b9d3b0db8d54c1db0e91de411962a8ba7dc17b782"
+    },
+    "Desk_controller.hex": {
+      "bytes": 178123,
+      "sha256": "2d079eab0b05c7dc803f342567dee2373302e7518c7469975775b0bdbec425e4"
+    },
+    "Desk_controller.bin": {
+      "bytes": 63296,
+      "sha256": "ac83e4b236fd2a816584309affcbcc89a1ee1819a8db3762edffd4fcc6d29137"
+    },
+    "Desk_controller.map": {
+      "bytes": 662898,
+      "sha256": "dd3ed2a03e6de61ed059d38c4670c1c19a700bf3afedaa7056624c8822cf9631"
+    }
+  },
+  "maintainer_artifact_commit": "f756ed2461ecaad3befc10f15a9d8bf2bea9512f",
+  "maintainer_build_checkout": "1553c5a510cd2d46aa3de5f0f696cbf9c54b8e1e",
+  "maintainer_image_verification": {
+    "programmed_bytes": 63212,
+    "flash_free_bytes": 276,
+    "first_address": "0x08000000",
+    "last_address": "0x0800F6EB",
+    "sha256_matches_local": true,
+    "intel_hex_checksums_pass": true,
+    "elf_hex_load_bytes_match": true,
+    "compiler_version": "Not independently supplied",
+    "exact_image_hardware_validation": "Not separately reported; previous source-level results carried forward"
+  }
+}

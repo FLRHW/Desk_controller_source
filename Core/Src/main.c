@@ -25,6 +25,7 @@
 #include "hmi.h"
 #include "motor_control.h"
 #include "encoder.h"
+#include "watchdog.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -79,6 +80,7 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
+  Watchdog_Init();
 
   /* USER CODE END Init */
 

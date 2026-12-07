@@ -6,6 +6,148 @@ Selected implementation from `beep@5861c76dbefd9cb67e29d9f80a42484cfbe8c911`;
 its latest source and both handover/state documents were inspected. This is a
 selective integration, not a merge of the experimental HMI or controller bypass.
 
+## Sound duty / PSU shutdown bench findings — 2026-12-06
+
+Following ab2ea49 (implementation88d8eb76), user tested50% sound duty with the
+Lower-at-minimum Invalid melody. First interruption required a physical Home
+fault reset. A retry interrupted the sound and left Raise/Lower apparently
+inoperative without a Home fault/reset indication. Diagnostics showed:
+"No motor fault", retained "Last: SND INVALID N2", elapsed9ms,
+"I/LIM: ADC CLIP /4.00 A". This is a retained snapshot, not proof of a currently
+latched motor fault or a numeric current measurement during clipping.
+
+User then identified a PSU shutdown and confirms resetting the PSU restores
+functionality. No firmware fault-reset/display defect is established by this
+incident: loss of motor supply explains no movement while MCU/UI stay alive.
+The cause of the supply protection (inrush, shutdown transient, regeneration,
+other) was not measured; do not assign one without evidence. The prior ordinary
+overcurrent taper mitigation does not establish all audio/PSU combinations work.
+
+Hardware results:20% previously reported working with reboot persistence;
+30% subsequently completed five repetitions;50% caused a PSU shutdown in the
+reported trial. Record30% as a five-repetition bench PASS for the user's tested
+setup/melody, not universal/load/PSU validation or proof that all duties below50
+will succeed. Other melodies/conditions were not specified for those repetitions.
+No additional immediate test requested. Use a reported working setting for
+normal operation;50% remains configurable per user request, not endorsed as a
+validated operating choice.
+
+No source/protection/limit/default/NVM/GUI change is made here. Keep ADC clipping
+and sound current protection enabled; do not bypass them or add movement retries.
+If this compatibility issue is pursued later, capture supply/waveform/current
+and termination timing before proposing an audio taper, parameter limit or
+supply-fault UI. No such feature is implemented/approved by recording this report.
+Firmware runtime88d8eb76,66-suite/ARM build and GUI runtime/test evidence unchanged;
+this is a docs-only hardware observation update, with no rebuild/test rerun.
+
+## UI / Sounds submenu and50% duty — 2026-12-06
+
+Firmware implementation `88d8eb763006fa97a0fd675f3b7965b5f457e15f` on driver; a following documentation
+commit records delivery. GUI runtime unchanged; no GUI update is needed.
+
+Hardware report following the previous ee9e260 delivery: user confirms sounds
+work at20%, duty persists after reboot, and the sound-current maximum is8A.
+Record audibility at20%, saved-duty persistence and8-A setting availability as
+user hardware PASS. This is not a measured8-A trip-threshold validation or a
+confirmation of the screensaver Values colour; do not infer those results.
+
+Implemented now: UI -> SOUNDS opens one four-position tile page:
+ON/OFF top-left, MAX CURRENT top-right, DUTY bottom-left; bottom-right unused.
+ON/OFF toggles the existing draft mute flag. Max current retains0.1..8.0 A
+in0.1-A steps; Duty is now1..50% in1% steps. Both retain existing numeric
+editors and global draft Back/Cancel/Save behavior. Current Envelope now has
+only Lower/ Raise envelopes, with former sound tile locations non-actionable.
+Existing saved duty/current are not reset: a saved20%/8-A configuration remains
+20%/8A. Defaults remain4%/3A. Settings version22/layout/record size, calibration,
+height, timed profile and USB FIELD IDs remain unchanged. FIELD24 is still duty
+in percent, now accepting/readable up to50. No settings writes added over USB.
+
+Bipolar waveform, frequencies/durations,30-ms note gaps, once-only notifications,
+ADC acquisition-start classification, current/clip/limit/latched-fault gates,
+TIM2 ownership, IWDG and command leases are unchanged. The dead fault melody
+remains removed; old wire event1 remains reserved.
+
+Validation:66/66 firmware host suites pass. Extended real-HMI tests exercise
+submenu navigation, mute/save/cancel and removed/unused tile hits; parser/NVM
+checks cover1..50, rejection of0/51/extra digits, exact old v22 saved20%/8A
+preservation and50% save/reload. Scheduler tests play all three motifs at1/4/20/50;
+actual PWM2 backend tests include50% cycle completion/restore/safety aborts;
+current/clipping shutdown tests also run with maximum duty50. No physical board
+or Qt GUI was exercised by the agent. GUI code is unchanged; prior16-test result
+is carried forward, not claimed as a new run.
+
+Actual Arm GNU14.3.1 -Os/single-partition LTO: FLASH62932/63488B,556B free;
+RAM25008/32768B,7760B free (text62428,data504,bss24504). Delta:+24FLASH/no RAM
+versus previous delivery. ARM_BUILD_REPORT.json fingerprints match built sources.
+GCC13/CI not run. New menu and duty above20% are hardware-pending.
+
+Next: pull driver, Refresh/Clean/Build/flash. Check UI -> Sounds contains the three
+options, old motion-envelope sound tiles are absent, saved duty/current survive,
+ON/OFF/Save/Cancel work and edited duty survives reboot. Start at the already
+working20% before incrementally trying higher duty if desired. No recalibration
+or GUI update is required by this change.
+
+## Screensaver Values / shared sound settings delivery — 2026-12-06
+
+Firmware implementation: `e4347a01e07ed3848a70790cacfcae3ce7258ae8` on driver. The following
+documentation commit records this delivery; use git log -1 for the delivery tip.
+Implemented/offline-tested/actual ARM-linked; new settings and colour behavior
+await user hardware validation. Earlier GUI/IWDG bench passes are retained below.
+
+- All four screensavers now use value_colour_index rather than colour_index
+  (Boxes). Black still falls back to white on the black saver background. Dimmed
+  tails, themes, timing, wake contact consumption and USB wake policy are unchanged.
+- Motion control -> Current envelope is four tiles: Lower envelope, Raise envelope,
+  Sound limit, Sound duty. Sound limit is0.1..8.0 A in0.1-A steps, independent of
+  motion envelopes. Existing saved limits and the3.0-A default are preserved.
+- Sound duty is one shared1..20% setting, in1% steps, default4%, as selected by
+  the user. It applies to Invalid, Saved and Target, including their every note.
+  UI -> Sounds remains the persistent ON/OFF toggle. Save/Cancel and input limits
+  use the existing numeric editor. Duty/current changes do not invalidate timed
+  calibration. Upgrade default4% makes Saved/Target quieter than their old10%.
+- Fault melody frequencies/durations and the dead request are removed: trip()
+  latched the fault before Notify, and every latched fault prohibits excitation.
+  Fault handling, current/clip/physical-switch/encoder/ownership gates stay intact.
+  USB event IDs stay Invalid0, Saved2, Target3; former Fault1 is reserved/rejected.
+  Bipolar PWM2 generation and complete-cycle note termination are unchanged.
+- Settings v22 reuses reserved byte43 for sound_duty_pct. v1..21 migrate to4%;
+  v21 sound limit and all existing calibration/settings/reference data are kept.
+  DeviceSettings104B, records168B, CRC offset152, commit160 and11 slots unchanged.
+  Single-page rollover limitation is unchanged. Older firmware cannot read v22
+  records reliably; preserve the current checkout when upgrading.
+- DT v1 retains every previous FIELD/opcode/reply ID and timing. Appends read-only
+  FIELD24 for shared duty (percent), making25 numeric fields; no GUI/protocol write
+  command added. Existing Home GUI remains compatible without updating its code.
+
+Validation:66/66 firmware host suites pass;16/16 GUI unit tests pass. New sound
+settings suite independently constructs v20/v21 records and verifies whole-record
+migration, calibration/height/timed preservation, invalid v22 fallback and ranges.
+Extended tests cover real menu save/cancel, all three motifs at1/4/20%,8-A audio
+cutoff and clipping, unchanged safety/ownership/ADC tags, reserved event rejection,
+USB FIELD24, PWM2 boundaries/duty at1/4/10/20%, and Values/black fallback across
+all savers/both themes. These are host tests, not new electrical hardware results.
+
+Actual Arm GNU14.3.1 -Os/single-partition LTO build: FLASH62908/63488B,
+580B free; RAM25008/32768B,7760B free. text62404,data504,bss24504.
+Delta from prior62848/25008:+60FLASH, no RAM increase. Source fingerprints in
+ARM_BUILD_REPORT.json match built C/assembly bytes. GCC13 not rebuilt. No CI or
+board programming by the agent. No new dependency or GUI runtime change.
+
+Hardware status updates: user explicitly reports the current envelope tested
+and validated and taper timings fine; record those as user hardware PASS without
+inventing electrical captures. Encoder-loss/wrong-direction hardware testing is
+user-deferred before first release; protections and offline tests remain enabled.
+New sound duty choices (especially above the accepted baseline) and screensaver
+mapping are not claimed hardware-tested. Prior validated waveform findings remain
+historical engineering evidence in SOUND_INTEGRATION.md.
+
+Next user steps: pull firmware driver, Refresh/Clean/Build/flash in CubeIDE;
+leave old build/debug stash unapplied. Check calibration/height/settings retained,
+Sound limit up to8A, Sound duty default4 and editable/persistent1..20%, existing
+Sounds toggle, then play Invalid/Saved/Target and verify saver follows Values.
+Start with4%; changing the selectable ceiling does not automatically raise it.
+No additional encoder-fault injection requested before first release.
+
 ## Latest delivery: independent sound limit and sound-fault snapshot (2026-12-01)
 
 Implementation source `f290e56a772109ef0ccb978065ceaa2090e1027e`; following documentation commit records it.

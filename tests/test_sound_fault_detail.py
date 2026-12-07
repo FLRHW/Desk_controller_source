@@ -28,15 +28,22 @@ int main(void){
  d=detail();assert(d.reason==MOTOR_FAULT_SENSE&&d.sound_note&&!d.current_valid&&!d.clipped);
  setup();clip_after_stop=true;MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);
  d=detail();assert(d.clipped&&d.sound_note>=1&&d.sound_note<=2&&!d.current_valid);
+ /* The8-A ceiling remains a shutdown limit, including at the maximum duty. */
+ setup();cfg.sound_current_da=80;cfg.sound_duty_pct=50;Motor_Configure(&cfg);adc_mode=7;
+ MotorSound_Notify(MOTOR_SOUND_TARGET);MotorSound_Service(false);advance(700,true);
+ d=detail();assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&d.limit_milliamps==8000&&d.milliamps>8000&&!wave);
+ setup();cfg.sound_current_da=80;cfg.sound_duty_pct=50;Motor_Configure(&cfg);adc_mode=2;
+ MotorSound_Notify(MOTOR_SOUND_TARGET);MotorSound_Service(false);advance(700,true);
+ assert(Motor_GetFault()==MOTOR_FAULT_SENSE&&detail().clipped&&!wave);
  uint32_t v;Settings_Default(&cfg);assert(cfg.sound_current_da==30);
  assert(Settings_Parse(SET_SOUND_CURRENT,"1.2",&v)&&v==12&&Settings_Set(&cfg,SET_SOUND_CURRENT,v));
- assert(!Settings_Parse(SET_SOUND_CURRENT,"0",&v)&&!Settings_Parse(SET_SOUND_CURRENT,"3.1",&v));
- assert(!Settings_InputAllowed(SET_SOUND_CURRENT,"3.1")&&Settings_InputAllowed(SET_SOUND_CURRENT,"3.0"));
+ assert(!Settings_Parse(SET_SOUND_CURRENT,"0",&v)&&!Settings_Parse(SET_SOUND_CURRENT,"8.1",&v));
+ assert(!Settings_InputAllowed(SET_SOUND_CURRENT,"8.1")&&Settings_InputAllowed(SET_SOUND_CURRENT,"8.0"));
  puts("PASS: independent3-A default versus motion1.2 A, explicit audio1.2-A fault, once-only snapshot, mean/limit/note, Reset retention and clipped/no-data tails");
 }
 '''
 if __name__=='__main__':
  source=fixture.replace('int main(void){','int calibration_suite_main(void){').replace('static bool motor_output;', 'static bool wave;\nstatic unsigned wave_result;\nstatic bool motor_output;')
  source=source.replace('void MotorIO_Off(void){','void MotorIO_Off(void){wave=false;if(wave_result==0)wave_result=3;')
- backend=sound_mock.replace('static bool wave,','static bool ').replace('wave_result=3;','wave_result;').replace('adc_mode==4&&adc_tag?2800:0','adc_mode==6&&adc_tag?900:adc_mode==4&&adc_tag?2800:0')
+ backend=sound_mock.replace('static bool wave,','static bool ').replace('wave_result=3;','wave_result;').replace('adc_mode==4&&adc_tag?2800:0','adc_mode==7&&adc_tag?4050:adc_mode==6&&adc_tag?900:adc_mode==4&&adc_tag?2800:0')
  run_test(source+backend+helpers+main, diagnostics=True)

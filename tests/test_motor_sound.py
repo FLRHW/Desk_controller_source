@@ -48,15 +48,24 @@ static void advance(unsigned n,bool service){for(unsigned i=0;i<n;++i){++tick;if
 static MotorSoundStatus stats(void){MotorSoundStatus s;MotorSound_ReadStatus(&s);return s;}
 static void start(void){MotorSound_Service(false);advance(255,true);assert(wave);}
 int main(void){
- const unsigned f[4][4]={{160,110},{200,130,200,130},{1200,1600},{900,1200,1600}};
- const unsigned ms[4][4]={{55,55},{150,180,150,180},{55,65},{90,90,180}};
- const unsigned counts[]={2,4,2,3};
- for(unsigned event=0;event<4;++event){
+ const unsigned f[4][4]={{160,110},{0},{1200,1600},{900,1200,1600}};
+ const unsigned ms[4][4]={{55,55},{0},{55,65},{90,90,180}};
+ const unsigned counts[]={2,0,2,3};
+ for(unsigned event=0;event<MOTOR_SOUND_COUNT;++event){
+  if(!counts[event]){setup();MotorSound_Notify((MotorSoundEvent)event);advance(1300,true);assert(!starts&&!MotorSound_Busy()&&!stats().requested[event]);continue;}
   setup();adc_mode=1;MotorSound_Notify(event);MotorSound_Service(false);advance(1300,true);
   assert(starts==counts[event]&&!wave&&!MotorSound_Busy()&&!Motor_GetFault()&&restore_count==1);
   assert(stats().completed[event]==1&&stats().off_clipped&&stats().active_samples&&stats().last_event==event&&stats().last_reason==MOTOR_SOUND_DONE&&stats().notes_started==counts[event]);
-  for(unsigned j=0;j<starts;++j){assert(freqs[j]==f[event][j]&&durations[j]==ms[event][j]&&duties[j]==(event<2?4:10));if(j)assert(start_times[j]-ends[j-1]==30);}
+  for(unsigned j=0;j<starts;++j){assert(freqs[j]==f[event][j]&&durations[j]==ms[event][j]&&duties[j]==cfg.sound_duty_pct);if(j)assert(start_times[j]-ends[j-1]==30);}
   advance(2000,true);assert(starts==counts[event]&&stats().completed[event]==1);
+ }
+ /* The one saved duty applies to every playable event at both range ends. */
+ const unsigned shared[]={1,4,20,50};
+ for(unsigned d=0;d<4;++d)for(unsigned event=0;event<MOTOR_SOUND_COUNT;++event)if(counts[event]){
+  setup();cfg.sound_duty_pct=shared[d];Motor_Configure(&cfg);
+  MotorSound_Notify((MotorSoundEvent)event);MotorSound_Service(false);advance(1300,true);
+  assert(starts==counts[event]&&!Motor_GetFault()&&stats().completed[event]==1);
+  for(unsigned j=0;j<starts;++j)assert(duties[j]==shared[d]);
  }
  setup();Motor_Request(MOTOR_RAISE,50);advance(5,true);MotorSound_Notify(MOTOR_SOUND_SAVED);advance(30,true);assert(motor_output&&!wave&&!starts&&stats().suppressed);Motor_Stop();
  setup();MotorSound_Notify(MOTOR_SOUND_INVALID);Motor_Request(MOTOR_RAISE,50);advance(10,true);assert(motor_output&&!starts&&!MotorSound_Busy());Motor_Stop();
@@ -69,7 +78,7 @@ int main(void){
  setup();stall_timer=true;MotorSound_Notify(MOTOR_SOUND_INVALID);MotorSound_Service(false);advance(500,true);assert(!wave&&Motor_GetFault()==MOTOR_FAULT_TIMEOUT&&!stats().completed[0]);
  setup();MotorSound_Notify(MOTOR_SOUND_SAVED);start();physical_limits=1;advance(1,true);assert(!wave&&!Motor_GetFault());advance(3,true);assert(!MotorSound_Busy());
  setup();MotorSound_Notify(MOTOR_SOUND_SAVED);start();Motor_EmergencyStop();assert(!wave&&Motor_GetFault()==MOTOR_FAULT_EMERGENCY);advance(3,true);assert(!MotorSound_Busy());
- for(unsigned mode=2;mode<=4;++mode){setup();adc_mode=mode;MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!wave&&!stats().completed[2]&&Motor_GetFault()==(mode==4?MOTOR_FAULT_CURRENT:MOTOR_FAULT_SENSE));assert(stats().requested[1]==1);advance(1000,true);assert(stats().requested[1]==1);}
+ for(unsigned mode=2;mode<=4;++mode){setup();adc_mode=mode;MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!wave&&!stats().completed[2]&&Motor_GetFault()==(mode==4?MOTOR_FAULT_CURRENT:MOTOR_FAULT_SENSE));assert(stats().requested[1]==0);advance(1000,true);assert(stats().requested[1]==0);}
  /* A sample started in the last driven half-cycle still clips after normal end. */
  setup();clip_after_stop=true;MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(Motor_GetFault()==MOTOR_FAULT_SENSE&&!stats().completed[2]);
  /* A pending active conversion cannot disappear when a motion command preempts. */
@@ -80,7 +89,7 @@ int main(void){
  /* Every existing latched fault remains latched and cannot energise a melody. */
  setup();current_adc_raw=4095;current_adc_clipped=true;for(unsigned i=0;i<40;++i){Motor_Request(MOTOR_RAISE,50);advance(1,true);}assert(Motor_GetFault()==MOTOR_FAULT_SENSE);
  unsigned before=stats().requested[1];for(unsigned i=0;i<20;++i)Motor_Service();assert(stats().requested[1]==before);
- MotorSound_Notify(MOTOR_SOUND_FAULT);MotorSound_Service(false);advance(1000,true);assert(!starts&&!wave&&Motor_GetFault()==MOTOR_FAULT_SENSE&&!Motor_ResetFault());
+ MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(1000,true);assert(!starts&&!wave&&Motor_GetFault()==MOTOR_FAULT_SENSE&&!Motor_ResetFault());
  for(unsigned why=0;why<3;++why){setup();if(why==0)can_prepare=false;if(why==1)physical_limits=2;if(why==2)assert(Motor_BeginTeach());MotorSound_Notify(MOTOR_SOUND_SAVED);MotorSound_Service(false);advance(700,true);assert(!starts&&!wave&&!MotorSound_Busy());assert(stats().last_reason==(why==0?MOTOR_SOUND_HEIGHT_SAVE:why==1?MOTOR_SOUND_LIMIT_SWITCH:MOTOR_SOUND_TEACHING));}
  /* Motion startup exceptions must never weaken sound clipping protection. */
  setup();cfg.envelope[0].time_ms[0]=10;cfg.envelope[0].time_ms[1]=50;
@@ -100,7 +109,7 @@ int main(void){
  /* Completion flag only on actual target crossing, including configured bound. */
  setup();assert(Motor_SetHeight(179));assert(Motor_MoveTo(180));for(unsigned i=0;i<200;++i){if(motor_output)++encoder_counter;advance(1,true);}assert(Motor_TakeTargetReached()&&!Motor_TakeTargetReached()&&!motor_output);
  setup();assert(Motor_MoveTo(100));advance(10,true);Motor_Stop();assert(!Motor_TakeTargetReached());
- puts("PASS: exact four melodies/gaps/duties, once-only, nonblocking service, touch/motion/stop/emergency preemption, lease/timer/ADC/current/limit/epoch gates, active/off/final-conversion clipping, latched-fault suppression, prepare failure, tick wrap, target completion reasons");
+ puts("PASS: exact three melodies/gaps/shared duty and ignored reserved Fault ID, once-only, nonblocking service, touch/motion/stop/emergency preemption, lease/timer/ADC/current/limit/epoch gates, active/off/final-conversion clipping, latched-fault suppression, prepare failure, tick wrap, target completion reasons");
 }
 '''
 if __name__=='__main__':

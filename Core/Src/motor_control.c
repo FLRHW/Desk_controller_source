@@ -10,13 +10,13 @@ static volatile MotorFault fault;
 static MotorDirection requested, active, previous;
 static unsigned duty, applied_duty;
 static uint32_t renewed_at, stopped_at, prepared_at;
-static bool supervised, teaching;
+static bool supervised, teaching, diagnostic;
 static uint8_t limit_blocked, limit_filter;
 static uint32_t limit_release_at[2];
 static volatile bool height_valid, moving_to;
 static DeviceSettings config;
 static volatile uint32_t service_at, current_at;
-static uint32_t reference_epoch, teaching_epoch;
+static uint32_t reference_epoch, motion_epoch;
 static int64_t timed_height_q;
 static uint64_t timed_remainder;
 static uint32_t timed_tick_at,timed_area,timed_drive_ms;
@@ -163,7 +163,7 @@ void Motor_Init(void)
     initialized = false;timed_tick_at=MotorIO_Millis();timed_height_q=0;timed_remainder=0;timed_area=timed_drive_ms=0;timed_verify=false; motion_current=(MotorCurrent){0};excitation_started=motion_sample_valid=false;
     sound_reset();fault_detail=(MotorFaultDetail){0};target_reached=false;user_stopping=ramp_target=false;
     direction_reversed = false; current_ready = false;
-    supervised = height_valid = moving_to = teaching = false;
+    supervised = height_valid = moving_to = teaching = diagnostic = false;
     requested = active = previous = MOTOR_STOP;
     duty = applied_duty = 0;
     renewed_at = stopped_at = prepared_at = MotorIO_Millis();
@@ -292,6 +292,14 @@ void Motor_Request(MotorDirection direction, unsigned percent)
     MotorIO_Unlock(key);
 }
 
+void Motor_TestMode(bool enabled)
+{
+    Motor_Stop();
+    uint32_t key=MotorIO_Lock();
+    diagnostic=enabled;
+    MotorIO_Unlock(key);
+}
+
 static void motor_tick(uint32_t now)
 {
     timed_tick(now);
@@ -300,7 +308,7 @@ static void motor_tick(uint32_t now)
         EncoderSnapshot e;
         bool had_height=height_valid;
         bool valid=!had_height || position_sample(&e);
-        bool bound=had_height && valid &&
+        bool bound=(!diagnostic || ramp_target) && had_height && valid &&
             ((active==MOTOR_RAISE && e.counts>=high_count) || (active==MOTOR_LOWER && e.counts<=low_count));
         bool target=ramp_target && had_height && valid &&
             ((target_direction==MOTOR_RAISE && e.counts>=target_count) ||
@@ -338,6 +346,11 @@ static void motor_tick(uint32_t now)
         }
         MotorDirection physical = direction_reversed ?
             (requested == MOTOR_RAISE ? MOTOR_LOWER : MOTOR_RAISE) : requested;
+        if(supervised && !moving_to && !teaching && !diagnostic && !config.timed.mode) {
+            EncoderSnapshot e;Encoder_Read(&e);
+            if(!e.ready || e.fault){trip(MOTOR_FAULT_ENCODER,now);return;}
+            progress_count=e.counts;progress_at=now;motion_epoch=e.epoch;
+        }
         if(previous!=requested)timed_remainder=0; /* Directional denominators differ. */
         MotorIO_Direction(physical); /* PWM remains low throughout setup. */
         active = previous = requested; prepared_at = now; state = MOTOR_STARTING;
@@ -350,7 +363,7 @@ static void motor_tick(uint32_t now)
         if(moving_to&&!move_clock_started){move_at=now;move_clock_started=true;}
         unsigned output=ramp_duty(moving_to?preset_cruise_duty:duty,now);
         if (moving_to && output>duty) output=duty; /* Approach curve has priority. */
-        if(supervised && (!teaching || timed_verify) && height_valid) {
+        if(supervised && (!diagnostic || moving_to) && (!teaching || timed_verify) && height_valid) {
             EncoderSnapshot e;
             if(!position_sample(&e)) {trip(MOTOR_FAULT_ENCODER,now);return;}
             unsigned approach=limit_approach(moving_to?preset_cruise_duty:duty,e.counts,requested);
@@ -431,7 +444,6 @@ static void trip(MotorFault reason, uint32_t now)
            cannot treat the taper as already stopped. */
     } else stop_at(now);
     fault = reason; state = MOTOR_FAULT;
-    if(fresh)MotorSound_Notify(MOTOR_SOUND_FAULT);
 }
 
 void Motor_ReadFaultDetail(MotorFaultDetail *out)
@@ -522,7 +534,7 @@ bool Motor_BeginTeach(void)
     uint32_t key=MotorIO_Lock();
     EncoderSnapshot e; Encoder_Read(&e);
     bool ok=initialized && supervised && current_ready && !fault && (config.timed.mode || (e.ready && !e.fault));
-    if (ok) { teaching=true; teaching_epoch=e.epoch; height_valid=false;timed_drive_ms=timed_area=0;timed_verify=false; }
+    if (ok) { teaching=true; motion_epoch=e.epoch; height_valid=false;timed_drive_ms=timed_area=0;timed_verify=false; }
     MotorIO_Unlock(key); return ok;
 }
 bool Motor_BeginTimed(bool verify,unsigned anchor_cm)
@@ -545,7 +557,7 @@ void Motor_Configure(const DeviceSettings *settings)
 {
     Motor_Stop();
     uint32_t key = MotorIO_Lock();
-    teaching=false; limit_blocked=limit_filter=0;
+    teaching=diagnostic=false; limit_blocked=limit_filter=0;
     limit_release_at[0]=limit_release_at[1]=MotorIO_Millis()-20U;
     if (!settings || Settings_Error(settings)) {
         supervised = true; height_valid = false;
@@ -718,7 +730,7 @@ static void supervise_tick(uint32_t now)
             return;
         }
         Encoder_Read(&e);
-        if (!e.ready || e.fault || e.epoch!=teaching_epoch) trip(MOTOR_FAULT_ENCODER,now);
+        if (!e.ready || e.fault || e.epoch!=motion_epoch) trip(MOTOR_FAULT_ENCODER,now);
         return;
     }
     bool had_reference = height_valid;
@@ -729,24 +741,35 @@ static void supervise_tick(uint32_t now)
          (target_direction == MOTOR_LOWER && e.counts <= target_count))) {
         requested = MOTOR_STOP; moving_to = false; stop_at(now);target_reached=true;return;
     }
-    if (position && ((requested == MOTOR_RAISE && e.counts >= high_count) ||
+    if (position && (!diagnostic || moving_to) && ((requested == MOTOR_RAISE && e.counts >= high_count) ||
                      (requested == MOTOR_LOWER && e.counts <= low_count))) {
         requested = MOTOR_STOP; moving_to = false; stop_at(now); return;
     }
-    if (!moving_to) return;
-    duty = preset_duty(e.counts); /* Tick-level updates also cover LCD delays. */
-    if (move_clock_started && (uint32_t)(now - move_at) >= move_runtime_ms) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
-    if(config.timed.mode)return; /* Time estimates cannot prove physical progress. */
+    bool jog=!moving_to;
+    if(jog) {
+        /* Test mode bypasses direction/progress and soft height bounds only.
+           Check decoded sign even without an absolute height reference. */
+        if(diagnostic || config.timed.mode || active==MOTOR_STOP || requested==MOTOR_STOP)return;
+        if(!e.ready || e.fault || e.epoch!=motion_epoch){trip(MOTOR_FAULT_ENCODER,now);return;}
+    } else {
+        duty = preset_duty(e.counts); /* Tick-level updates also cover LCD delays. */
+        if (move_clock_started && (uint32_t)(now - move_at) >= move_runtime_ms) { trip(MOTOR_FAULT_RUN_TIME, now); return; }
+        if(config.timed.mode)return; /* Time estimates cannot prove physical progress. */
+    }
+    MotorDirection expected=jog?active:target_direction;
     /* Require at least one decoded count per second. Track the best count so
        noise/oscillation cannot renew progress by returning to an old position. */
-    if ((target_direction == MOTOR_RAISE && e.counts > progress_count) ||
-        (target_direction == MOTOR_LOWER && e.counts < progress_count)) {
+    if ((expected == MOTOR_RAISE && e.counts > progress_count) ||
+        (expected == MOTOR_LOWER && e.counts < progress_count)) {
         progress_count = e.counts; progress_at = now;
     }
-    int64_t wrong = (int64_t)motion_scale() / 1000; /* 0.1 cm. */
+    uint32_t wrong = motion_scale() / 1000U; /* 0.1 cm. */
     if (wrong < 4) wrong = 4;
-    if ((target_direction == MOTOR_RAISE && e.counts < progress_count - wrong) ||
-        (target_direction == MOTOR_LOWER && e.counts > progress_count + wrong)) {
+    /* Updating the best count above makes this backward distance nonnegative.
+       Unsigned subtraction remains defined at either end of the64-bit range. */
+    uint64_t backward=expected==MOTOR_RAISE ? (uint64_t)progress_count-(uint64_t)e.counts :
+                                               (uint64_t)e.counts-(uint64_t)progress_count;
+    if (backward>(uint64_t)wrong) {
         height_valid = false; trip(MOTOR_FAULT_WRONG_DIRECTION, now); return;
     }
     uint32_t ramp_ms=(uint32_t)config.ramp_up_ds*100U;
@@ -787,11 +810,10 @@ const char *Motor_FaultText(void)
 
 /* Parameters accepted on beep5861c76d; generator remains PWM2 bipolar. */
 typedef struct {uint16_t hz,ms;} SoundNote;
-static const SoundNote sound_notes[4][4]={
-    {{160,55},{110,55}},{{200,150},{130,180},{200,150},{130,180}},
-    {{1200,55},{1600,65}},{{900,90},{1200,90},{1600,180}}
+static const SoundNote sound_notes[]={
+    {160,55},{110,55},{1200,55},{1600,65},{900,90},{1200,90},{1600,180}
 };
-static const uint8_t sound_lengths[]={2,4,2,3},sound_duties[]={4,4,10,10};
+static const uint8_t sound_first[]={0,0,2,4},sound_lengths[]={2,0,2,3};
 enum {SOUND_IDLE,SOUND_GUARD,SOUND_SETUP,SOUND_RUN,SOUND_GAP,SOUND_TAIL,SOUND_CLEANUP};
 static volatile unsigned sound_phase,sound_pending,sound_event,sound_note;
 static volatile bool sound_owned;
@@ -835,7 +857,7 @@ void MotorSound_Init(bool (*prepare)(void))
 }
 void MotorSound_Notify(MotorSoundEvent event)
 {
-    if((unsigned)event>=MOTOR_SOUND_COUNT || config.sound_muted)return;
+    if((unsigned)event>=MOTOR_SOUND_COUNT || !sound_lengths[event] || config.sound_muted)return;
     uint32_t key=MotorIO_Lock();SOUND_RECORD(++sound_stats.requested[event]);
     SOUND_RECORD(sound_stats.last_event=event);
     /* All current latched faults are unsafe/unverified excitation conditions. */
@@ -981,7 +1003,7 @@ static void sound_tick(uint32_t now)
     }
     if(sound_phase==SOUND_RUN) {
         unsigned result=MotorIO_SoundResult();
-        if(result==2 || (uint32_t)(now-sound_started)>=sound_notes[sound_event][sound_note].ms+22U) {
+        if(result==2 || (uint32_t)(now-sound_started)>=sound_notes[sound_first[sound_event]+sound_note].ms+22U) {
             sound_trip(MOTOR_FAULT_TIMEOUT,now,MOTOR_SOUND_TIMING,0);return;
         }
         if(result==3){MotorSound_Cancel();return;}
@@ -998,8 +1020,8 @@ static void sound_tick(uint32_t now)
               (sound_phase==SOUND_GAP && (uint32_t)(now-sound_at)>=28U)) {
         MotorIO_SoundDirection();sound_started=now;sound_phase=SOUND_SETUP;
     } else if(sound_phase==SOUND_SETUP && (uint32_t)(now-sound_started)>=2U) {
-        const SoundNote *note=&sound_notes[sound_event][sound_note];
-        MotorIO_SoundStart(note->hz,note->ms,sound_duties[sound_event]);
+        const SoundNote *note=&sound_notes[sound_first[sound_event]+sound_note];
+        MotorIO_SoundStart(note->hz,note->ms,config.sound_duty_pct);
         sound_started=now;sound_sum=sound_samples=0;sound_excess=false;
         sound_phase=SOUND_RUN;SOUND_RECORD(++sound_stats.notes_started);SOUND_RECORD(sound_stats.last_reason=MOTOR_SOUND_PLAYING);
     }

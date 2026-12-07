@@ -3,11 +3,14 @@ from test_touch_calibration import fixture,run_test
 extra=r'''
 static DeviceSettings cfg;
 static uint8_t *flight,received[64];static bool busy,blocked,save_ok=true,home=true,touched;
-static unsigned prepares;
+static unsigned prepares,prepare_delay,prepare_abort;
 static uint8_t check(const uint8_t *p,unsigned n){uint8_t c=0;while(n--){c^=*p++;for(unsigned i=0;i<8;++i)c=(c<<1)^((c&128)?7:0);}return c;}
 bool DeskUSB_TxIdle(void){return !busy;}
 bool DeskUSB_Transmit(uint8_t *p,unsigned n){assert(n==64);if(blocked)return false;assert(!busy);flight=p;memcpy(received,p,64);busy=true;assert(check(received,63)==received[63]);return true;}
-static bool prepare(void){++prepares;return save_ok;}
+static bool prepare(void){++prepares;HAL_Delay(prepare_delay);
+ if(prepare_abort==1)DeskUSB_Link(false);
+ if(prepare_abort==2){uint8_t p[16]={'T','D',1,DESK_STOP};p[15]=check(p,15);DeskUSB_Receive(p,16);}
+ return save_ok;}
 static void poll(void){if(busy)assert(!memcmp(flight,received,64));DeskUSB_Poll(home,touched,&cfg,prepare);}
 static void cycle(unsigned ms){while(ms--){if(motor_output)encoder_counter+=(motor_direction==MOTOR_RAISE?1:-1);HAL_Delay(1);poll();}}
 static void frame(uint8_t p[16],unsigned op,unsigned seq,uint32_t arg,uint32_t token){
@@ -31,6 +34,7 @@ int main(void){
  Motor_Init();Encoder_Init();Motor_CurrentInit();Motor_Configure(&cfg);MotorSound_Init(prepare);assert(Motor_SetHeight(90));
  unsigned session=acquire();assert(session&&DeskUSB_Active());
  assert(request(DESK_FIELD,42,SET_SOUND_CURRENT,0)==DESK_OK&&received[48]==30);
+ assert(request(DESK_FIELD,43,SET_SOUND_DUTY,0)==DESK_OK&&received[48]==4);
  assert(request(DESK_JOG,11,MOTOR_RAISE,session)==DESK_OK&&prepares==1);cycle(20);assert(motor_output);
  assert(request(DESK_KEEPALIVE,11,0,session)==DESK_SEQUENCE); /* Replays do not renew. */
  cycle(200);assert(motor_output);assert(request(DESK_KEEPALIVE,12,0,session)==DESK_OK);
@@ -83,6 +87,16 @@ int main(void){
  request(DESK_STOP,99,0,0);stopped();
  session=acquire();physical_limits=2;cycle(1);assert(request(DESK_JOG,11,MOTOR_RAISE,session)==DESK_RANGE&&!motor_output);physical_limits=0;cycle(30);
  request(DESK_STOP,99,0,0);stopped();
+ /* Slow persistence can exceed the GUI deadline; cancellation must win.
+    No early ACK, drive or retry is allowed while preparation is unfinished. */
+ prepare_delay=80;prepare_abort=1;session=acquire();
+ frame(p,DESK_JOG,11,MOTOR_LOWER,session);DeskUSB_Receive(p,16);busy=false;poll();poll();
+ assert(!motor_output&&!DeskUSB_Active());
+ prepare_abort=2;session=acquire();
+ assert(request(DESK_JOG,11,MOTOR_LOWER,session)==DESK_SESSION&&!motor_output);
+ busy=false;poll();poll();prepare_abort=0;prepare_delay=300;session=acquire();
+ assert(request(DESK_JOG,11,MOTOR_LOWER,session)==DESK_SESSION&&!motor_output);
+ prepare_delay=0;request(DESK_STOP,99,0,0);stopped();
  /* Once-per-request invalid melody and once-per-completion target melody. */
  cfg.sound_muted=0;Motor_Configure(&cfg);session=acquire();MotorSoundStatus before_sound,after_sound;
  MotorSound_ReadStatus(&before_sound);assert(request(DESK_TARGET,11,0,session)==DESK_NOT_READY);
@@ -95,6 +109,24 @@ int main(void){
  assert(!Motor_MovingTo()&&!Motor_GetFault());cycle(10);MotorSound_ReadStatus(&after_sound);
  assert(after_sound.requested[MOTOR_SOUND_TARGET]==before_sound.requested[MOTOR_SOUND_TARGET]+1);
  request(DESK_STOP,99,0,0);stopped();
+ /* GUI jogs share the manual direction guard, including motor-flip errors. */
+ for(unsigned dir=MOTOR_RAISE;dir<=MOTOR_LOWER;++dir){
+  DeskUSB_Link(false);poll();Motor_Init();Encoder_Init();Motor_CurrentInit();
+  cfg.timed.mode=0;cfg.sound_muted=1;
+  Motor_Configure(&cfg);Motor_SetReversed(true);assert(Motor_SetHeight(90));
+  session=acquire();assert(request(DESK_JOG,11,dir,session)==DESK_OK);
+  cycle(30);assert(Motor_GetFault()==MOTOR_FAULT_WRONG_DIRECTION&&!motor_output);
+  cycle(10);assert(!motor_output);request(DESK_STOP,99,0,0);
+  assert(Motor_ResetFault());cycle(10);assert(!motor_output);
+ }
+ /* A connected/renewed GUI jog cannot hide loss of encoder progress. */
+ DeskUSB_Link(false);poll();Motor_Init();Encoder_Init();Motor_CurrentInit();
+ Motor_Configure(&cfg);assert(Motor_SetHeight(90));session=acquire();
+ assert(request(DESK_JOG,11,MOTOR_RAISE,session)==DESK_OK);seq=12;
+ for(unsigned i=0;i<1100&&!Motor_GetFault();++i){
+  HAL_Delay(1);poll();if(i%100==0)assert(request(DESK_KEEPALIVE,seq++,0,session)==DESK_OK);
+ }
+ assert(Motor_GetFault()==MOTOR_FAULT_STALL&&!motor_output);
  puts("PASS: USB framing/CRC, settings/status, sessions/sequences, heartbeat expiry, local priority, STOP under backpressure, overflow/disconnect, bounds, dirty-save gate, presets and held fault reset");
 }
 '''

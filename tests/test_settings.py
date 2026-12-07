@@ -234,17 +234,17 @@ int main(void){
     crc=record_crc(v10,112);memcpy(v10+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v10,128);
     assert(TouchCal_LoadSettings(&loaded)&&loaded.motor_reversed&&loaded.encoder_reversed&&
            !loaded.height_saved&&!loaded.height_dirty&&!loaded.saved_height_centi_cm&&
-           loaded.sound_current_da==30&&!loaded.height_reserved);
+           loaded.sound_current_da==30&&loaded.sound_duty_pct==4);
     assert(TouchCal_SaveSettings(&cal,&s));
     loaded=s;loaded.height_saved=2;assert(Settings_Error(&loaded));
     loaded=s;loaded.height_dirty=2;assert(Settings_Error(&loaded));
-    loaded=s;loaded.height_reserved=1;assert(Settings_Error(&loaded));
+    loaded=s;loaded.sound_duty_pct=0;assert(Settings_Error(&loaded));
     loaded=s;loaded.saved_height_centi_cm=36001;assert(Settings_Error(&loaded));
 
     /* Version 11's unused bytes must never become an enabled deceleration. */
     uint8_t v11[128];memcpy(v11,v10,128);version=11;memcpy(v11+4,&version,4);
     previous.height_saved=1;previous.height_dirty=0;previous.saved_height_centi_cm=9000;
-    previous.height_reserved=0;
+    previous.sound_duty_pct=0;
     memcpy(v11+48,&previous,44);memset(v11+92,0xa5,20);
     crc=record_crc(v11,112);memcpy(v11+112,&crc,4);memset(flash+128,255,1920);memcpy(flash+128,v11,128);
     assert(TouchCal_LoadSettings(&loaded)&&loaded.height_saved&&!loaded.height_dirty&&

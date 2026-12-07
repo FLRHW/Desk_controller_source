@@ -28,7 +28,7 @@ static void glyph(uint16_t x,uint16_t y,const char*s){
  if(!strcmp(s,"PROCEED"))++proceeds;
  if(!strcmp(s,"VALUE OUT OF RANGE"))++range_errors;
  if(!strcmp(s,"VALUE LIMIT REACHED"))++digit_errors;
- if(!strcmp(s,"TIMED"))++planned;
+ if(!strcmp(s,"TIMED (DEV)"))++planned;
  /* Mode is now a real draft setting and shows an unsaved marker. */
 }
 static void key(unsigned k){tap(43+(k%4)*78,95+(k/4)*39);}

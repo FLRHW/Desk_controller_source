@@ -1,0 +1,5 @@
+Runtime source: 8950254a27c6f4a85474ddfe2400be6d19bd1845
+Maintainer build checkout: 1553c5a510cd2d46aa3de5f0f696cbf9c54b8e1e
+Artifact and HEX post-build configuration commit: f756ed2461ecaad3befc10f15a9d8bf2bea9512f
+Build: STM32CubeIDE Debug, -Os, -flto, -flto-partition=one
+Compiler version: not independently supplied

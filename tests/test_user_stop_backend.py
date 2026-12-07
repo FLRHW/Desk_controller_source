@@ -40,6 +40,11 @@ int main(void){
  assert(!output()&&!Motor_GetFault()&&!Motor_TakeTargetReached());
  setup(50);assert(Motor_SetHeight(179));manual(MOTOR_RAISE);Motor_UserStop();count=100;++tick;Motor_Tick1ms(tick);
  assert(!output()&&!Motor_GetFault()); /* Configured Max=180. */
+ /* Test-mode software overtravel must not truncate a50ms release taper. */
+ setup(50);Motor_TestMode(true);assert(Motor_SetHeight(180));manual(MOTOR_RAISE);
+ Motor_UserStop();count=100;phases=0;
+ for(unsigned q=1;q<=200;++q){quarter();if(q<200)assert(output());}
+ assert(!output()&&!Motor_GetFault());Motor_TestMode(false);
  /* Reversal guard begins at actual OFF, not at the user's initial release. */
  setup(50);manual(MOTOR_RAISE);Motor_UserStop();phases=0;for(unsigned q=0;q<200;++q)quarter();
  unsigned off_at=tick;for(unsigned i=0;i<249;++i){Motor_Request(MOTOR_LOWER,70);advance(1,false);}

@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 #define SETTINGS_CURRENT_MAX_DA 80U /* 8.0 A, in0.1-A steps. */
+#define SETTINGS_SOUND_DUTY_MAX 50U
+#define SETTINGS_SOUND_DUTY_DEFAULT 4U
 #define SETTINGS_COLOUR_COUNT 12U
 #define SETTINGS_SAVER_TYPES 4U
 #define SETTINGS_TEXT_CAPACITY 11U /* 1000000.00 plus terminator. */
@@ -36,7 +38,7 @@ typedef struct {
     uint8_t limits_swapped, limits_nc; /* Swap roles independently of NO/NC contact polarity. */
     int32_t saved_height_centi_cm; /* Last stopped position, 0.01 cm units. */
     uint8_t height_saved, height_dirty; /* Dirty means movement was not checkpointed. */
-    uint8_t sound_current_da, height_reserved; /* Independent0.1..3.0 A sound limit; v21 reuses byte42. */
+    uint8_t sound_current_da, sound_duty_pct; /* Independent0.1..8.0 A; shared1..50% duty, v22 byte43. */
     uint16_t decel_distance_mm; /* 0..1800 mm (0.0..180.0 cm); zero disables. */
     uint8_t min_pwm_pct; /* Approach floor, capped at the direction's cruise duty. */
     uint8_t sound_muted; /* Zero: notifications ON (legacy/default); one: OFF. */
@@ -54,7 +56,7 @@ typedef enum {
     SET_RAISE_CURRENT, SET_LOWER_CURRENT, SET_ENCODER_SCALE, SET_MIN, SET_MAX, SET_LOWER, SET_RAISE,
     SET_M1, SET_M2, SET_M3, SET_SAVER_TIME, SET_DECEL_DISTANCE, SET_MIN_PWM, SET_MAX_RUN_TIME, SET_RAMP_UP,
     SET_RAISE_I1, SET_RAISE_T1, SET_RAISE_I2, SET_RAISE_T2,
-    SET_LOWER_I1, SET_LOWER_T1, SET_LOWER_I2, SET_LOWER_T2, SET_SOUND_CURRENT, SET_COUNT
+    SET_LOWER_I1, SET_LOWER_T1, SET_LOWER_I2, SET_LOWER_T2, SET_SOUND_CURRENT, SET_SOUND_DUTY, SET_COUNT
 } SettingField;
 
 typedef enum { THEME_BOXES, THEME_TEXT, THEME_HIGHLIGHT, THEME_VALUES, THEME_ROLES } ThemeRole;

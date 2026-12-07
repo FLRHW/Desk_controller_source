@@ -33,8 +33,8 @@ tests=r'''
 static void irq(void){gb.BSRR=0;tim.update=true;MotorIO_SoundIRQ();unsigned b=gb.BSRR;gb.latch=(gb.latch&~(b>>16))|(b&65535U);}
 int main(void){
  assert(MotorIO_Init());current_adc_ready=true;
- unsigned hz[]={160,110,200,130,1200,1600,900},duties[]={4,10};
- for(unsigned f=0;f<7;++f)for(unsigned d=0;d<2;++d){
+ unsigned hz[]={160,110,200,130,1200,1600,900},duties[]={1,4,10,20,50};
+ for(unsigned f=0;f<7;++f)for(unsigned d=0;d<5;++d){
   unsigned duration=55,cycles=(hz[f]*duration+999)/1000;
   MotorIO_SoundDirection();MotorIO_SoundStart(hz[f],duration,duties[d]);
   unsigned counts=150000000U/(2*hz[f]);assert(tim.ARR==counts-1&&tim.mode==7&&tim.CCR1==counts-counts*duties[d]/100&&tim.irq);
