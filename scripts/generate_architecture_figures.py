@@ -55,4 +55,6 @@ ax.set(title='Example current envelope: constant ceilings, not interpolation', x
 ax.set_xticks([0, .05, .25, .6], ['0', '50 (T1)', '250 (T2)', '600'])
 ax.grid(alpha=.2)
 fig.savefig(out / 'current_envelope.svg', bbox_inches='tight');plt.close(fig)
+for image in out.glob('*.svg'):
+    image.write_text('\n'.join(line.rstrip() for line in image.read_text().splitlines()) + '\n')
 print('Updated motion_profile.svg and current_envelope.svg')
