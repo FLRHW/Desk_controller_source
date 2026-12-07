@@ -93,6 +93,9 @@ void Motor_Init(void);
 /* Manual renewals need fresh validated held-button readings. Presets renew only
    through Motor_Service. Zero percent requests the bounded user stop. */
 void Motor_Request(MotorDirection direction, unsigned percent);
+/* Stopped transition for local Motor Test only: bypass manual direction/progress inference,
+   retaining current/switch/reference/lease/emergency protection. Not persisted. */
+void Motor_TestMode(bool enabled);
 /* Stop before changing physical polarity; logical speeds/directions stay the same. */
 void Motor_SetReversed(bool reversed);
 void Motor_Stop(void); /* Immediate internal/safety stop. */

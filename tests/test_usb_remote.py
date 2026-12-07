@@ -109,6 +109,24 @@ int main(void){
  assert(!Motor_MovingTo()&&!Motor_GetFault());cycle(10);MotorSound_ReadStatus(&after_sound);
  assert(after_sound.requested[MOTOR_SOUND_TARGET]==before_sound.requested[MOTOR_SOUND_TARGET]+1);
  request(DESK_STOP,99,0,0);stopped();
+ /* GUI jogs share the manual direction guard, including motor-flip errors. */
+ for(unsigned dir=MOTOR_RAISE;dir<=MOTOR_LOWER;++dir){
+  DeskUSB_Link(false);poll();Motor_Init();Encoder_Init();Motor_CurrentInit();
+  cfg.timed.mode=0;cfg.sound_muted=1;
+  Motor_Configure(&cfg);Motor_SetReversed(true);assert(Motor_SetHeight(90));
+  session=acquire();assert(request(DESK_JOG,11,dir,session)==DESK_OK);
+  cycle(30);assert(Motor_GetFault()==MOTOR_FAULT_WRONG_DIRECTION&&!motor_output);
+  cycle(10);assert(!motor_output);request(DESK_STOP,99,0,0);
+  assert(Motor_ResetFault());cycle(10);assert(!motor_output);
+ }
+ /* A connected/renewed GUI jog cannot hide loss of encoder progress. */
+ DeskUSB_Link(false);poll();Motor_Init();Encoder_Init();Motor_CurrentInit();
+ Motor_Configure(&cfg);assert(Motor_SetHeight(90));session=acquire();
+ assert(request(DESK_JOG,11,MOTOR_RAISE,session)==DESK_OK);seq=12;
+ for(unsigned i=0;i<1100&&!Motor_GetFault();++i){
+  HAL_Delay(1);poll();if(i%100==0)assert(request(DESK_KEEPALIVE,seq++,0,session)==DESK_OK);
+ }
+ assert(Motor_GetFault()==MOTOR_FAULT_STALL&&!motor_output);
  puts("PASS: USB framing/CRC, settings/status, sessions/sequences, heartbeat expiry, local priority, STOP under backpressure, overflow/disconnect, bounds, dirty-save gate, presets and held fault reset");
 }
 '''

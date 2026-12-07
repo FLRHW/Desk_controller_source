@@ -1087,9 +1087,11 @@ static void motor_test_status(const MotorStatus *motor, const EncoderSnapshot *e
 static void motor_test(void)
 {
     ui_stop_motion();
+    Motor_TestMode(true);
     bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
     ILI9341_FillScreen(ui_background);
     ILI9341_DrawStringNoDMA(8,2,"MOTOR TEST",ui_text,ui_background);
+    ILI9341_DrawStringNoDMA(166,2,"ENC CHECK OFF",ui_highlight,ui_background);
     ILI9341_DrawStringNoDMA(14,28,"COUNT",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(14,53,"CURRENT",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(14,78,"HEIGHT",ui_text,ui_background);
@@ -1104,7 +1106,7 @@ static void motor_test(void)
     while(1) {
         motor_test_poll(&touch);
         if(touch.action==TEST_BACK) {
-            ui_stop_motion();ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();return;
+            ui_stop_motion();Motor_TestMode(false);ui_idle_enabled=old_idle;ui_last_touch=HAL_GetTick();return;
         }
         if((uint32_t)(HAL_GetTick()-refreshed_at)<100U){ui_delay(10);continue;}
         refreshed_at=HAL_GetTick();
