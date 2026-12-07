@@ -72,7 +72,7 @@ static uint8_t height_old_uncertain;
 static uint16_t height_old_ink, height_old_background;
 static void height_checkpoint_poll(void);
 static bool height_prepare_motion(void);
-static bool height_prepare_manual(MotorDirection direction, unsigned percent);
+static bool height_prepare_manual(MotorDirection direction, unsigned percent, bool test);
 static void draw_height(void);
 static void menu_notice(const char *title,const char *line);
 /* Cooperative sound servicing, without renewing ordinary motion leases.
@@ -409,7 +409,7 @@ static bool usb_prepare(void)
     return ok && !Touch_IsPressed();
 }
 
-static bool height_prepare_manual(MotorDirection direction, unsigned percent)
+static bool height_prepare_manual(MotorDirection direction, unsigned percent, bool test)
 {
     if (teaching_view) { Motor_Service();
         if(timed_jog_direction && direction!=timed_jog_direction){Motor_UserStop();return false;}
@@ -418,7 +418,7 @@ static bool height_prepare_manual(MotorDirection direction, unsigned percent)
     /* The latched fault already owns its stop. Do not truncate its1ms current
        taper merely by polling a still-held button; release/Stop still wins. */
     if (Motor_GetFault()) return false;
-    if (Motor_GetState() == MOTOR_STOPPED) {
+    if (!test && Motor_GetState() == MOTOR_STOPPED) {
         int32_t height;
         if (Motor_GetHeight(&height) &&
             ((direction == MOTOR_RAISE && height >= (int32_t)ui_settings.max_cm * 100) ||
@@ -1036,7 +1036,7 @@ static void motor_test_poll(MotorTestTouch *touch)
         if (touch->tap && touch->stable >= 3) touch->tap_ready = true;
         if (movement && touch->stable >= 3 &&
             height_prepare_manual(hit == TEST_RAISE ? MOTOR_RAISE : MOTOR_LOWER,
-                                  hit == TEST_RAISE ? ui_settings.raise_pct : ui_settings.lower_pct)) {
+                                  hit == TEST_RAISE ? ui_settings.raise_pct : ui_settings.lower_pct, true)) {
             uint16_t fresh_x, fresh_y;
             if (Touch_GetPoint(&fresh_x, &fresh_y) && motor_test_button(fresh_x, fresh_y) == hit)
                 Motor_Request(hit == TEST_RAISE ? MOTOR_RAISE : MOTOR_LOWER,
@@ -1091,13 +1091,13 @@ static void motor_test(void)
     bool old_idle=ui_idle_enabled;ui_idle_enabled=false;
     ILI9341_FillScreen(ui_background);
     ILI9341_DrawStringNoDMA(8,2,"MOTOR TEST",ui_text,ui_background);
-    ILI9341_DrawStringNoDMA(166,2,"ENC CHECK OFF",ui_highlight,ui_background);
     ILI9341_DrawStringNoDMA(14,28,"COUNT",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(14,53,"CURRENT",ui_text,ui_background);
     ILI9341_DrawStringNoDMA(14,78,"HEIGHT",ui_text,ui_background);
     text_button(166,130,150,58,"RAISE",ui_box);
     text_button(4,130,150,58,"LOWER",ui_box);
     text_button(4,194,100,46,"BACK",ui_box);
+    ILI9341_DrawStringNoDMA(130,205,"ENC/HEIGHT OFF",ui_highlight,ui_background);
     char old_count[24]="",old_current[24]="",old_height[24]="";
     char old_inputs[24]="",old_status[48]="";
     int old_raise=-1,old_lower=-1;
@@ -2019,7 +2019,7 @@ void hmi_main(void)
             if (stable >= 3 && !tap_cancelled) tap_action = hit;
             if (stable >= 3 && (hit == 4 || hit == 5) &&
                 height_prepare_manual(hit == 4 ? MOTOR_RAISE : MOTOR_LOWER,
-                                      hit == 4 ? ui_settings.raise_pct : ui_settings.lower_pct)) {
+                                      hit == 4 ? ui_settings.raise_pct : ui_settings.lower_pct, false)) {
                 uint16_t fresh_x, fresh_y;
                 if (Touch_GetPoint(&fresh_x, &fresh_y) && button_at(fresh_x, fresh_y) == hit)
                     Motor_Request(hit == 4 ? MOTOR_RAISE : MOTOR_LOWER,

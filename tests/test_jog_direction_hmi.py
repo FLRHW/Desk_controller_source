@@ -11,7 +11,7 @@ static void label(const char*s){
  if(!strcmp(s,"WRONG DIRECTION")){++wrong_labels;assert(!motor_output);}
  if(!strcmp(s,"RESET - HOLD 3s"))++reset_labels;
  if(!strcmp(s,"MOTOR TEST"))++test_labels;
- if(!strcmp(s,"ENC CHECK OFF"))++bypass_labels;
+ if(!strcmp(s,"ENC/HEIGHT OFF"))++bypass_labels;
 }
 static void tap(unsigned t,unsigned x,unsigned y){contacts[n++]=(Contact){t,t+90,x,y};}
 static void run(unsigned end){
@@ -50,6 +50,15 @@ int main(void){
 
  assert(test_labels>=1&&bypass_labels==1&&motor_runs==2&&wrong_labels&&reset_labels);
  assert(Motor_GetFault()==MOTOR_FAULT_WRONG_DIRECTION);
+ /* Reproduce the reported boundary deadlock through the real menu and HMI
+    preflight. Wrong encoder sign crosses Min, then Lower must still energize. */
+ cfg.min_cm=74;cfg.max_cm=84;cfg.memory_cm[0]=74;cfg.memory_cm[1]=79;cfg.memory_cm[2]=84;cfg.saved_height_centi_cm=7400;cfg.decel_distance_mm=100;
+ cfg.min_pwm_pct=0;memset(flash,255,2048);assert(TouchCal_SaveSettings(&cal,&cfg));n=0;
+ tap(100,20,20);tap(400,60,140);tap(700,150,217);tap(1000,240,140);tap(1300,30,90);
+ contacts[n++]=(Contact){1600,1950,240,155};contacts[n++]=(Contact){2300,2650,60,155};
+ tap(2900,40,217);tap(3200,40,217);tap(3500,40,217);tap(3800,40,217);
+ motor_raises=motor_lowers=0;run(4200);
+ assert(motor_runs==2&&motor_raises&&motor_lowers&&!Motor_GetFault()&&bypass_labels==1);
  puts("PASS: Home Raise/Lower mismatch fault+reset/3-second recovery; Motor Test exemption ends on Back");
 }
 '''
@@ -58,5 +67,6 @@ if __name__ == '__main__':
     source = source.replace('static bool motor_output;', 'static int injected_delta;\nstatic unsigned end_at;\nstatic bool motor_output;')
     source = source.replace('for(uint32_t i=0;i<ms;++i){++tick;', 'for(uint32_t i=0;i<ms;++i){if(motor_output)encoder_counter=(uint16_t)(encoder_counter+injected_delta);++tick;')
     source = source.replace('    assert(tick<120000);', '    if(end_at&&tick>=end_at)longjmp(stop,1);\n    assert(tick<120000);')
+    source = source.replace('    if(label_override)label_override(s);', '    if(!strcmp(s,\"ENC/HEIGHT OFF\")){assert(x==130&&y==205);assert(x+strlen(s)*11<=320&&y+23<=240);}\n    if(label_override)label_override(s);')
     extra = extra.replace('n,end_at,wrong_labels', 'n,wrong_labels').replace('static int injected_delta=-4;', '')
     run_test(source + extra)

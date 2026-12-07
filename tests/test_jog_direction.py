@@ -66,6 +66,17 @@ int main(void){
  setup(true);Motor_TestMode(true);assert(Motor_MoveTo(100));
  for(unsigned i=0;i<40;++i){Motor_Service();if(motor_output)encoder_counter-=4;++tick;host_adc_tick();Motor_Tick1ms(tick);}
  mismatch();
+ /* Diagnostic commands can cross either software bound in both directions,
+    without a zero approach duty blocking retreat. Home bounds return on exit. */
+ for(unsigned upper=0;upper<2;++upper){
+  setup(true);cfg.min_cm=74;cfg.max_cm=84;cfg.memory_cm[0]=74;cfg.memory_cm[1]=79;cfg.memory_cm[2]=84;cfg.decel_distance_mm=100;cfg.min_pwm_pct=0;
+  Motor_Configure(&cfg);assert(Motor_SetHeight(upper?84:74));Motor_TestMode(true);
+  jog(upper?MOTOR_LOWER:MOTOR_RAISE,100,upper?4:-4);assert(motor_output&&!Motor_GetFault());
+  Motor_Stop();jog(upper?MOTOR_RAISE:MOTOR_LOWER,300,upper?-4:4);assert(motor_output&&!Motor_GetFault());
+  Motor_TestMode(false);assert(!motor_output);
+  assert(Motor_SetHeight(upper?84:74));jog(upper?MOTOR_RAISE:MOTOR_LOWER,30,0);
+  assert(!motor_output&&!Motor_GetFault());
+ }
  /* Current, clipping, switches, command freshness and emergency stay active. */
  setup(true);Motor_TestMode(true);current_adc_raw=3000;jog(MOTOR_RAISE,20,-4);
  assert(Motor_GetFault()==MOTOR_FAULT_CURRENT&&!motor_output);

@@ -308,7 +308,7 @@ static void motor_tick(uint32_t now)
         EncoderSnapshot e;
         bool had_height=height_valid;
         bool valid=!had_height || position_sample(&e);
-        bool bound=had_height && valid &&
+        bool bound=(!diagnostic || ramp_target) && had_height && valid &&
             ((active==MOTOR_RAISE && e.counts>=high_count) || (active==MOTOR_LOWER && e.counts<=low_count));
         bool target=ramp_target && had_height && valid &&
             ((target_direction==MOTOR_RAISE && e.counts>=target_count) ||
@@ -363,7 +363,7 @@ static void motor_tick(uint32_t now)
         if(moving_to&&!move_clock_started){move_at=now;move_clock_started=true;}
         unsigned output=ramp_duty(moving_to?preset_cruise_duty:duty,now);
         if (moving_to && output>duty) output=duty; /* Approach curve has priority. */
-        if(supervised && (!teaching || timed_verify) && height_valid) {
+        if(supervised && (!diagnostic || moving_to) && (!teaching || timed_verify) && height_valid) {
             EncoderSnapshot e;
             if(!position_sample(&e)) {trip(MOTOR_FAULT_ENCODER,now);return;}
             unsigned approach=limit_approach(moving_to?preset_cruise_duty:duty,e.counts,requested);
@@ -741,13 +741,13 @@ static void supervise_tick(uint32_t now)
          (target_direction == MOTOR_LOWER && e.counts <= target_count))) {
         requested = MOTOR_STOP; moving_to = false; stop_at(now);target_reached=true;return;
     }
-    if (position && ((requested == MOTOR_RAISE && e.counts >= high_count) ||
+    if (position && (!diagnostic || moving_to) && ((requested == MOTOR_RAISE && e.counts >= high_count) ||
                      (requested == MOTOR_LOWER && e.counts <= low_count))) {
         requested = MOTOR_STOP; moving_to = false; stop_at(now); return;
     }
     bool jog=!moving_to;
     if(jog) {
-        /* Test mode bypasses direction/progress only. Teaching has its own early path.
+        /* Test mode bypasses direction/progress and soft height bounds only.
            Check decoded sign even without an absolute height reference. */
         if(diagnostic || config.timed.mode || active==MOTOR_STOP || requested==MOTOR_STOP)return;
         if(!e.ready || e.fault || e.epoch!=motion_epoch){trip(MOTOR_FAULT_ENCODER,now);return;}
@@ -763,7 +763,7 @@ static void supervise_tick(uint32_t now)
         (expected == MOTOR_LOWER && e.counts < progress_count)) {
         progress_count = e.counts; progress_at = now;
     }
-    int64_t wrong = (int64_t)motion_scale() / 1000; /* 0.1 cm. */
+    uint32_t wrong = motion_scale() / 1000U; /* 0.1 cm. */
     if (wrong < 4) wrong = 4;
     /* Updating the best count above makes this backward distance nonnegative.
        Unsigned subtraction remains defined at either end of the64-bit range. */
