@@ -1,5 +1,38 @@
 # First-release bench validation
 
+## Release review and hardware confirmation — 2026-12-07
+
+This entry supersedes earlier hardware-pending statements for the Motor Test
+layout and software height-limit bypass. Executable source remains
+`8950254a27c6f4a85474ddfe2400be6d19bd1845`; this is a documentation-only update
+on `driver`, based on branch tip `9d9742287e0d910ae8c464567d1d076ce2926d06`.
+
+User hardware validation:
+- Approved Motor Test screen layout is displayed as required.
+- Both directions remain usable outside configured software height limits in
+  Motor Test; normal height limits apply again after leaving that screen.
+- Previously reported jog WRONG DIRECTION and NO PROGRESS protections take effect.
+  These observations complement the existing host tests; no new timing or
+  physical-switch/current fault-injection claims are implied.
+
+USB observation: establishing GUI communication initially needed two or three
+attempts while the board displayed Home and was still moving toward a locally
+requested preset. Repeating the scenario connected on the first attempt. No
+exact error text or reproducible cause was established. User explicitly chose
+to leave firmware/GUI unchanged and investigate if it recurs. Preserve the
+300 ms command watchdog, existing protections and no automatic movement retries.
+
+User approved the current README on `driver` as-is. No README wording or
+executable source changes are made here. Existing 69-suite regression and actual
+ARM build results remain applicable: FLASH 63296/63488 bytes (192 free), RAM
+25016/32768 bytes (7752 free). Tests/build were not rerun for this notes-only change.
+
+Remaining release actions: obtain the maintainer's final clean-build HEX with
+source commit and checksum; verify the packaged image matches the final source;
+complete release review, then merge to main and select/publish the version only
+when authorized. README approval does not itself authorize a merge or release.
+Timed mode retains its under-development designation.
+
 Created 2026-12-06. Firmware `driver`, GUI `main`; exact source commits and offline
 results are in SESSION_STATE.md. This checklist is prepared, **not executed on
 hardware by the agent**. Record the flashed firmware and running GUI commit,
