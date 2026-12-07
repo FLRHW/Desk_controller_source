@@ -49,8 +49,10 @@ this is not a claim that every fault combination has been exercised.
 - **Timed positioning remains under development.** Guided calibration, profile
   verification and recalibration lockout exist; accuracy/drift across loads are
   not release-qualified. Automatic accepted endpoint traversal is future work.
-- Encoder-loss and wrong-direction fault injection are deferred on hardware for
-  this release. Offline tests pass; existing protection remains enabled.
+- Preset wrong-direction detection is hardware-confirmed for reversed encoder
+  and motor configurations (7 December). Manual jogs do not yet warn on that
+  mismatch; an enhancement is backlogged. Encoder-loss hardware injection remains
+  deferred. Offline tests pass; existing protections remain enabled.
 - Single-page flash-journal erase/rollover is not power-fail atomic. Interrupted
   erase can lose settings/calibration. Ordinary dirty-position recovery does
   not make the whole journal atomic.

@@ -11,6 +11,34 @@ historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
 
 
+
+## Direction-mismatch hardware tests — 2026-12-07
+
+User deliberately reversed the encoder direction setting: manual Raise physically
+raised the desk while the displayed height decreased. Starting a preset then
+stopped movement with WRONG DIRECTION and a fault-reset button. User reports
+similar behaviour after deliberately choosing the wrong motor direction setting.
+Record preset mismatch detection for both configuration errors as user hardware
+PASS. Trip latency/distance and subsequent reset/no-restart recovery were not
+measured or separately confirmed in this report. Restore correct directions and
+the actual height reference before normal operation.
+
+This exposes the existing scope boundary: automatic encoder-based target travel
+checks wrong-way displacement; manual jogs do not use that same mismatch guard
+and can continue with an inconsistent direction/height indication. User expects
+a warning for a manual mismatch, which could indicate configuration or hardware
+trouble. Added to the firmware backlog; warn-only versus stop-and-latch policy,
+threshold and commissioning/calibration applicability need a separate decision.
+No new manual warning/protection or firmware change is implemented here.
+
+Missing-pulse/encoder-disconnection hardware injection remains deferred. Do not
+treat wrong-direction passes as validation of encoder-loss detection, every
+manual protection path or the entire fault matrix. This documentation-only update
+retains runtime88d8eb76, the66-suite/ARM build evidence and unchanged GUI runtime.
+No tests/build rerun, merge, tag or release publication for these observations.
+This dated result supersedes earlier statements that wrong-direction hardware
+testing was deferred; older dated sections remain delivery history.
+
 ## Release preparation — README review pending (2026-12-06)
 
 Prepared on driver from535d4dbbb1a49d5f3a6c78d636a221ad2e48de30. Runtime source

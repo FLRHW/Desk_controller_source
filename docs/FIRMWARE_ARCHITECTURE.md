@@ -291,8 +291,10 @@ The controller separates policy from hardware access so host tests can exercise
 real motion/USB/settings code with instrumented peripheral boundaries. Offline
 tests check logic and ordering; the ARM build checks target linking and memory;
 user bench tests check the fitted system. These are complementary forms of evidence.
-Encoder-loss/wrong-direction hardware injection remains deferred, timed accuracy
-remains under development, and the current hardware has no claimed independent
+Preset wrong-direction detection is hardware-confirmed for reversed encoder and
+motor configurations. Manual jogs do not yet issue the same mismatch warning;
+that enhancement is backlogged. Encoder-loss hardware injection remains deferred,
+timed accuracy remains under development, and the current hardware has no claimed independent
 end-switch gate. See [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md) for exact scope.
 
 ## Source map

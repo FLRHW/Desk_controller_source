@@ -135,9 +135,11 @@ User bench validation covers normal manual/preset operation, current envelopes,
 stop tapers, end switches and retreat, fault reset, watchdog recovery, persistence,
 USB/GUI interruption and reconnection, sounds and screensaver behaviour.
 
-Timed-mode accuracy remains under development. Encoder-loss and wrong-direction
-fault injection have not been hardware-tested for this first release; their
-software protections remain enabled and covered by offline tests.
+Timed-mode accuracy remains under development. Deliberately reversed motor and
+encoder configurations have been hardware-tested: preset travel stops with a
+wrong-direction fault. Manual jogs do not currently issue a direction-mismatch
+warning. Encoder-loss fault injection remains deferred on hardware; its software
+protections remain enabled and covered by offline tests.
 
 Settings use a single flash-page journal. Power loss during page erase/rollover
 can lose settings and calibration; the journal is not fully power-fail atomic.
