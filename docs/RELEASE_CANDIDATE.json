@@ -3,15 +3,15 @@
   "prepared_date": "2026-12-07",
   "repository": "FLRHW/Desk_controller_source",
   "branch": "driver",
-  "source_checkout_commit": "d12755cb481c4bef40a0f8351431e42d69300524",
-  "runtime_implementation_commit": "d12755cb481c4bef40a0f8351431e42d69300524",
+  "source_checkout_commit": "8950254a27c6f4a85474ddfe2400be6d19bd1845",
+  "runtime_implementation_commit": "8950254a27c6f4a85474ddfe2400be6d19bd1845",
   "source_changes_during_preparation": true,
   "compatible_gui_checkout": "a6561e0d1871dfcc3367582df6a516f762a527c1",
   "gui_runtime_commit": "3b19f732e16f038b3a02916faec858197a263cd8",
   "gui_tests": "Prior16-test result carried forward; GUI unchanged, not rerun here",
   "firmware_tests": {
-    "total": 68,
-    "passed": 68,
+    "total": 69,
+    "passed": 69,
     "suites": [
       "tests/test_board_port.py",
       "tests/test_current_envelope.py",
@@ -41,6 +41,7 @@
       "tests/test_motor_encoder_hmi.py",
       "tests/test_motor_hmi.py",
       "tests/test_motor_sound.py",
+      "tests/test_motor_test_layout.py",
       "tests/test_overcurrent_cutoff.py",
       "tests/test_presets_hmi.py",
       "tests/test_project_metadata.py",
@@ -89,27 +90,27 @@
   "reserved_settings_bytes": 2048,
   "artifacts": {
     "Desk_controller.elf": {
-      "bytes": 1607492,
-      "sha256": "bf892c1b12868b12f40f91a39fe8dd101f64faac791ffc9eec8ac27c6d4c26cd"
+      "bytes": 1607488,
+      "sha256": "d0848db3fa8280cc02f41f4b9d3b0db8d54c1db0e91de411962a8ba7dc17b782"
     },
     "Desk_controller.hex": {
-      "bytes": 178655,
-      "sha256": "034e00581593a15c081688666d4681e4ff1fd44a726c710f0a5cc6200b01c3e9"
+      "bytes": 178123,
+      "sha256": "2d079eab0b05c7dc803f342567dee2373302e7518c7469975775b0bdbec425e4"
     },
     "Desk_controller.bin": {
-      "bytes": 63484,
-      "sha256": "1d33f139980075b92309165c77f321249761d849ad9bcb4e8f28e48156862736"
+      "bytes": 63296,
+      "sha256": "ac83e4b236fd2a816584309affcbcc89a1ee1819a8db3762edffd4fcc6d29137"
     },
     "Desk_controller.map": {
-      "bytes": 669441,
-      "sha256": "f2d812e241fe679d247aa0884143d693a7c37b6ce17e5215e2952e856fdfd8db"
+      "bytes": 662898,
+      "sha256": "dd3ed2a03e6de61ed059d38c4670c1c19a700bf3afedaa7056624c8822cf9631"
     }
   },
   "notes": [
-    "Motor Test bypasses software height limits and approach deceleration as well as encoder direction/progress inference. Physical switches/current/clipping/reference-health/leases/emergency remain active.",
-    "New Motor Test soft-boundary fix and footer indicator are host-tested/ARM-built; hardware confirmation pending. Prior user reports confirm Home jog faults and diagnostic encoder-check bypass.",
-    "Application flash margin is4bytes with this exact toolchain. Do not distribute a stale binary if another clean build overflows.",
-    "ELF checksum depends on build paths/toolchain. Maintainer intends to provide its own HEX before release.",
+    "Approved Motor Test layout: HEIGHT LIMITS OFF header in Values; A/B/ENC Text labels and Values readings in right column; PWM values aligned with left readings.",
+    "Diagnostic soft-height and encoder direction/progress bypass unchanged; physical switches/current/other protections remain active.",
+    "69 host suites and ARM build pass; new layout and prior diagnostic software-height fix still need hardware confirmation.",
+    "Application flash free192bytes with the recorded toolchain. Maintainer intends to provide a clean-built HEX before release.",
     "Main, release tags and publication remain unchanged."
   ]
 }

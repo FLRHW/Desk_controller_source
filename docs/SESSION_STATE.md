@@ -2,7 +2,7 @@
 
 Date: 2026-12-07. Repository: FLRHW/Desk_controller_source. Branch: `driver`
 (`main` remains the pre-timing-fix snapshot).
-Current firmware source: `d12755cb481c4bef40a0f8351431e42d69300524` (Motor Test software-boundary/indicator fix).
+Current firmware source: `8950254a27c6f4a85474ddfe2400be6d19bd1845` (approved Motor Test layout).
 Includes the existing USB v1/motion implementation and Desk_controller project rename.
 History import: `40b5ac1300f3ec6cf9dca84c49afa268f374bbaa`; a following documentation
 commit records the move. `git log -1` gives branch tip. Earlier04d5cab recorded
@@ -13,6 +13,54 @@ hardware-confirmed production sounds. The old Touch PR #3 is historical.
 
 
 
+
+
+## Approved Motor Test layout — 2026-12-07
+
+Implementation8950254a27c6f4a85474ddfe2400be6d19bd1845, firmware driver; the following
+documentation commit records delivery. User approved a mockup after clarifying
+Values/Text/Highlights roles, then chose the single HEIGHT LIMITS OFF line beside
+MOTOR TEST in Values colour. Latest approval explicitly authorizes implementation.
+
+Implemented geometry (320x240,11px glyph width): MOTOR TEST at8,2; HEIGHT LIMITS
+OFF at125,2 (17characters ends at312, not the earlier miscounted16characters).
+A/B/ENC labels at231 on Count/Current/Height rows28/53/78; readings at275, in
+Values. No colon or X4. Left values share x110; PWM OFF0% and all normal PWM
+status values start there too. Count/current/height use110px cells, leaving a
+column gap before the right labels. Long values show OVERFLOW rather than
+painting across that column; START CLIP is the compact current warning. Right
+encoder state is IDLE/POS/NEG, or red ERR for a real sensor fault. Labels use
+Text; readings and the height-bypass header use Values. No palette is hardcoded.
+Motor fault messages retain red full-width status-row display. Timed PWM status
+retains EST; raw encoder diagnostics remain independently visible on the right.
+
+Removed the redundant combined A/B/X4 string and PWM/encoder concatenation.
+A shared cached-cell update loop erases only each cell's tail; it cannot clear
+header/right labels. Actual touch polling remains between each dynamic cell so
+slow display operations do not blindly renew a held movement command. Back,
+Lower-left/Raise-right hit areas, persistence, diagnostic bypass policy, physical
+switches, current/ADC protection, encoder tracking, USB, IWDG and settings layout
+are unchanged. The prior diagnostic software-height fix remains present.
+
+Fresh69/69 host regression suites PASS. New real-HMI rendering suite verifies
+both themes with distinct role colours, both A/B bits changing, encoder states,
+header/label/value coordinates, redraw isolation, screen fit and controls. Updated
+existing layout assertions reflect the intentional x58->x110 PWM move and separate
+ENC value. Existing slow-LCD, fault/reset, software-overtravel, taper and USB suites
+pass. Actual Arm GNU14.3.1 -Os/LTO build PASS: FLASH63296/63488B,192free;
+RAM25016/32768B,7752free including linker reservation. Compared with prior Motor
+Test fix:188B flash saved, no static RAM increase. Local hmi_main compiler stack
+estimate848B includes inlined code; it is not a measured maximum whole call stack.
+Target fingerprints and candidate checksums reflect this build.
+
+New layout is NOT hardware-validated yet. Prior jog-fault/diagnostic encoder-bypass
+hardware passes remain valid; configured-height bypass still awaits its requested
+retest. Next: pull, Refresh/Clean/Build/flash; check actual A/B bit values/colours,
+ENC state and PWM alignment, header readability during updates, both controls
+outside configured bounds and restored Home protection on Back. Restore correct
+wiring/directions and actual height after fault-injection tests. Rebuild intended
+release HEX from this source; do not reuse an older candidate. No main merge,
+version tag or release publication. Earlier dated sections are delivery history.
 
 ## Motor Test software-boundary and indicator fix — 2026-12-07
 

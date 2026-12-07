@@ -44,12 +44,12 @@ instructions, and the [architecture guide](FIRMWARE_ARCHITECTURE.md) for how it 
 
 ## Validation
 
-The complete ARM build and 68 automated firmware regression suites pass. User
+The complete ARM build and 69 automated firmware regression suites pass. User
 hardware tests confirm preset wrong-direction stops for reversed encoder and
 motor settings, and preset no-progress stops when either encoder channel is
 removed. Wrong-direction and no-progress faults on manual jogs are also
 hardware-confirmed. Motor Test encoder-check bypass is hardware-confirmed. Its software-height
-bypass and relocated ENC/HEIGHT OFF indicator are automatically tested; those
+bypass and new HEIGHT LIMITS OFF header and aligned diagnostic readings are automatically tested; those
 latest fixes await hardware confirmation.
 
 Detailed results and remaining cases are recorded in

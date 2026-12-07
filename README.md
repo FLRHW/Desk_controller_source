@@ -76,7 +76,7 @@ The verified Arm GNU 14.3.1 build uses:
 
 | Memory | Used | Available | Free |
 | --- | ---: | ---: | ---: |
-| Firmware flash | 63,484 bytes | 63,488 bytes | 4 bytes |
+| Firmware flash | 63,296 bytes | 63,488 bytes | 192 bytes |
 | RAM, including linker heap/stack reservation | 25,016 bytes | 32,768 bytes | 7,752 bytes |
 
 Compiler versions may produce different sizes. The linker rejects an image that
@@ -137,7 +137,7 @@ See the [USB protocol](docs/USB_PROTOCOL.md) for integration details.
 
 ## Validation and current boundaries
 
-The firmware passes **68 host regression suites** and a complete ARM build.
+The firmware passes **69 host regression suites** and a complete ARM build.
 User bench validation covers normal manual/preset operation, current envelopes,
 stop tapers, end switches and retreat, fault reset, watchdog recovery, persistence,
 USB/GUI interruption and reconnection, sounds and screensaver behaviour.
@@ -147,9 +147,10 @@ encoder configurations have been hardware-tested: preset travel stops with a
 wrong-direction fault. Disconnecting either encoder channel before or during a
 preset also produces a no-progress fault. Home and USB manual jogs now use both
 checks; both jog faults have user hardware confirmation. Motor Test's encoder-check bypass is also hardware-confirmed. Its diagnostic
-software-height bypass and corrected indicator are automatically tested and await
-hardware confirmation. In Motor Test, ENC/HEIGHT OFF identifies bypassed direction,
-progress and software-height checks; physical switches, current and other fault
+software-height bypass and new layout are automatically tested and await
+hardware confirmation. Motor Test shows HEIGHT LIMITS OFF beside its title and provides separate A/B
+channel and encoder-state readings. It bypasses encoder direction/progress and
+software-height checks for diagnosis; physical switches, current and other fault
 protections remain active.
 
 Settings use a single flash-page journal. Power loss during page erase/rollover
