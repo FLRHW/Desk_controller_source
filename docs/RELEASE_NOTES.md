@@ -46,8 +46,9 @@ instructions, and the [architecture guide](FIRMWARE_ARCHITECTURE.md) for how it 
 The complete ARM build and 68 automated firmware regression suites pass. User
 hardware tests confirm preset wrong-direction stops for reversed encoder and
 motor settings, and preset no-progress stops when either encoder channel is
-removed. The extension of these checks to manual jogs is implemented and
-automatically tested; its hardware confirmation is pending.
+removed. Wrong-direction and no-progress faults on manual jogs are also
+hardware-confirmed. Motor Test bypass and exit restoration are automatically
+tested; their hardware confirmation is pending.
 
 Detailed results and remaining cases are recorded in
 [release validation](RELEASE_VALIDATION.md).

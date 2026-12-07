@@ -146,7 +146,8 @@ Timed-mode accuracy remains under development. Deliberately reversed motor and
 encoder configurations have been hardware-tested: preset travel stops with a
 wrong-direction fault. Disconnecting either encoder channel before or during a
 preset also produces a no-progress fault. Home and USB manual jogs now use both
-checks; that extension is automatically tested and awaits hardware confirmation.
+checks; both jog faults have user hardware confirmation. Motor Test bypass and
+exit restoration are automatically tested and await hardware confirmation.
 Motor Test deliberately bypasses direction/progress inference for diagnosis,
 while retaining the other protections.
 

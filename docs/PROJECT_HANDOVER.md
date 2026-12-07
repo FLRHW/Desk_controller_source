@@ -13,6 +13,26 @@ historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
 
 
+
+## Jog fault hardware confirmation — 2026-12-07
+
+Following the e6e42174 implementation (delivery bef5fcb), user confirms that both
+WRONG DIRECTION and NO PROGRESS now take effect on manual jogs. Record both jog
+fault detections as user hardware PASS. This report does not specify separate
+Home/USB input cases, both directions, measured trip timing, a complete reset
+sequence or Motor Test exemption/exit checks; do not infer that whole matrix.
+
+Next bench action: verify Motor Test permits inspecting wrong-sign/missing-count
+feedback, and Back restores the Home jog guards. Restore correct wiring, direction
+settings and actual height reference afterwards. Motor Test exemption/exit remains
+host-tested and hardware-pending. Prior preset wrong-sign/missing-channel hardware
+passes remain valid. No new firmware, build or regression rerun is required for
+this documentation update; runtime remains e6e42174 with68 passing host suites and
+the recorded ARM build (FLASH63392/63488B,96free; RAM25016/32768B). README review,
+maintainer-built HEX and release publication remain separate pending work.
+This result supersedes the earlier blanket statement that jog faults were
+hardware-pending; older dated sections remain delivery history.
+
 ## Home/USB jog encoder supervision and documentation review — 2026-12-07
 
 Implementation: `e6e42174eaf8e4b5351c6f722421ef705b83202c`, firmware driver; the
