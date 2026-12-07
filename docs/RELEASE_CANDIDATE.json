@@ -3,8 +3,8 @@
   "prepared_date": "2026-12-07",
   "repository": "FLRHW/Desk_controller_source",
   "branch": "driver",
-  "source_checkout_commit": "e6e42174eaf8e4b5351c6f722421ef705b83202c",
-  "runtime_implementation_commit": "e6e42174eaf8e4b5351c6f722421ef705b83202c",
+  "source_checkout_commit": "d12755cb481c4bef40a0f8351431e42d69300524",
+  "runtime_implementation_commit": "d12755cb481c4bef40a0f8351431e42d69300524",
   "source_changes_during_preparation": true,
   "compatible_gui_checkout": "a6561e0d1871dfcc3367582df6a516f762a527c1",
   "gui_runtime_commit": "3b19f732e16f038b3a02916faec858197a263cd8",
@@ -89,26 +89,27 @@
   "reserved_settings_bytes": 2048,
   "artifacts": {
     "Desk_controller.elf": {
-      "bytes": 1607460,
-      "sha256": "fb651cf7c2d3d8758a62b3b8e604bac0dd613c0250639b0edf2fa6dbc9be558c"
+      "bytes": 1607492,
+      "sha256": "bf892c1b12868b12f40f91a39fe8dd101f64faac791ffc9eec8ac27c6d4c26cd"
     },
     "Desk_controller.hex": {
-      "bytes": 178393,
-      "sha256": "5e37308bda31e9db83ca14c95f100d2f969f287b91fdca70bad5bf83a4b061ef"
+      "bytes": 178655,
+      "sha256": "034e00581593a15c081688666d4681e4ff1fd44a726c710f0a5cc6200b01c3e9"
     },
     "Desk_controller.bin": {
-      "bytes": 63392,
-      "sha256": "e468afe43b9a307def7567760beaa294f7aee8aa61aaf58529abff55668be64d"
+      "bytes": 63484,
+      "sha256": "1d33f139980075b92309165c77f321249761d849ad9bcb4e8f28e48156862736"
     },
     "Desk_controller.map": {
-      "bytes": 649492,
-      "sha256": "7cf85236477f4a591d5ac51d20498bcb3998567b797b741ddba0c0e8735fae43"
+      "bytes": 669441,
+      "sha256": "f2d812e241fe679d247aa0884143d693a7c37b6ce17e5215e2952e856fdfd8db"
     }
   },
   "notes": [
-    "New encoder-mode Home/USB jog direction and no-progress guards; Motor Test bypasses those two inferences only.",
-    "New jog and diagnostic changes are host-tested/ARM-built, not yet hardware-validated.",
-    "ELF checksum depends on build paths/toolchain. Maintainer intends to supply a locally built HEX before release.",
-    "Review candidate only; main, tags and publication remain unchanged."
+    "Motor Test bypasses software height limits and approach deceleration as well as encoder direction/progress inference. Physical switches/current/clipping/reference-health/leases/emergency remain active.",
+    "New Motor Test soft-boundary fix and footer indicator are host-tested/ARM-built; hardware confirmation pending. Prior user reports confirm Home jog faults and diagnostic encoder-check bypass.",
+    "Application flash margin is4bytes with this exact toolchain. Do not distribute a stale binary if another clean build overflows.",
+    "ELF checksum depends on build paths/toolchain. Maintainer intends to provide its own HEX before release.",
+    "Main, release tags and publication remain unchanged."
   ]
 }

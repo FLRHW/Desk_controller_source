@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Desk_controller_source. Active branch: `driver`; historical
 published snapshot: `main`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Firmware source: `e6e42174eaf8e4b5351c6f722421ef705b83202c` (2026-12-06).
+Firmware source: `d12755cb481c4bef40a0f8351431e42d69300524` (2026-12-06).
 Includes USB v1 and the Desk_controller project rename; latest delivery adds shared sound duty,8-A sound ceiling and Values-coloured savers.
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
@@ -13,6 +13,57 @@ historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
 
 
+
+
+## Motor Test software-boundary and indicator fix — 2026-12-07
+
+Implementation d12755cb481c4bef40a0f8351431e42d69300524; the following documentation
+commit records delivery on driver. User hardware report: diagnostic direction and
+no-progress bypass both work. Two defects were then found: software height limits
+still blocked one jog after reversed encoder counts crossed a configured boundary;
+and only EN remained of ENC CHECK OFF at the top, overlapping A/B/X4 status.
+The latter was exactly the input redraw clearing x187..308 on the same top row.
+
+Implemented: Motor Test bypasses the HMI's software-height start rejection and
+controller software bounds/approach deceleration for diagnostic manual jogging.
+Its release/current tapers also ignore those software bounds, so the ordinary50ms
+release is not truncated merely because diagnostic counts crossed Min/Max. The
+physical limit switches, current/clipping, reference health/epoch checks, command/
+foreground/USB leases, reversal guard, emergency and fault latch remain active.
+Normal Home/USB jogs and presets retain configured height bounds. Motor Test Back
+stops drive and disables its nonpersistent mode; configuration/init clear it too.
+The HMI passes an explicit diagnostic flag to its preparation helper rather than
+adding a second global mode that could leak into Home. Dirty-height preparation,
+checkpoint format and existing teaching/timed behaviour are unchanged.
+
+Indicator is now ENC/HEIGHT OFF at x130,y205 beside Back, in Highlights colour.
+It indicates encoder direction/progress and software-height bypass, not disabled
+physical switches/current protection. Its23px text row fits the footer and cannot
+be erased by the top A/B input refresh or count/current/height/status redraws.
+
+68/68 host suites PASS. Extended real-HMI regression reproduces Min74/Max84,
+reversed feedback, a Raise jog below Min and a subsequent Lower jog. Controller
+cases cover both bounds, diagnostic approach-floor behaviour, restored normal
+bounds on exit, and retained other guards. The real timer backend proves a50ms
+release completes despite diagnostic overtravel. Text renderer checks exact footer
+coordinates and screen fit. The actual Arm GNU14.3.1 -Os/LTO build passes:
+FLASH63484/63488B (4free), RAM25016/32768B (7752free). Delta:+92FLASH/no RAM.
+Initial implementation overflowed12B; passing a scoped HMI argument instead of
+storing a duplicate global mode recovered16B without removing protections. The
+wrong-distance threshold now uses its mathematically equivalent32-bit calculation
+(scale is uint32 and the divided result fits); regression thresholds unchanged.
+
+New boundary/indicator fixes are NOT hardware-validated yet. Prior Home jog
+WRONG DIRECTION/NO PROGRESS and Motor Test encoder-bypass passes remain valid;
+do not describe the diagnostic software-height bypass as healthy before retest.
+Next: pull driver, clean/build/flash; verify both jog buttons work below Min/above
+Max with reversed feedback, footer indicator remains intact, physical switches
+still block travel toward the engaged stop, release stops normally, and exiting
+restores Home guards. Keep physical-end clearance and restore correct wiring,
+directions and actual height after testing. Rebuild any intended release HEX from
+this source after testing; only4bytes headroom means toolchain differences can
+make a local build overflow. No main merge, tag or release publication occurred.
+Older dated sections below are delivery history; this section is current.
 
 ## Jog fault hardware confirmation — 2026-12-07
 

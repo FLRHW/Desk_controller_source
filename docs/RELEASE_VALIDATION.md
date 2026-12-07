@@ -9,6 +9,13 @@ commands automatically.
 
 
 
+
+## Motor Test boundary fix — 2026-12-07
+
+New d12755cb fixes software-height rejection/approach/stop-cap interference in
+Motor Test and moves the overwritten warning to footer ENC/HEIGHT OFF.68 suites
+and ARM build PASS; FLASH63484/63488B,4free. New fixes are hardware-pending.
+
 ## Jog supervision update — 2026-12-07
 
 New e6e42174 Home/USB encoder direction and progress faults are implemented and
@@ -129,7 +136,7 @@ release for ordinary bench movement; do not bypass a fault to continue a test.
 | P3 | Raise/lower envelope P1, P2, P3 using low test limits | Intended ceiling/phase trips, fault detail shows correct direction/point/time/current, correct1ms ordinary-overcurrent cutoff. Check actual current against displayed value. | User explicitly reports current envelope tested and validated2026-12-06. This new delivery changes audio settings only; no new electrical captures supplied. |
 | P4 | Preset wrong direction and missing encoder channels | Fault stops movement and shows reset. | User PASS: reversed encoder/motor settings produce WRONG DIRECTION; removing ENCB before/during a preset gives NO PROGRESS; same behaviour reported for ENCA. Exact distance/latency and full wiring-fault matrix not measured. |
 | P4a | Home/USB jog wrong direction and missing counts | WRONG DIRECTION/NO PROGRESS, outputs stop, Home reset appears; healthy held reset never resumes. | User PASS2026-12-07: both faults now take effect on jog. Input source, separate directions, timing/reset sequence not specified; do not infer full Home/USB matrix. Host tests cover those paths. |
-| P4b | Motor Test diagnostic exception | Wrong direction/no counts can be inspected; current, clipping, switches, leases and emergency remain active; Back restores jog guards. | Host PASS / hardware pending. |
+| P4b | Motor Test diagnostic exception | Allow wrong sign/missing counts and software-height overtravel; physical switches/current/leases remain active; Back restores normal bounds and encoder checks; footer remains readable. | User PASS for direction/progress bypass. User found software-boundary deadlock and overwritten top indicator; fixed d12755cb with controller/real-HMI/timer host tests. New boundary/indicator fix and detailed exit matrix hardware-pending. |
 | P5 | Configured Min/Max, M1–M3 and distance deceleration | Bounds enforced, approach slows, minimum PWM floor does not permit overtravel, no movement toward an already reached bound. | Basic GUI jog/presets reported working; full matrix not run |
 | P6 | Short preset timeout with deliberately small full-travel runtime | Proportional budget/overhead applies; runtime fault stops with50ms taper and remains independent of progress/current protection. Manual max-runtime behaviour is unchanged. | User PASS2026-12-06: shortening configured maximum causes run-time fault. Prior taper timing report remains PASS; exact proportional allowance and runtime-fault reset sequence were not measured/reported in this check. |
 | P7 | Healthy fault reset versus held/invalid/uncorrected inputs |3s on-screen reset highlights and disappears on successful acknowledgement; no automatic restart. Failed health checks stay stopped. | Local reset/highlight previously reported working. GUI user PASS: early release leaves fault latched; full3s hold clears a healthy fault with no movement restart. Fault type, unhealthy-sensor refusal and full input/drag-off matrix not separately verified. |

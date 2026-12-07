@@ -13,7 +13,8 @@ with a touchscreen interface and optional Linux desktop control over USB.
 - Separate raise/lower speeds and three-stage current envelopes, ramp-up time,
   distance-based deceleration, minimum PWM and configurable preset run time.
 - Encoder direction and no-progress protection for presets and manual jogs;
-  Motor Test bypasses those two checks for diagnosis while retaining other protections.
+  Motor Test bypasses direction/progress and software height limits for diagnosis,
+  while retaining physical end switches and other protections.
 - End-switch polarity/mapping, directional stopping and retreat, current/ADC
   supervision, fault details and a held three-second reset without movement restart.
 - Independent watchdog, safe output initialization and interrupted-position warning.
@@ -47,8 +48,9 @@ The complete ARM build and 68 automated firmware regression suites pass. User
 hardware tests confirm preset wrong-direction stops for reversed encoder and
 motor settings, and preset no-progress stops when either encoder channel is
 removed. Wrong-direction and no-progress faults on manual jogs are also
-hardware-confirmed. Motor Test bypass and exit restoration are automatically
-tested; their hardware confirmation is pending.
+hardware-confirmed. Motor Test encoder-check bypass is hardware-confirmed. Its software-height
+bypass and relocated ENC/HEIGHT OFF indicator are automatically tested; those
+latest fixes await hardware confirmation.
 
 Detailed results and remaining cases are recorded in
 [release validation](RELEASE_VALIDATION.md).

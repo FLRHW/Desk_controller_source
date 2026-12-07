@@ -76,7 +76,7 @@ The verified Arm GNU 14.3.1 build uses:
 
 | Memory | Used | Available | Free |
 | --- | ---: | ---: | ---: |
-| Firmware flash | 63,392 bytes | 63,488 bytes | 96 bytes |
+| Firmware flash | 63,484 bytes | 63,488 bytes | 4 bytes |
 | RAM, including linker heap/stack reservation | 25,016 bytes | 32,768 bytes | 7,752 bytes |
 
 Compiler versions may produce different sizes. The linker rejects an image that
@@ -146,10 +146,11 @@ Timed-mode accuracy remains under development. Deliberately reversed motor and
 encoder configurations have been hardware-tested: preset travel stops with a
 wrong-direction fault. Disconnecting either encoder channel before or during a
 preset also produces a no-progress fault. Home and USB manual jogs now use both
-checks; both jog faults have user hardware confirmation. Motor Test bypass and
-exit restoration are automatically tested and await hardware confirmation.
-Motor Test deliberately bypasses direction/progress inference for diagnosis,
-while retaining the other protections.
+checks; both jog faults have user hardware confirmation. Motor Test's encoder-check bypass is also hardware-confirmed. Its diagnostic
+software-height bypass and corrected indicator are automatically tested and await
+hardware confirmation. In Motor Test, ENC/HEIGHT OFF identifies bypassed direction,
+progress and software-height checks; physical switches, current and other fault
+protections remain active.
 
 Settings use a single flash-page journal. Power loss during page erase/rollover
 can lose settings and calibration; the journal is not fully power-fail atomic.

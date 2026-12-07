@@ -148,9 +148,11 @@ after ramp-up latches NO PROGRESS. Home displays the fault and a held-reset butt
 Repeated command renewal does not reset the displacement baseline or progress timer.
 The checks also work on a manual jog without an absolute height reference.
 
-Motor Test bypasses those two inferences and shows ENC CHECK OFF so an operator
-can inspect the raw encoder response. Leaving that screen stops drive and removes
-the bypass. Teaching retains its dedicated commissioning path, and timed operation
+Motor Test bypasses those two inferences and configured software height bounds,
+including approach deceleration, so incorrect encoder signs cannot prevent a
+diagnostic reversal. The footer says ENC/HEIGHT OFF; raw counts/height and A/B
+inputs remain visible. Physical end switches and current protection stay active.
+Leaving that screen stops drive and removes the bypass. Teaching retains its dedicated commissioning path, and timed operation
 cannot infer real movement from encoder counts. Current, switches, leases and
 emergency protections remain active. The configurable proportional run-time budget
 remains a preset policy; it is not added to ordinary manual jogs.
@@ -318,7 +320,7 @@ insufficient. After expiry, outputs initialize low and a local watchdog notice
 requires acknowledgement. No prior command is automatically resumed.
 
 The STM32 has 64 KiB flash and 32 KiB RAM; 2 KiB flash is reserved for persistence.
-The verified build consumes 63,392 of 63,488 application bytes and 25,016 RAM bytes,
+The verified build consumes 63,484 of 63,488 application bytes and 25,016 RAM bytes,
 including linker heap/stack reservation. This drove choices such as fixed-size
 protocol buffers, integer/fixed-point calculations, -Os/LTO and a compressed font
 expanded once into RAM. There is no full-screen framebuffer. Display DMA does
