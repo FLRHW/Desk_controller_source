@@ -36,13 +36,22 @@ calibration and estimated height without an encoder. Changes to its calibrated
 speed profile require recalibration before preset travel can be used again.
 Encoder positioning is the primary first-release operating mode.
 
-## Build and flash
+## Install the firmware
 
-Release preparation is on **driver**. It has not yet been merged to **main**
-or published as a tagged release.
+Download the prebuilt **Desk_controller.hex** from
+[Releases](https://github.com/FLRHW/Desk_controller_source/releases).
+The HEX file contains its programming addresses and can be loaded with
+STM32CubeProgrammer or another programmer that supports this MCU and HEX format,
+using the programming interface available on your board.
+
+The final **2 KiB** of flash, at `0x0800F800–0x0800FFFF`, store settings and
+calibration. Avoid a full-chip erase if you want to retain those records.
+After flashing, follow the first-setup instructions below.
+
+## Build from source
 
 ```sh
-git clone --branch driver https://github.com/FLRHW/Desk_controller_source.git
+git clone https://github.com/FLRHW/Desk_controller_source.git
 cd Desk_controller_source
 ```
 
@@ -53,14 +62,11 @@ cd Desk_controller_source
    `Desk_controller.ioc`; the shared debug launcher is `Desk_controller Debug.launch`.
 3. **Refresh**, **Clean**, then **Build** the project. Keep `-Os`, `-flto` and
    `-flto-partition=one` enabled: flash capacity is tight.
-4. Program `Debug/Desk_controller.elf` using ST-LINK.
+4. Program `Debug/Desk_controller.elf` with a compatible tool, or generate an
+   Intel HEX file for programming or distribution.
 
-The linker reserves the final **2 KiB** of flash for settings and calibration.
-Avoid a full-chip erase when retaining those records. Current firmware migrates
-supported older settings records; downgrading to older firmware may not preserve
-compatibility with the current record format.
-
-For an isolated command-line build using Arm GNU Toolchain:
+An alternative is the repository's isolated-build script, which compiles and
+links the complete firmware using Arm GNU Toolchain without overwriting `Debug/`:
 
 ```sh
 python3 scripts/check_firmware_build.py --toolchain-dir /path/to/arm-none-eabi/bin
@@ -70,11 +76,12 @@ The verified Arm GNU 14.3.1 build uses:
 
 | Memory | Used | Available | Free |
 | --- | ---: | ---: | ---: |
-| Firmware flash | 62,932 bytes | 63,488 bytes | 556 bytes |
-| RAM, including linker heap/stack reservation | 25,008 bytes | 32,768 bytes | 7,760 bytes |
+| Firmware flash | 63,392 bytes | 63,488 bytes | 96 bytes |
+| RAM, including linker heap/stack reservation | 25,016 bytes | 32,768 bytes | 7,752 bytes |
 
-Compiler versions may produce different sizes. Build outputs from another machine
-should not replace your local clean build.
+Compiler versions may produce different sizes. The linker rejects an image that
+exceeds the available flash. The prebuilt HEX avoids needing to reproduce the
+compiler setup.
 
 ## First setup and everyday use
 
@@ -130,16 +137,18 @@ See the [USB protocol](docs/USB_PROTOCOL.md) for integration details.
 
 ## Validation and current boundaries
 
-The firmware passes **66 host regression suites** and a complete ARM build.
+The firmware passes **68 host regression suites** and a complete ARM build.
 User bench validation covers normal manual/preset operation, current envelopes,
 stop tapers, end switches and retreat, fault reset, watchdog recovery, persistence,
 USB/GUI interruption and reconnection, sounds and screensaver behaviour.
 
 Timed-mode accuracy remains under development. Deliberately reversed motor and
 encoder configurations have been hardware-tested: preset travel stops with a
-wrong-direction fault. Manual jogs do not currently issue a direction-mismatch
-warning. Encoder-loss fault injection remains deferred on hardware; its software
-protections remain enabled and covered by offline tests.
+wrong-direction fault. Disconnecting either encoder channel before or during a
+preset also produces a no-progress fault. Home and USB manual jogs now use both
+checks; that extension is automatically tested and awaits hardware confirmation.
+Motor Test deliberately bypasses direction/progress inference for diagnosis,
+while retaining the other protections.
 
 Settings use a single flash-page journal. Power loss during page erase/rollover
 can lose settings and calibration; the journal is not fully power-fail atomic.

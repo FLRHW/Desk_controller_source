@@ -2,9 +2,8 @@
 
 This guide explains the current firmware at a high level: what owns each job,
 how movement is started and supervised, and why the main boundaries exist.
-It describes the implementation used for first-release preparation, runtime
-commit `88d8eb763006fa97a0fd675f3b7965b5f457e15f`. Release-preparation edits add
-documentation; they do not change this execution model.
+It describes the implemented controller, including the encoder direction and
+progress checks used by manual jogs and automatic travel.
 
 ## 1. What the controller does
 
@@ -14,25 +13,32 @@ quadrature encoder. The motor driver provides current feedback, and two physical
 switches identify the ends of travel.
 
 The controller owns the meaning of Raise, Lower, a requested height, working
-limits, fault recovery and calibration. The PC is a remote Home interface:
-it sends requests and displays status. It does not generate PWM, calculate a
-separate movement trajectory, or replace the board's protections.
+limits, fault recovery and calibration. The PC is a remote user interface:
+it sends requests and displays status.
+The main movement screen is called **Home**. It shows height and movement status,
+with Raise/Lower, M1–M3 and access to settings. The current PC interface reproduces
+these movement controls; settings and calibration are operated on the board.
+The PC does not generate PWM, calculate a separate movement trajectory or replace
+the board's protections.
 
 ```mermaid
 flowchart TD
-    Touch["Touchscreen"] --> UI["Local UI"]
-    PC["Desktop GUI"] --> USB["USB command service"]
-    UI --> Motion["Motion controller"]
-    USB --> Motion
-    Encoder["Encoder and height reference"] --> Motion
-    Sense["Current and end switches"] --> Motion
-    Motion --> Output["Motor I/O and VNH7070AS"]
-    UI <--> NVM["Settings and calibration journal"]
+    Touch["Touch acquisition"] --> UI["Local screen and input logic"]
+    UI --> Display["Display drawing and SPI transfer"]
+    UI --> Motion["Motion decisions and supervision"]
+    USB["USB requests and status replies"] <--> Motion
+    Position["Encoder counting and height calculation"] --> Motion
+    Monitor["Current monitoring and switch status"] --> Motion
+    Motion --> Output["Motor GPIO, PWM and ADC access"]
+    UI <--> Store["Settings and calibration storage"]
 ```
 
-The diagram shows software responsibility. The current board's end switches are
-read by the MCU; a future hardware gate between MCU and driver is not implemented
-by this firmware or present as a claimed independent protection in this release.
+These blocks are software responsibilities. Local screen logic interprets touch
+and chooses visible content; the display driver sends that content to the panel.
+Encoder tracking and the saved height reference produce the current height.
+Current monitoring and switch decoding supply protection information. Motor I/O
+writes the control pins and timer registers that drive the external VNH7070AS;
+the driver IC itself is hardware, not a firmware module.
 
 ## 2. Bare-metal execution, with two kinds of work
 
@@ -65,7 +71,8 @@ worst-case execution time. The watchdog is the final recovery layer for a stall.
 Startup follows this order:
 
 1. HAL establishes the basic platform and tick support.
-2. `Watchdog_Init()` forces PWM, INA, INB and SEL0 low, then starts the watchdog.
+2. Early safety initialization forces PWM, INA, INB and SEL0 low, then starts
+   the independent watchdog.
 3. Clock setup establishes the 150 MHz system clock and peripheral clocks.
 4. GPIO, display DMA/SPI and USB are initialized, followed by motor and encoder.
 5. The HMI loads saved configuration, establishes the available reference and
@@ -134,9 +141,29 @@ closed-loop speed regulation or a guarantee of a particular mechanical speed.
 Automatic travel has a separate proportional run-time budget. The configured
 full-travel time refers to Max height minus Min height. The move receives its
 fraction of that time, plus 10% margin and ramp allowance; setup/reversal waits
-do not consume its active-motion budget. Encoder-based preset travel also checks
-progress and wrong-way displacement. Those preset checks are not a general claim
-that every held manual jog has an identical stall/run-time policy.
+do not consume its active-motion budget. In encoder mode, both preset travel and manual jogs check progress and wrong-way
+displacement. Wrong-way displacement beyond the greater of approximately 0.1 cm
+or four decoded counts latches WRONG DIRECTION; no new best count for one second
+after ramp-up latches NO PROGRESS. Home displays the fault and a held-reset button.
+Repeated command renewal does not reset the displacement baseline or progress timer.
+The checks also work on a manual jog without an absolute height reference.
+
+Motor Test bypasses those two inferences and shows ENC CHECK OFF so an operator
+can inspect the raw encoder response. Leaving that screen stops drive and removes
+the bypass. Teaching retains its dedicated commissioning path, and timed operation
+cannot infer real movement from encoder counts. Current, switches, leases and
+emergency protections remain active. The configurable proportional run-time budget
+remains a preset policy; it is not added to ordinary manual jogs.
+
+### Example PWM profile
+
+![Example ramp-up, cruise and deceleration](images/motion_profile.svg)
+
+Here the target is50 cm, deceleration distance 5 cm, cruise duty 50%, ramp-up 1 s and
+minimum approach duty 20%. Deceleration begins at 45 cm. The ramp starts at zero;
+the approach floor does not force a jump to 20% at startup. The plotted height uses
+an illustrative motor model solely to place the phases on a time axis. Firmware
+commands PWM duty; actual speed depends on the motor, load and mechanism.
 
 ## 5. Position, calibration and timed mode
 
@@ -179,6 +206,14 @@ VNH7070 ratio K = 1540 and 3.3 V ADC reference. Motor current is estimated as:
 
 Each direction has a piecewise-constant, three-stage envelope. Point 1 and Point 2
 have end times measured from excitation start; Point 3 is the steady ceiling.
+
+![Example three-stage current ceiling](images/current_envelope.svg)
+
+For this example, Point 1 permits 4.0 A until 50 ms, Point 2 permits 2.0 A until 250 ms,
+and Point 3 holds 1.2 A thereafter. Both times are measured from the same excitation
+start, rather than Point 2 specifying a further 250 ms. These are selected limits,
+not a prediction of actual motor current.
+
 Four freshly acquired samples form the ordinary-motion mean, about 1 ms at the
 250 µs schedule. Changing stages resets the averaging history so an earlier stage
 does not dilute the next limit. Current-sample freshness is supervised separately.
@@ -226,7 +261,7 @@ individual ADC conversions at its own cadence; it is not the ordinary-motion
 Touch calibration and device settings share an append-only journal in the final
 2 KiB flash page. A record contains format information, calibration/settings,
 a CRC and a final commit marker. Loading accepts a valid committed record rather
-than trusting a partially programmed slot. Supported older formats are migrated.
+than trusting a partially programmed slot.
 
 Before movement, the foreground preparation path records a **dirty height marker**
 while outputs are stopped. After movement and a quiet interval, it writes a clean
@@ -252,11 +287,13 @@ USB CDC transports framed semantic commands with sequence/session checks.
 The receive callback copies/frames data; foreground `DeskUSB_Poll()` executes
 commands and invokes the same motion paths used by the display.
 
-The interface intentionally allows one outstanding request, one command mailbox
-and one response at a time. A response remains immutable until CDC completion,
-including a required zero-length packet. This avoids retiring or overwriting a
-reply while the USB transfer is still in progress. There are no automatic movement
-retries after an uncertain acknowledgement.
+The PC sends one request and waits for its reply before sending the next. The
+firmware has space to hold one waiting command and one reply being transmitted.
+It must keep the reply bytes unchanged until the USB peripheral has finished
+sending them. USB sometimes needs an additional empty packet to mark the end of
+a transfer; the firmware waits for that too before reusing the buffer. This
+prevents a later reply from corrupting an earlier one. An uncertain acknowledgement
+never causes an automatic movement retry.
 
 ACQUIRE creates remote ownership; valid renewals maintain its separate 300 ms
 lease. STATUS reads alone do not renew motion. JOG/PRESET/TARGET preparation marks
@@ -281,21 +318,19 @@ insufficient. After expiry, outputs initialize low and a local watchdog notice
 requires acknowledgement. No prior command is automatically resumed.
 
 The STM32 has 64 KiB flash and 32 KiB RAM; 2 KiB flash is reserved for persistence.
-The verified build consumes 62,932 of 63,488 application bytes and 25,008 RAM bytes,
+The verified build consumes 63,392 of 63,488 application bytes and 25,016 RAM bytes,
 including linker heap/stack reservation. This drove choices such as fixed-size
 protocol buffers, integer/fixed-point calculations, -Os/LTO and a compressed font
 expanded once into RAM. There is no full-screen framebuffer. Display DMA does
 not imply that the entire graphics interface is non-blocking.
 
-The controller separates policy from hardware access so host tests can exercise
-real motion/USB/settings code with instrumented peripheral boundaries. Offline
-tests check logic and ordering; the ARM build checks target linking and memory;
-user bench tests check the fitted system. These are complementary forms of evidence.
-Preset wrong-direction detection is hardware-confirmed for reversed encoder and
-motor configurations. Manual jogs do not yet issue the same mismatch warning;
-that enhancement is backlogged. Encoder-loss hardware injection remains deferred,
-timed accuracy remains under development, and the current hardware has no claimed independent
-end-switch gate. See [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md) for exact scope.
+The motion controller decides what action is allowed and when to stop. The motor
+I/O module performs the actual GPIO, timer and ADC operations. Keeping these jobs
+separate makes the hardware-specific code easier to inspect and lets automated
+checks supply simulated inputs while running the real control decisions. A
+simulated encoder can, for example, be made to count backwards or stop counting
+without physically rewiring a board. Physical measurements are still needed to
+check electrical timing and mechanical behaviour.
 
 ## Source map
 

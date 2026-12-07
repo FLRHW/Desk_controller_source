@@ -8,6 +8,14 @@ success is not evidence for all fault/recovery cases. Do not retry movement
 commands automatically.
 
 
+
+## Jog supervision update — 2026-12-07
+
+New e6e42174 Home/USB encoder direction and progress faults are implemented and
+68-suite/ARM-built, with96bytes flash free, not hardware-tested yet. Motor Test
+explicitly bypasses those two inferences (ENC CHECK OFF), retaining other guards.
+The following rows distinguish prior preset hardware results from new jog tests.
+
 ## Direction-mismatch hardware tests — 2026-12-07
 
 User deliberately reversed the encoder direction setting: manual Raise physically
@@ -119,7 +127,9 @@ release for ordinary bench movement; do not bypass a fault to continue a test.
 | P1 | Each physical switch during manual movement, preset and calibration | Stops toward the asserted endpoint; retreat is possible. First assertion stops; bounce/release cannot restart a still-held command. | User confirms movement stops when limit switch is reached and movement away is allowed. User also confirms releasing the switch while movement is held does not restart the motor; release/fresh press of movement is required. Exact switch/direction coverage, contact-bounce timing, preset and calibration matrix not separately verified. |
 | P2 | Independent switch role swap and NO/NC behaviour | LOWER/UPPER diagnostics and permitted retreat match physical wiring in both mappings. Opening an NC circuit asserts its endpoint. A broken NO wire cannot be inferred as an asserted switch. | Not run |
 | P3 | Raise/lower envelope P1, P2, P3 using low test limits | Intended ceiling/phase trips, fault detail shows correct direction/point/time/current, correct1ms ordinary-overcurrent cutoff. Check actual current against displayed value. | User explicitly reports current envelope tested and validated2026-12-06. This new delivery changes audio settings only; no new electrical captures supplied. |
-| P4 | Encoder absent, lost, stopped or wrong sign in encoder mode | Relevant preset no-progress/wrong-direction/encoder fault stops motion. | User PASS2026-12-07: wrong encoder setting gives physical Raise with decreasing height during manual jog; preset stops with WRONG DIRECTION and reset button. Similar preset stop reported for wrong motor setting. Manual mismatch warning absent and backlogged; latency/reset recovery not separately measured here. Missing-pulse/disconnection hardware injection remains deferred; offline regressions pass. |
+| P4 | Preset wrong direction and missing encoder channels | Fault stops movement and shows reset. | User PASS: reversed encoder/motor settings produce WRONG DIRECTION; removing ENCB before/during a preset gives NO PROGRESS; same behaviour reported for ENCA. Exact distance/latency and full wiring-fault matrix not measured. |
+| P4a | Home/USB jog wrong direction and missing counts | WRONG DIRECTION/NO PROGRESS, outputs stop, Home reset appears; healthy held reset never resumes. | New e6e42174 implementation / host PASS; hardware pending. |
+| P4b | Motor Test diagnostic exception | Wrong direction/no counts can be inspected; current, clipping, switches, leases and emergency remain active; Back restores jog guards. | Host PASS / hardware pending. |
 | P5 | Configured Min/Max, M1–M3 and distance deceleration | Bounds enforced, approach slows, minimum PWM floor does not permit overtravel, no movement toward an already reached bound. | Basic GUI jog/presets reported working; full matrix not run |
 | P6 | Short preset timeout with deliberately small full-travel runtime | Proportional budget/overhead applies; runtime fault stops with50ms taper and remains independent of progress/current protection. Manual max-runtime behaviour is unchanged. | User PASS2026-12-06: shortening configured maximum causes run-time fault. Prior taper timing report remains PASS; exact proportional allowance and runtime-fault reset sequence were not measured/reported in this check. |
 | P7 | Healthy fault reset versus held/invalid/uncorrected inputs |3s on-screen reset highlights and disappears on successful acknowledgement; no automatic restart. Failed health checks stay stopped. | Local reset/highlight previously reported working. GUI user PASS: early release leaves fault latched; full3s hold clears a healthy fault with no movement restart. Fault type, unhealthy-sensor refusal and full input/drag-off matrix not separately verified. |

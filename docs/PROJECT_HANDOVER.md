@@ -2,7 +2,7 @@
 
 Repository: FLRHW/Desk_controller_source. Active branch: `driver`; historical
 published snapshot: `main`. Hardware: FLRHW/Desk_controller rev 1.1.0.
-Firmware source: `88d8eb763006fa97a0fd675f3b7965b5f457e15f` (2026-12-06).
+Firmware source: `e6e42174eaf8e4b5351c6f722421ef705b83202c` (2026-12-06).
 Includes USB v1 and the Desk_controller project rename; latest delivery adds shared sound duty,8-A sound ceiling and Values-coloured savers.
 Read SESSION_STATE.md for this delivery, evidence and bench steps. Update both
 files after important changes/hardware tests; conversation history is not the
@@ -11,6 +11,73 @@ historical decisions; BACKLOG.md tracks pending firmware and hardware work.
 
 
 
+
+
+## Home/USB jog encoder supervision and documentation review — 2026-12-07
+
+Implementation: `e6e42174eaf8e4b5351c6f722421ef705b83202c`, firmware driver; the
+following documentation commit records delivery. New production behaviour is
+implemented, host-tested and ARM-built, not yet hardware-validated. Main and draft
+PR publication state remain unchanged: README review is required before release.
+
+Encoder-mode manual jogs now share preset wrong-direction and no-progress checks.
+At actual direction preparation, a jog captures the encoder count/epoch and
+progress time. Repeated held/USB renewals do not reset that baseline. Backward
+movement beyond max(floor(scale/1000),4 decoded counts), i.e. approximately0.1cm,
+latches WRONG DIRECTION, stops drive immediately and invalidates height. No new
+best count for1000ms after the configured ramp/setup allowance latches NO PROGRESS.
+A changed encoder epoch/health faults even on an unreferenced jog. Existing Home
+fault/reset UI and USB fault status are reused; healthy3-second reset never resumes
+a command. Proportional run-time budgeting remains preset-only;300ms USB and50ms
+foreground leases, current envelopes/tapers, switch/height bounds, IWDG, sound
+and NVM layout are unchanged.
+
+Diagnostics -> Motor Test enables a stopped-only, nonpersistent bypass of manual
+encoder direction/progress inference and displays ENC CHECK OFF. Back stops drive
+and disables it; configuration/init clear it too. The bypass does not disable
+current/clipping, switches, reference health, leases, reversal or emergency stops,
+and never suppresses preset direction/progress checks. Teaching remains on its
+existing commissioning path; timed estimates cannot prove encoder progress.
+
+New user hardware evidence on the preceding implementation: removing ENCB before
+a preset or during travel causes NO PROGRESS and stops movement; same behaviour
+reported for ENCA. Manual jogs previously continued with either removed. Record
+both preset missing-channel cases as user PASS, alongside the earlier wrong
+encoder/motor configuration preset passes. This does not hardware-validate the
+new jog extension or all wiring faults. Record test results rather than continuing
+to label all encoder fault injection deferred.
+
+Fresh68/68 host suites PASS, including both jog signs, referenced/unreferenced
+operation, best-count and minimum thresholds, ramp allowance, epoch/reset/latch,
+Motor Test exit/config isolation, retained protection, actual Home fault/reset and
+actual USB JOG sign/progress faults. Full Arm GNU14.3.1 -Os/LTO build PASS:
+FLASH63392/63488B,96free; RAM25016/32768B,7752free including heap/stack reservation.
+Delta from prior62932/25008: +460FLASH/+8RAM. Fingerprints match committed source.
+The very small flash margin must be respected for the maintainer's clean CubeIDE
+build. ARM_BUILD_REPORT.json and RELEASE_CANDIDATE.json reflect this image.
+
+Public docs now read as the intended released-main content: remove preparation,
+history/migration/downgrade and candidate bookkeeping from README/release notes.
+Offer a prebuilt HEX and compatible programming tools rather than ST-LINK only.
+The isolated-build script is present and actually exercised for target builds;
+foreign verified HEX files are usable, whereas stale generated object/build trees
+should not be copied over a local build. Architecture defines Home, separates
+software responsibility from hardware, adds display output and height calculation,
+and simplifies USB buffer/testing explanations. Implemented features only; no
+future hardware-gate proposal. SVG PWM/current-envelope examples are illustrative,
+not measured motor trajectories, and regenerate with the documentation-only
+matplotlib script. Firmware has no plotting dependency.
+
+Maintainer requested instructions to build and commit their own HEX on driver.
+firmware/README.md documents that artifact location; no HEX is added to the repo
+by the agent. A locally built candidate exists separately with source/checksums.
+Next: pull/clean/build/flash; repeat wrong encoder/motor direction on Home jogs,
+remove either channel before/during jog, verify fault/reset and no restart, then
+confirm Motor Test allows diagnosis and exiting restores both guards. Restore
+correct wiring/directions and actual height before normal use. Maintainer then
+builds/commits firmware/Desk_controller.hex plus source/checksum records. Review
+the updated README/architecture before any main merge, version tag or publication.
+This section supersedes earlier dated status; older delivery notes are history.
 
 ## Direction-mismatch hardware tests — 2026-12-07
 

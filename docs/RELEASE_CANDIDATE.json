@@ -1,17 +1,17 @@
 {
   "status": "Review candidate; no merge, version tag or published release",
-  "prepared_date": "2026-12-06",
+  "prepared_date": "2026-12-07",
   "repository": "FLRHW/Desk_controller_source",
   "branch": "driver",
-  "source_checkout_commit": "535d4dbbb1a49d5f3a6c78d636a221ad2e48de30",
-  "runtime_implementation_commit": "88d8eb763006fa97a0fd675f3b7965b5f457e15f",
-  "source_changes_during_preparation": false,
+  "source_checkout_commit": "e6e42174eaf8e4b5351c6f722421ef705b83202c",
+  "runtime_implementation_commit": "e6e42174eaf8e4b5351c6f722421ef705b83202c",
+  "source_changes_during_preparation": true,
   "compatible_gui_checkout": "a6561e0d1871dfcc3367582df6a516f762a527c1",
   "gui_runtime_commit": "3b19f732e16f038b3a02916faec858197a263cd8",
   "gui_tests": "Prior16-test result carried forward; GUI unchanged, not rerun here",
   "firmware_tests": {
-    "total": 66,
-    "passed": 66,
+    "total": 68,
+    "passed": 68,
     "suites": [
       "tests/test_board_port.py",
       "tests/test_current_envelope.py",
@@ -29,6 +29,8 @@
       "tests/test_height_editor_bounds.py",
       "tests/test_height_persistence.py",
       "tests/test_height_teach.py",
+      "tests/test_jog_direction.py",
+      "tests/test_jog_direction_hmi.py",
       "tests/test_layered_hmi.py",
       "tests/test_limit_switches.py",
       "tests/test_max_runtime.py",
@@ -87,25 +89,26 @@
   "reserved_settings_bytes": 2048,
   "artifacts": {
     "Desk_controller.elf": {
-      "bytes": 1603628,
-      "sha256": "74f90690d85d50cca67c79d2161da639dcece7dbce8e42df5c57a9afd9995e14"
+      "bytes": 1607460,
+      "sha256": "fb651cf7c2d3d8758a62b3b8e604bac0dd613c0250639b0edf2fa6dbc9be558c"
     },
     "Desk_controller.hex": {
-      "bytes": 177096,
-      "sha256": "0a1d10a060e94731c8964fa6d868005f8913330985874a8970309ea4c0e9808d"
+      "bytes": 178393,
+      "sha256": "5e37308bda31e9db83ca14c95f100d2f969f287b91fdca70bad5bf83a4b061ef"
     },
     "Desk_controller.bin": {
-      "bytes": 62932,
-      "sha256": "cb48707ceddf9b37b5ba9453f218a8b82780fc53025dfd44de0bef17a35bd1ec"
+      "bytes": 63392,
+      "sha256": "e468afe43b9a307def7567760beaa294f7aee8aa61aaf58529abff55668be64d"
     },
     "Desk_controller.map": {
-      "bytes": 669441,
-      "sha256": "a6cc0d48d4ab743bfa71ccac5fdeca427e0e921d7ce4d653c6d3a3ef7cd393e4"
+      "bytes": 649492,
+      "sha256": "7cf85236477f4a591d5ac51d20498bcb3998567b797b741ddba0c0e8735fae43"
     }
   },
   "notes": [
-    "Executable inputs unchanged from the recorded source checkout; preparation changes documentation only.",
-    "ELF includes debug information; exact checksum depends on build paths/toolchain.",
-    "Archive is a review artifact; regenerate/verify against final main before publishing a versioned release."
+    "New encoder-mode Home/USB jog direction and no-progress guards; Motor Test bypasses those two inferences only.",
+    "New jog and diagnostic changes are host-tested/ARM-built, not yet hardware-validated.",
+    "ELF checksum depends on build paths/toolchain. Maintainer intends to supply a locally built HEX before release.",
+    "Review candidate only; main, tags and publication remain unchanged."
   ]
 }
